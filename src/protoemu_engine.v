@@ -1,7 +1,7 @@
 // protoemu engine, lab-b variant (ISA v0.1 + obs=track / strategy N14).
 // Cycle-exact against model/protoemu.py with fetch_latency=FL. In lab-b two
 // engines share one program memory with fixed turns, so FL = engines + 1 = 3.
-// Async active-low reset (rst_n); `run` low holds the engine in its reset state
+// Async active-low reset (rst_n); `run` low holds the engine in its reset state (FIFOs excepted)
 // synchronously, so the host can stop and restart it.
 //
 // One engine = PC, current row register, timer, two shift registers (one per
@@ -218,6 +218,30 @@ module protoemu_engine #(
         end
     endtask
 
+    // drive values for cycle 0 of EXEC (combinational, so no loop variable
+    // lives in a clocked block)
+    reg [3:0] drv_val, drv_oe;
+    integer d;
+    always @* begin
+        drv_val = lane_val; drv_oe = lane_oe;
+        for (d = 0; d < 4; d = d + 1) begin
+            if (op_of(row, d) != NOP) begin
+                if (me(role, own_of(row, d))) begin
+                    if (od[d]) begin
+                        drv_val[d] = 1'b0;
+                        drv_oe[d]  = (op_of(row, d) == C0) ||
+                                     (op_of(row, d) == DAT && !(own_of(row, d) ? out_b : out_a));
+                    end else begin
+                        drv_val[d] = (op_of(row, d) == C1) ||
+                                     (op_of(row, d) == DAT && (own_of(row, d) ? out_b : out_a));
+                        drv_oe[d]  = 1'b1;
+                    end
+                end else
+                    drv_oe[d] = 1'b0;
+            end
+        end
+    end
+
     // FIFO storage: no reset needed (pointers and counts are reset)
     always @(posedge clk) begin
         if (tx_wr && !tx_full) txm[tx_wp] <= tx_data;
@@ -226,7 +250,7 @@ module protoemu_engine #(
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state <= S_FETCH; cnt <= 0; pc <= 8'd0;  // entry is loaded while run=0 (no async load of a variable) row <= 0;
+            state <= S_FETCH; cnt <= 0; pc <= 8'd0; row <= 0;  // entry is loaded while run=0 (no async load of a variable)
             s1 <= 4'hF; s2 <= 4'hF; lane_val <= 4'hF; lane_oe <= 4'h0;
             sr_a <= 0; sr_b <= 0; inbit_a <= 0; inbit_b <= 0; c0 <= 0; c1 <= 0; flag <= 0;
             err_count <= 0; valid_count <= 0; err_latched <= 0; err_code <= 0; err_pc <= 0;
@@ -238,7 +262,11 @@ module protoemu_engine #(
             sr_a <= 0; sr_b <= 0; inbit_a <= 0; inbit_b <= 0; c0 <= 0; c1 <= 0; flag <= 0;
             err_count <= 0; valid_count <= 0; err_latched <= 0; err_code <= 0; err_pc <= 0;
             err_tick <= 0; err_lane <= 3'd7; halted <= 0; tick <= 0;
-            tx_n <= 0; rx_n <= 0; tx_rp <= 0; tx_wp <= 0; rx_rp <= 0; rx_wp <= 0;
+            // FIFOs keep their contents while stopped: the host can preload TX
+            if (tx_wr && !tx_full) tx_wp <= tx_wp + 1'b1;
+            if (rx_rd && !rx_empty) rx_rp <= rx_rp + 1'b1;
+            tx_n <= tx_n + (tx_wr && !tx_full);
+            rx_n <= rx_n - (rx_rd && !rx_empty);
         end else begin
             tick <= tick + 16'd1;
             s1 <= lane_in; s2 <= s1;
@@ -251,22 +279,8 @@ module protoemu_engine #(
 
             // drives (cycle 0 of EXEC), applied even if this cycle errors
             if (do_drive) begin
-                for (i = 0; i < 4; i = i + 1) begin
-                    if (op_of(row, i) != NOP) begin
-                        if (me(role, own_of(row, i))) begin
-                            if (od[i]) begin
-                                lane_val[i] <= 1'b0;
-                                lane_oe[i]  <= (op_of(row, i) == C0) ||
-                                               (op_of(row, i) == DAT && !(own_of(row, i) ? out_b : out_a));
-                            end else begin
-                                lane_val[i] <= (op_of(row, i) == C1) ||
-                                               (op_of(row, i) == DAT && (own_of(row, i) ? out_b : out_a));
-                                lane_oe[i]  <= 1'b1;
-                            end
-                        end else
-                            lane_oe[i] <= 1'b0;
-                    end
-                end
+                lane_val <= drv_val;
+                lane_oe  <= drv_oe;
             end
             if (do_sample && cap_a_v) inbit_a <= cap_a;
             if (do_sample && cap_b_v) inbit_b <= cap_b;

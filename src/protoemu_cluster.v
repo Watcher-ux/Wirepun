@@ -56,10 +56,11 @@ module protoemu_cluster #(
     wire [7:0] addr_sel = pc[turn*8 +: 8];
     wire [39:0] rd = mem[addr_sel[AW-1:0]];
     reg  [39:0] dreg [0:NENG-1];
-    integer k;
-    always @(posedge clk)
-        for (k = 0; k < NENG; k = k + 1)
+    genvar k;
+    generate for (k = 0; k < NENG; k = k + 1) begin : rdreg
+        always @(posedge clk)
             if (turn == k) dreg[k] <= rd;
+    end endgenerate
 
     genvar e;
     generate for (e = 0; e < NENG; e = e + 1) begin : eng

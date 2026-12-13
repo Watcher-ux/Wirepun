@@ -51,11 +51,12 @@ module tt_um_watcher_protoemu_b (
     // ---------------- config registers ----------------
     reg [7:0] cfg [0:NENG*16-1];     // engine e register i at e*16+i
     integer e, i;
+    integer ce, ci;    // loop variables used only in the clocked config block
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            for (e = 0; e < NENG; e = e + 1)
-                for (i = 0; i < 16; i = i + 1)
-                    cfg[e*16+i] <= 8'd0;
+            for (ce = 0; ce < NENG; ce = ce + 1)
+                for (ci = 0; ci < 16; ci = ci + 1)
+                    cfg[ce*16+ci] <= 8'd0;
         end else if (wr_stb && cmd == 8'h02 && !wr_ptr[7] && wr_ptr[6:5] < NENG && wr_ptr[4] == 1'b0)
             cfg[{wr_ptr[5], wr_ptr[3:0]}] <= wr_data;
     end

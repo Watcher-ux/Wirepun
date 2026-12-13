@@ -56,8 +56,8 @@ no worse (start-bit alignment already limits a frame to 10 bits).
 
 ## Numbers (Dec 13 2026, yosys + abc, typical corner, before placement)
 
-* One engine: 1,759 cells, about 27,700 µm².
-* Whole top (2 engines, 64 x 40 flop image, SPI host, registers): 12,851 cells, about 301,500 µm².
+* One engine: 1,675 cells, about 27,300 µm².
+* Whole top (2 engines, 64 x 40 flop image, SPI host, registers): 12,794 cells, about 300,300 µm².
 * 8x4 tiles are about 1,000,000 µm², so this is about 30% before placement and routing.
 
 ## Status and open decisions
@@ -66,6 +66,8 @@ no worse (start-bit alignment already limits a frame to 10 bits).
   is still open; with a macro the image grows to 256 rows and FL may change.
 * Clock: `src/config.json` still has the template's 20 ns (50 MHz). The board runs
   at 60 MHz; tighten to 16.6 ns once a hardened run shows the slack.
+* The GDS viewer job is skipped while the repo is private (GitHub Pages isn't
+  available); it runs again once the repo is public.
 * Not yet here: formal proofs, USB helpers, the multi-engine identifier.
 
 ## Run it

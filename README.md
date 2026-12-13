@@ -1,42 +1,84 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# protoemu lab-b: shared image, edge tracking
 
-- [Read the documentation for project](docs/info.md)
+Variant **B** of Ansh Choubey's entry for the Jane Street Protocol Emulator ASIC
+competition (Tiny Tapeout, IHP, 8x4 tiles). The plans live in `protoemu-lab-a`;
+lab-b and lab-c build two different versions of the same idea so they can be
+compared on area, timing and what they can express.
 
-## What is Tiny Tapeout?
+## The idea (shared by both variants)
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+A program describes a protocol between two parties, **A** and **B**. Every lane
+action in every row says which party drives it. An engine's role register (A, B
+or MON) decides what it does with each row: the owner drives, the other side
+checks constants and captures data at a defined instant, MON never drives. So
+the same rows are a transmitter, a receiver and a protocol checker. See
+`ISA.md` for the row format and timing rules.
 
-To learn more and get started, visit https://tinytapeout.com.
+## What lab-b chooses
 
-## Set up your Verilog project
+| | lab-b (this repo) | lab-c |
+|---|---|---|
+| Row width | 40 bits, 4 lanes | 48 bits, 6 lanes + readback bit |
+| Program memory | **one shared image**, 64 x 40 | one private image per engine, 32 x 48 each |
+| Fetch | fixed turns, always 3 cycles | private port, always 2 cycles |
+| Listener timing | **`obs=track`: re-centre on every edge (N14)** | fixed timing from the sync edge |
+| Pins | fixed nibbles + modes (own, shared, sniff, loopback) | per-lane pin map to any pad or internal net |
+| Best at | one program serving talker and listener; long or drifting streams | wide buses, I2C arbitration and clock stretching, unrelated programs per engine |
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+Why share: in a round trip, a self-test or a sniffer, both engines run the
+same rows. One copy halves the program memory, which is the biggest block on
+the die. Fixed turns keep every fetch at exactly NENG + 1 cycles, so timing is
+deterministic and the RTL stays cycle-exact with the model.
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+Why track: a listener that only aligns on the frame start drifts by the clock
+mismatch on every bit. Re-centring on each data edge removes the drift
+whenever the data has edges. On a continuous 64-bit stream
+(`asm/programs/stream.pasm`) the listener survives **±5.0%** clock mismatch with
+`obs=track` against **±0.5%** with fixed timing (`tests/test_n14.py`). UART is
+no worse (start-bit alignment already limits a frame to 10 bits).
 
-## Enable GitHub actions to build the results page
+## What's in the repo
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+| Path | What |
+|---|---|
+| `src/protoemu_engine.v` | one engine (role-tagged rows, `obs=track`, async `rst_n`) |
+| `src/protoemu_cluster.v` | NENG engines + one shared program memory, fixed turns |
+| `src/protoemu_spi.v` | host SPI target (mode 0) |
+| `src/project.v` | `tt_um_watcher_protoemu_b`: registers, program loader, pin modes |
+| `model/protoemu.py` | cycle-accurate Python reference model |
+| `asm/pasm.py`, `asm/programs/` | assembler; UART, SPI mode 0, I2C write, NRZ stream |
+| `tests/` | model tests (pytest + hypothesis): round trips, broken waveforms, N14 |
+| `test/engine/` | RTL vs model, cycle for cycle (3 engines, 450 random programs per seed) |
+| `test/test.py` | top-level tests through the pins only (also run on the gate-level netlist) |
+| `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 
-## Resources
+## Numbers (Dec 13 2026, yosys + abc, typical corner, before placement)
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+* One engine: 1,759 cells, about 27,700 µm².
+* Whole top (2 engines, 64 x 40 flop image, SPI host, registers): 12,851 cells, about 301,500 µm².
+* 8x4 tiles are about 1,000,000 µm², so this is about 30% before placement and routing.
 
-## What next?
+## Status and open decisions
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+* **Program memory is flip-flops (64 rows) for now.** The IHP SRAM macro choice
+  is still open; with a macro the image grows to 256 rows and FL may change.
+* Clock: `src/config.json` still has the template's 20 ns (50 MHz). The board runs
+  at 60 MHz; tighten to 16.6 ns once a hardened run shows the slack.
+* Not yet here: formal proofs, USB helpers, the multi-engine identifier.
+
+## Run it
+
+```
+pip install -r test/requirements.txt hypothesis
+python -m pytest -q tests            # model
+python test/engine/run.py            # RTL vs model
+cd test && make                      # top level, through the pins
+sh synth/synth.sh                    # area
+```
+
+## AI use
+
+Drafted with Claude (Anthropic) from Ansh's design notes and strategy log: RTL,
+model, assembler, programs, tests and this README. Ansh reviews and decides.

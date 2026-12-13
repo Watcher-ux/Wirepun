@@ -1,0 +1,49 @@
+
+9. Printing statistics.
+
+=== tt_um_watcher_protoemu_b ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+     9751        - wires
+    17428        - wire bits
+      472        - public wires
+     8149        - public wire bits
+        8        - ports
+       43        - port bits
+    12851 3.02E+05 cells
+        4        -   $scopeinfo
+      118  1.5E+03   sg13g2_a21o_1
+      800   7257.6   sg13g2_a21oi_1
+      235 3.41E+03   sg13g2_a221oi_1
+      628 6.81E+03   sg13g2_a22oi_1
+      174 1.58E+03   sg13g2_and2_1
+       26  330.221   sg13g2_and3_1
+       23   333.85   sg13g2_and4_1
+        1    7.258   sg13g2_buf_1
+     3582 1.75E+05   sg13g2_dfrbpq_1
+      324 1.76E+03   sg13g2_inv_1
+     3376 6.13E+04   sg13g2_mux2_1
+      375  14288.4   sg13g2_mux4_1
+      653 4.74E+03   sg13g2_nand2_1
+      133 1.21E+03   sg13g2_nand2b_1
+      189 1.71E+03   sg13g2_nand3_1
+       23  292.118   sg13g2_nand3b_1
+       79  860.026   sg13g2_nand4_1
+      646  4688.41   sg13g2_nor2_1
+      121  1.1E+03   sg13g2_nor2b_1
+      211 1.91E+03   sg13g2_nor3_1
+       43  468.115   sg13g2_nor4_1
+      905  8210.16   sg13g2_o21ai_1
+       53  480.816   sg13g2_or2_1
+        8  101.606   sg13g2_or3_1
+        5   72.576   sg13g2_or4_1
+       72 1.05E+03   sg13g2_xnor2_1
+       44  638.669   sg13g2_xor2_1
+
+   Area for cell type $scopeinfo is unknown!
+
+   Chip area for module '\tt_um_watcher_protoemu_b': 301544.056800
+     of which used for sequential elements: 175477.881600 (58.19%)
+

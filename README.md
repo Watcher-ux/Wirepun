@@ -30,29 +30,52 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 Why share: in a round trip, a self-test or a sniffer, both engines run the
 same rows. One copy halves the program memory, which is the biggest block on
 the die. Fixed turns keep every fetch at exactly NENG + 1 cycles, so timing is
-deterministic and the RTL stays cycle-exact with the model.
+deterministic.
 
 Why track: a listener that only aligns on the frame start drifts by the clock
 mismatch on every bit. Re-centring on each data edge removes the drift
 whenever the data has edges. On a continuous 64-bit stream
 (`asm/programs/stream.pasm`) the listener survives **±5.0%** clock mismatch with
-`obs=track` against **±0.5%** with fixed timing (`tests/test_n14.py`). UART is
+`obs=track` against **±0.5%** with fixed timing (`test/tb_selfcheck.v`, ±4% check). UART is
 no worse (start-bit alignment already limits a frame to 10 bits).
+
+## Plan mapping (protoemu plan.mmd and CHECKLIST.md)
+
+Every piece of this repo maps to a step of the protoemu plan (the same plan as the 3D model).
+
+| Plan step | Here | Checklist |
+|---|---|---|
+| B1 ISA spec | `ISA.md` (40-bit rows, role tags, `obs=track`) | 2, 7 |
+| B2 Listen semantics | engine roles; `obs=track` re-centres listeners on every edge (N14) | 2 |
+| B3 Reference model | replaced by the Verilog testbench (`test/tb_selfcheck.v`) | 8 |
+| B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py` | 7 |
+| B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (shared program memory, flops for now), `src/protoemu_spi.v` loader, pin modes in `src/project.v` | 2, 6 |
+| D1 Fits 8x4, 60 MHz? | `synth/` (~300k µm²), gds workflow; still at 50 MHz | 6 |
+| B6 Programs | UART, SPI mode 0, I2C write, NRZ stream in `asm/programs/`; SPI modes 1-3 and 400 kHz not yet | 1, 7 |
+| B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
+| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys not yet | 8 |
+| C1 Engines share the pins | 2 engines, pin modes, UART and SPI at once in `test/test.py` | 5 |
+| C2 Identify unknown signals | groundwork: one shared image, three MON engines at three baud guesses (testbench "detector") | 4 |
+| C3 USB helpers | groundwork: N14 clock tracking; NRZI, stuffing, CRC not yet | 3 |
+| C4 A protocol never designed for | `stream.pasm` (continuous NRZ stream) | 2 |
+| E1/E3 Docs, GDS, precheck, GL | `ISA.md`, `docs/info.md`, gds workflow | 6, 9 |
 
 ## What's in the repo
 
+The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, modules in `src/*.v`, `test/` with cocotb and the Makefile, `info.yaml` at 8x4, `docs/info.md`.
+
 | Path | What |
 |---|---|
+| `src/project.v` | top `tt_um_watcher_protoemu_b`: registers, program loader, pin modes |
 | `src/protoemu_engine.v` | one engine (role-tagged rows, `obs=track`, async `rst_n`) |
 | `src/protoemu_cluster.v` | NENG engines + one shared program memory, fixed turns |
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
-| `src/project.v` | `tt_um_watcher_protoemu_b`: registers, program loader, pin modes |
-| `model/protoemu.py` | cycle-accurate Python reference model |
-| `asm/pasm.py`, `asm/programs/` | assembler; UART, SPI mode 0, I2C write, NRZ stream |
-| `tests/` | model tests (pytest + hypothesis): round trips, broken waveforms, N14 |
-| `test/engine/` | RTL vs model, cycle for cycle (3 engines, 450 random programs per seed) |
-| `test/test.py` | top-level tests through the pins only (also run on the gate-level netlist) |
+| `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14 |
+| `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
+| `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART, SPI mode 0, I2C write, NRZ stream |
+| `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
+| `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |
 
 ## Numbers (Dec 13 2026, yosys + abc, typical corner, before placement)
 
@@ -66,22 +89,18 @@ no worse (start-bit alignment already limits a frame to 10 bits).
   is still open; with a macro the image grows to 256 rows and FL may change.
 * Clock: `src/config.json` still has the template's 20 ns (50 MHz). The board runs
   at 60 MHz; tighten to 16.6 ns once a hardened run shows the slack.
-* The GDS viewer job is skipped while the repo is private (GitHub Pages isn't
-  available); it runs again once the repo is public.
 * Not yet here: formal proofs, USB helpers, the multi-engine identifier.
 
 ## Run it
 
 ```
-pip install -r test/requirements.txt hypothesis
-python -m pytest -q tests            # model
-python test/engine/run.py            # RTL vs model
-cd test && make selfcheck            # pure Verilog: UART, SPI, I2C round trips (self-checking)
-cd test && make                      # top level, through the pins (cocotb)
+cd test && make selfcheck            # pure Verilog, self-checking (Icarus)
+cd test && make                      # template cocotb tests, through the pins
+python3 asm/gen_mem.py               # after editing a program
 sh synth/synth.sh                    # area
 ```
 
 ## AI use
 
 Drafted with Claude (Anthropic) from Ansh's design notes and strategy log: RTL,
-model, assembler, programs, tests and this README. Ansh reviews and decides.
+assembler, programs, testbenches and this README. Ansh reviews and decides.

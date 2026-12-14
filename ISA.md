@@ -21,7 +21,7 @@ A program describes a protocol between two parties, **A** and **B**. Every lane 
 | FIFOs | TX and RX, 4 x 8 bits | host side; depth **OPEN** |
 | Score counters | err_count, valid_count: 8 bits, saturating | strategy #7 |
 | Error latch | code(2), pc(8), tick(16), lane(3) | first error since clear (strategy #2) |
-| Config | role(2), od(4), lsb_first, errvec(8), entry(8), wdt(16) | host registers |
+| Config | role(2), od(4), inv(4), lsb_first, errvec(8), entry(8), wdt(16) | host registers; `inv` = lane polarity (N15) |
 
 Why two shift registers: in SPI both parties shift at the same time, and a sniffer wants both directions. Rule: a D lane owned by A always uses SR_A. In role A, SR_A shifts out and SR_B captures; in role B the reverse; in MON both capture. No direction bits are needed in the row.
 
@@ -57,6 +57,7 @@ A row runs in three phases:
 2. **SYNC** (only if `sync_edge != none` and this engine is **not** the timing owner): wait for the edge on `sync_lane`. If the watchdog is on and the row isn't `nowdt`, a wait longer than `wdt` cycles raises `TIMEOUT`.
 3. **EXEC**, lasting D cycles:
    * cycle 0: apply drives. Owner lanes drive; lanes owned by the other party are released. Open-drain lanes drive 0 or release, never drive 1.
+   * **Polarity (N15).** A push-pull lane with its `inv` bit set is inverted at the pin in both directions: the program sees and drives logical levels, the pin carries the opposite. Open-drain lanes ignore `inv`. So SPI CPOL is a lane setting, not a program: modes 0-3 run from `spi_mode0` and `spi_mode1` (CPHA) plus the SCK polarity bit, and the same bit gives inverted UART or an active-high select from the unchanged programs. Host register 7 = {inv[3:0], od[3:0]}.
    * sample instant: observed lanes (other party's `0`/`1`/`D`) are checked. Constants are compared; D lanes capture into the owner party's shift register when `shift` is set.
    * at the end of the last cycle: shift, FIFO, frame count, counters, branch.
 

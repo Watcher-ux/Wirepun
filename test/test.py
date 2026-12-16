@@ -190,3 +190,51 @@ async def test_two_protocols_on_pins(dut):
     st = await h.status(1)
     assert st["err_count"] == 0
     assert await h.pop(1, 1) == [0xFF]      # nobody drives MISO: pull-up reads 1s
+
+
+@cocotb.test()
+async def test_nrzi_usb_pair(dut):
+    """N16: NRZI data lanes. Engine 0 sends a USB-shaped packet (K, 3 NRZI bytes,
+    SE0 SE0 J) on the pair dp=uio[0], dm=uio[1] (dm also inverted, N15). The pads
+    are decoded here with the USB rule (0 = level change), and engine 1 receives
+    the same rows on the same pads (pin mode 1)."""
+    h = await setup(dut)
+    prog = load("usb_nrzi.pasm", 0)
+    await h.write_rows(0, prog.rows)
+    P = 30
+    trace = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            trace.append((int(dut.uio_in.value) & 3, int(dut.uio_oe.value) & 3))
+    cocotb.start_soon(sample())
+    # engine 0 talks on its own uio nibble; engine 1 listens on the same pads (pin mode 1)
+    for eng, role, pmode in ((0, "A", 0), (1, "B", 1)):
+        await h.config(eng, ROLE[role], P, od=0b0010 << 4, lsb=1, errvec=0, entry=0, pmode=pmode)
+        await h.write_regs(0x20 * eng + 15, [0b0011])      # NRZI on dp and dm
+    assert await h.read_regs(15, 1) == [0b0011]
+    await h.run(1)
+    await h.run(0)
+    data = [0xA5, 0x00, 0x7E]
+    await h.push(0, data)
+    await ClockCycles(dut.clk, 30 * (P + 3) * 3 + 600)
+    st0, st1 = await h.status(0), await h.status(1)
+    assert st0["err_count"] == 0 and st1["err_count"] == 0, (st0, st1)
+    assert st1["valid"] == 3, st1
+    assert await h.pop(1, 3) == data
+    # pads: while engine 0 drives both, dm is the inverse of dp except in SE0
+    driven = [lv for lv, oe in trace if oe == 3]
+    assert driven, "engine 0 never drove the pair"
+    assert all(lv != 3 for lv in driven), "SE1 on the pair"
+    assert any(lv == 0 for lv in driven), "no SE0 end of packet"
+    # decode dp from the pads: K at t0, then rows of P+3 cycles (+4 for the byte setup row)
+    dp = [lv & 1 for lv, oe in trace]
+    t0 = next(t for t in range(len(trace)) if trace[t][1] == 3 and dp[t] == 0)
+    row = P + 3
+    lvl, bits, t = 0, [], t0 + row + 4
+    for k in range(8):
+        v = dp[t + row // 2]
+        bits.append(1 if v == lvl else 0)
+        lvl, t = v, t + row
+    assert sum(b << i for i, b in enumerate(bits)) == data[0], bits

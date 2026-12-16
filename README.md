@@ -25,6 +25,7 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 | Fetch | fixed turns, always 3 cycles | private port, always 2 cycles |
 | Listener timing | **`obs=track`: re-centre on every edge (N14)** | fixed timing from the sync edge |
 | Lane polarity | **per-lane polarity bit (N15): CPOL, inverted UART, active-high selects without new programs** | same (N15 in both) |
+| Line coding | **NRZI data lanes (N16): USB-shaped packets on a differential pair, both ways** | no (lab-c has the bridge, N17) |
 | Pins | fixed nibbles + modes (own, shared, sniff, loopback) | per-lane pin map to any pad or internal net |
 | Best at | one program serving talker and listener; long or drifting streams | wide buses, I2C arbitration and clock stretching, unrelated programs per engine |
 
@@ -57,7 +58,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys not yet | 8 |
 | C1 Engines share the pins | 2 engines, pin modes, UART and SPI at once in `test/test.py` | 5 |
 | C2 Identify unknown signals | groundwork: one shared image, three MON engines at three baud guesses (testbench "detector") | 4 |
-| C3 USB helpers | groundwork: N14 clock tracking; NRZI, stuffing, CRC not yet | 3 |
+| C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); bit stuffing and CRC not yet | 3 |
 | C4 A protocol never designed for | `stream.pasm` (continuous NRZ stream) | 2 |
 | E1/E3 Docs, GDS, precheck, GL | `ISA.md`, `docs/info.md`, gds workflow | 6, 9 |
 
@@ -71,7 +72,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `src/protoemu_engine.v` | one engine (role-tagged rows, `obs=track`, async `rst_n`) |
 | `src/protoemu_cluster.v` | NENG engines + one shared program memory, fixed turns |
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
-| `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller) |
+| `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet) |
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
 | `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART, SPI mode 0, I2C write, NRZ stream |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |

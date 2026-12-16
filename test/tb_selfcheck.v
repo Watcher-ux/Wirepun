@@ -17,6 +17,9 @@
 //   lab-b         N14: obs=track keeps a listener locked on a long stream at +-4% clock mismatch,
 //                 fixed timing does not
 //   lab-c         readback: arbitration, clock stretching, readback lemma
+//   N16 (lab-b)   NRZI data lanes: USB-shaped packets on a differential pair (NRZI + N15 polarity),
+//                 A->B round trip with clock mismatch, an independent reference NRZI talker,
+//                 an NRZ control that must fail, a broken end of packet (plan C3; checklist 3, 8)
 //   N15           lane polarity: SPI modes 0-3 from two programs (CPOL = SCK polarity bit), checked
 //                 by an independent sniffer that decodes the pins per the SPI mode definition and by
 //                 an independent reference SPI controller in every mode (plan B6, B7; checklist 1, 5)
@@ -42,6 +45,8 @@ module tb_selfcheck;
     reg [15:0] wdt;
     reg [NL-1:0] od;
     reg [NL-1:0] inv = 0;            // N15 lane polarity, all engines
+    reg [NL-1:0] nrzi = 0;           // N16 NRZI data lanes, engines 0 and 1
+    reg          nrzi_mon = 1;       // engine 2 uses nrzi too unless cleared (control runs)
     reg        lsb;
     reg        mem_we;
     reg [7:0]  mem_waddr;
@@ -109,7 +114,7 @@ module tb_selfcheck;
     protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .run({NENG{run}}), .role({role[2], role[1], role[0]}), .p0({p0e[2], p0e[1], p0e[0]}),
-        .p1({NENG{16'd1}}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}),
+        .p1({NENG{16'd1}}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
         .lsb_first({NENG{lsb}}), .errvec({ev[2], ev[1], ev[0]}), .entry({NENG{8'd0}}),
         .lane_in({NENG{bus}}), .lane_val(lane_val), .lane_oe(lane_oe),
         .tx_wr(tx_wr), .tx_data(tx_data), .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data),
@@ -150,7 +155,7 @@ module tb_selfcheck;
             $readmemh(file, img, 0, rows - 1);
             role[0] = 2'd0; role[1] = 2'd1; role[2] = 2'd2;
             ev[0] = ea; ev[1] = eb; ev[2] = em;
-            p0e[0] = p; p0e[1] = p; p0e[2] = p; wdt = 16'd4000; od = od_i; lsb = lsb_i; inv = 0;
+            p0e[0] = p; p0e[1] = p; p0e[2] = p; wdt = 16'd4000; od = od_i; lsb = lsb_i; inv = 0; nrzi = 0; nrzi_mon = 1;
             write_image(256);
         end
     endtask
@@ -297,7 +302,38 @@ module tb_selfcheck;
         begin sn_mode = md; sn_n = 0; sn_bad = 0; sn_bits = 0; sn_on = 1; end
     endtask
 
+
+    // ---------------- N16: USB-shaped NRZI on a differential pair ----------------
+    // Watches lanes dp=0, dm=1 while usb_on: counts SE1 (both pins high, never
+    // legal) and SE0 cycles (both low: end of packet).
+    reg usb_on = 0;
+    integer usb_se1 = 0, usb_se0 = 0;
+    always @(posedge clk) if (usb_on) begin
+        if (bus[0] && bus[1] && lane_oe[1:0] == 2'b11) usb_se1 = usb_se1 + 1;   // while engine 0 drives
+        if (!bus[0] && !bus[1]) usb_se0 = usb_se0 + 1;
+    end
+    // Independent reference talker: its own NRZI encoder (USB rule: 0 = change
+    // level, 1 = hold), K start, bytes LSB first with no gaps, SE0 SE0 J end.
+    // Drives the pins through ext_pull only (dp, and dm = not dp); bitlen in cycles.
+    reg ru_lvl;
+    task ru_set(input l); begin ru_lvl = l; ext_pull[0] = ~l; ext_pull[1] = l; end endtask
+    task ref_usb(input [23:0] bytes, input integer bitlen, input bad_eop);
+        integer t;
+        begin
+            ru_set(1); repeat (3 * bitlen) @(negedge clk);                  // idle J
+            ru_set(0); repeat (bitlen) @(negedge clk);                      // K
+            for (t = 0; t < 24; t = t + 1) begin
+                if (!bytes[t]) ru_set(~ru_lvl);
+                repeat (bitlen) @(negedge clk);
+            end
+            if (bad_eop) ru_set(1); else begin ext_pull[0] = 1; ext_pull[1] = 1; end   // SE0 (or J)
+            repeat (2 * bitlen) @(negedge clk);
+            ru_set(1); repeat (4 * bitlen) @(negedge clk);                  // J, idle
+        end
+    endtask
+
     integer fails_a, fails_b, nb, P, bl, m, sn_wrong;
+    reg [23:0] ub;
     reg [7:0] rb_got;
     reg [7:0] b;
 
@@ -584,6 +620,67 @@ module tb_selfcheck;
             if (nb == 0) fail("n14: the fixed-timing listener also decoded the stream (no benefit shown)");
         end
         $display("ok  n14: obs=track decodes a 64-bit stream at +4%% and -4%% clock mismatch; fixed timing fails");
+
+        // ---- N16 (lab-b): NRZI data lanes, USB-shaped packets on a differential pair ----
+        // (a) engine A talks, B listens with its clock 4% off (both signs), MON at nominal
+        for (n = 0; n < 2; n = n + 1) begin
+            load("programs/usb_nrzi.mem", USB_NRZI_ROWS, USB_NRZI_OD, USB_NRZI_LSB, USB_NRZI_EV_A,
+                 USB_NRZI_EV_B, USB_NRZI_EV_M, 16'd100);
+            nrzi = 4'b0011; inv = 4'b0010;                 // dp, dm NRZI; dm inverted (N15)
+            p0e[1] = (n == 0) ? 16'd104 : 16'd96;
+            usb_se1 = 0; usb_se0 = 0; usb_on = 1;
+            run = 1;
+            for (j = 0; j < 6; j = j + 1) begin exp_q[j] = $random(seed); push(0, exp_q[j]); end
+            repeat (2 * (3 * (8 * (100 + FL + 4) + 3 * (FL + 1)) + 5 * (100 + FL)) + 600) @(negedge clk);
+            usb_on = 0;
+            expect_clean("n16 round trip", 6);
+            expect_rx(1, "n16 B", 6);
+            expect_rx(2, "n16 MON", 6);
+            if (usb_se1 != 0) fail("n16: SE1 on the pair (dm is not the inverse of dp)");
+            if (usb_se0 < 2 * 180) fail("n16: end-of-packet SE0 missing");
+        end
+        $display("ok  n16: NRZI pair A->B at +4%% and -4%% clock and MON: 2 packets x 3 bytes, no SE1, EOP seen");
+        // (b) independent reference talker (own NRZI encoder, no gaps, +-3% bit length);
+        //     B and engine 0 decode with NRZI on; MON has NRZI off as a control and must not
+        for (n = 0; n < 2; n = n + 1) begin
+            load("programs/usb_nrzi.mem", USB_NRZI_ROWS, USB_NRZI_OD, USB_NRZI_LSB, USB_NRZI_EV_A,
+                 USB_NRZI_EV_B, USB_NRZI_EV_M, 16'd100);
+            nrzi = 4'b0011; inv = 4'b0010; nrzi_mon = 0;
+            role[0] = 2'd2; ev[0] = USB_NRZI_EV_M;       // engine 0 is a second listener here
+            // a bit row lasts P + FL cycles (fetch), so P = nominal bit time - FL
+            p0e[0] = 100 - FL; p0e[1] = 100 - FL; p0e[2] = 100 - FL;
+            run = 1;
+            for (m = 0; m < 4; m = m + 1) begin
+                ub = {$random(seed)} & 24'hFFFFFF;
+                if (m == 0) ub = 24'h000000;                // all transitions
+                if (m == 1) ub = 24'h7E7E7E;                // six-bit runs of holds
+                exp_q[m*3] = ub[7:0]; exp_q[m*3 + 1] = ub[15:8]; exp_q[m*3 + 2] = ub[23:16];
+                ref_usb(ub, (n == 0) ? 97 : 103, 0);
+            end
+            if (errc(0) != 0 || errc(1) != 0) begin
+                $display("FAIL n16 ref at %0d cycles/bit: errs %0d/%0d, B code %0d pc %0d lane %0d, eng0 code %0d pc %0d lane %0d", (n == 0) ? 97 : 103,
+                         errc(0), errc(1), err_code[3:2], err_pc[15:8], err_lane[5:3], err_code[1:0], err_pc[7:0], err_lane[2:0]);
+                $fatal(1);
+            end
+            expect_rx(1, "n16 ref B", 12);
+            expect_rx(0, "n16 ref eng0", 12);
+            nb = 0;
+            for (j = 0; j < 12; j = j + 1) begin
+                if (!rx_empty[2] && rx_data[23:16] !== exp_q[j]) nb = nb + 1;
+                if (!rx_empty[2]) begin rx_rd = 3'b100; @(negedge clk); rx_rd = 0; end
+            end
+            if (nb == 0) fail("n16 ref: the NRZ (non-NRZI) control decoded the NRZI bytes");
+        end
+        $display("ok  n16: independent NRZI talker at 97 and 103 cycles/bit decoded by B and a 2nd listener; NRZ control fails");
+        // (c) broken end of packet (J where SE0 belongs): flagged at eop1, lane dp
+        load("programs/usb_nrzi.mem", USB_NRZI_ROWS, USB_NRZI_OD, USB_NRZI_LSB, USB_NRZI_EV_A,
+             USB_NRZI_EV_B, USB_NRZI_EV_M, 16'd100);
+        nrzi = 4'b0011; inv = 4'b0010; role[0] = 2'd2; ev[0] = USB_NRZI_EV_M;
+        p0e[0] = 100 - FL; p0e[1] = 100 - FL; p0e[2] = 100 - FL;
+        run = 1;
+        ref_usb(24'hA5C30F, 100, 1);
+        expect_err(1, "n16 bad EOP", 2'd1, 8'd5, 3'd0);
+        $display("ok  n16: a J in place of SE0 is flagged at the eop1 row on lane dp");
 `endif
 
 `ifdef LAB_C

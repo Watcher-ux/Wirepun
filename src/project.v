@@ -17,7 +17,8 @@
  *   0x04 push bytes to engine <addr> TX FIFO
  *   0x05 pop bytes from engine <addr> RX FIFO
  * Registers (engine e at 0x20*e): 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask[3:0], open-drain mask[3:0]},
- *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run, 14 pin mode.
+ *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run, 14 pin mode,
+ *   15 NRZI lane mask[3:0] (N16: D ops on these push-pull lanes are NRZI-coded both ways).
  * Status (read only, 0x80 + 0x20*e): 0 pc, 1 err_count, 2 valid_count,
  *   3 {err_latched, err_code[1:0], err_lane[2:0], halted, rx_empty}, 4 err_pc,
  *   5-6 err_tick, 7 {tx_full, run}.  0xFF reads the ID byte 0xB2.
@@ -89,7 +90,7 @@ module tt_um_watcher_protoemu_b (
     wire [NENG-1:0]    run, lsb_first;
     wire [NENG*2-1:0]  role;
     wire [NENG*16-1:0] p0, p1, p2, wdt;
-    wire [NENG*4-1:0]  od, inv;
+    wire [NENG*4-1:0]  od, inv, nrzi;
     wire [NENG*8-1:0]  errvec, entry;
     wire [NENG*2-1:0]  pmode;
     genvar g;
@@ -106,6 +107,7 @@ module tt_um_watcher_protoemu_b (
         assign wdt[g*16 +: 16]   = {cfg[g*16+12], cfg[g*16+11]};
         assign run[g]            = cfg[g*16+13][0];
         assign pmode[g*2 +: 2]   = cfg[g*16+14][1:0];
+        assign nrzi[g*4 +: 4]    = cfg[g*16+15][3:0];  // N16 NRZI data lanes
     end endgenerate
 
     wire [NENG*4-1:0] lane_val, lane_oe;
@@ -120,7 +122,7 @@ module tt_um_watcher_protoemu_b (
 
     protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(2)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(mem_we), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
-        .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv),
+        .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
         .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
         .tx_wr(tx_wr), .tx_data(wr_data), .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data),

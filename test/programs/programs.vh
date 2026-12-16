@@ -38,3 +38,7 @@ localparam STREAM_FULL_ROWS = 5;
 localparam STREAM_FULL_OD = 0;
 localparam STREAM_FULL_LSB = 0;
 localparam STREAM_FULL_EV_A = 0, STREAM_FULL_EV_B = 0, STREAM_FULL_EV_M = 0;
+localparam USB_NRZI_ROWS = 9;
+localparam USB_NRZI_OD = 0;
+localparam USB_NRZI_LSB = 1;
+localparam USB_NRZI_EV_A = 0, USB_NRZI_EV_B = 0, USB_NRZI_EV_M = 0;

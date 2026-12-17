@@ -100,9 +100,13 @@ Example sizes: UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write with ACK 21
 
 ## 5b. lab-b specifics
 
-* Fetch latency is 3: two engines share one program memory and take fixed turns (turn = cycle mod 2). Each engine samples its read register 3 cycles after its fetch starts, which always covers one full round, so timing never depends on the other engine.
+* Fetch latency is NENG + 1 (5 with the four engines of Dec 17): the engines share one program memory and take fixed turns (turn = cycle mod NENG). Each engine samples its row NENG + 1 cycles after its fetch starts, which always covers one full round, so timing never depends on the other engines.
 * The program memory is one IHP `RM_IHPSG13_1P_256x48` SRAM shared by the engines (256 rows, 40 of 48 bits used), read in fixed turns: fetch latency NENG + 1 (3 with two engines), the same as the earlier flip-flop image, cycle for cycle. Rows are written with command 0x01 only while every engine is stopped.
-* `run` low holds an engine in its reset state and loads `entry`.
+* `run` low holds an engine in its reset state and loads `entry`. Register 0x7E starts several engines on the same cycle (bit e = engine e).
+* Four engines: engine e's registers are at e*32 + 0..15 (address bits 6:5 pick the engine). FIFO commands take the engine in address bits 1:0. Pin mode 0 gives even engines `uio[3:0]` and odd engines `uio[7:4]`.
+* **Bridge (N17, from lab-c).** Register 0x7C, bit e: every byte engine e stores in its RX FIFO moves into the TX FIFO of engine (e+1) mod 4, one per cycle, while the source has a byte and the sink has room. A host access to either FIFO takes that cycle and the bridge waits.
+* **Edit rule (idea 3).** Registers 0x78 (m), 0x79 (k), 0x7A (r); bit 7 of 0x7C turns it on. A bridged byte `d` with `(d & k) == (m & k)` goes on as `r`; any other byte passes unchanged. 0xFB reads the number of edited bytes (saturates at 255); a write to 0x7C clears it. No added cycle.
+* **Edge probe (idea 2).** Register 0x77 picks one of the 16 input pins (0-7 `uio_in`, 8-15 `ui_in`); a write also clears the probe. After a 3-flop synchronizer it counts edges (0xF8, saturates) and keeps the shortest gap between two edges in clock cycles (0xF9 low, 0xFA high, 0xFFFF before the second edge). For a UART that gap is one bit time.
 
 ## 6. Multiple engines: pins and SRAM (sketch for phase 2)
 

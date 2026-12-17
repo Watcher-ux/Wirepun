@@ -32,6 +32,20 @@ def main():
         vh += [f"localparam {up}_ROWS = {len(p.rows)};", f"localparam {up}_OD = {od};",
                f"localparam {up}_LSB = {int(p.lsb_first)};",
                f"localparam {up}_EV_A = {ev['A']}, {up}_EV_B = {ev['B']}, {up}_EV_M = {ev['MON']};"]
+    # Idea 2 identifier image: UART at row 0, SPI mode 0 at IDENT_SPI_BASE and I2C write
+    # at IDENT_I2C_BASE, so listeners running different protocol guesses share one image
+    ib = {"uart": 0, "spi_mode0": 8, "i2c_write": 24}
+    idimg = []
+    for name, b in ib.items():
+        q = pasm.assemble_file(os.path.join(HERE, "programs", name + ".pasm"), b)
+        idimg += [0] * (b - len(idimg)) + list(q.rows)
+        up = "IDENT_" + {"uart": "UART", "spi_mode0": "SPI", "i2c_write": "I2C"}[name]
+        ev = {r: q.role_errvec.get(r, q.errvec) + b for r in ("A", "B", "MON")}   # absolute rows
+        vh += [f"localparam {up}_BASE = {b};",
+               f"localparam {up}_EV_A = {ev['A']}, {up}_EV_B = {ev['B']}, {up}_EV_M = {ev['MON']};"]
+    with open(os.path.join(OUT, "ident.mem"), "w") as f:
+        f.write("".join(f"{w:0{digits}x}\n" for w in idimg))
+    vh += [f"localparam IDENT_ROWS = {len(idimg)};"]
     with open(os.path.join(OUT, "programs.vh"), "w") as f:
         f.write("\n".join(vh) + "\n")
 

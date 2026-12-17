@@ -17,6 +17,7 @@ import pasm  # noqa: E402
 
 PROG = os.path.join(ROOT, "asm", "programs")
 HALF = 8  # SCK half period in clk cycles (SCK = clk/16)
+FL = 5    # row fetch latency: 4 engines share one SRAM in fixed turns, FL = NENG + 1
 
 
 class Host:
@@ -174,10 +175,10 @@ async def test_two_protocols_on_pins(dut):
     await h.push(0, [0x4B])
     await h.push(1, [0x96])
     await ClockCycles(dut.clk, 700)
-    # UART on uio[0]: find the start bit, sample mid-bit (bit = P0 + fetch latency 3)
+    # UART on uio[0]: find the start bit, sample mid-bit (bit = P0 + fetch latency FL)
     line = [(v >> 0) & 1 for v in trace]
     t0 = line.index(0)
-    bitlen = P_U + 3
+    bitlen = P_U + FL
     bits = [line[t0 + bitlen // 2 + k * bitlen] for k in range(10)]
     assert bits[0] == 0 and bits[9] == 1, bits
     assert sum(b << i for i, b in enumerate(bits[1:9])) == 0x4B
@@ -218,7 +219,7 @@ async def test_nrzi_usb_pair(dut):
     await h.run(0)
     data = [0xA5, 0x00, 0x7E]
     await h.push(0, data)
-    await ClockCycles(dut.clk, 30 * (P + 3) * 3 + 600)
+    await ClockCycles(dut.clk, 30 * (P + FL) * 3 + 600)
     st0, st1 = await h.status(0), await h.status(1)
     assert st0["err_count"] == 0 and st1["err_count"] == 0, (st0, st1)
     assert st1["valid"] == 3, st1
@@ -228,11 +229,11 @@ async def test_nrzi_usb_pair(dut):
     assert driven, "engine 0 never drove the pair"
     assert all(lv != 3 for lv in driven), "SE1 on the pair"
     assert any(lv == 0 for lv in driven), "no SE0 end of packet"
-    # decode dp from the pads: K at t0, then rows of P+3 cycles (+4 for the byte setup row)
+    # decode dp from the pads: K at t0, then rows of P+FL cycles (+FL+1 for the byte setup row)
     dp = [lv & 1 for lv, oe in trace]
     t0 = next(t for t in range(len(trace)) if trace[t][1] == 3 and dp[t] == 0)
-    row = P + 3
-    lvl, bits, t = 0, [], t0 + row + 4
+    row = P + FL
+    lvl, bits, t = 0, [], t0 + row + FL + 1
     for k in range(8):
         v = dp[t + row // 2]
         bits.append(1 if v == lvl else 0)
@@ -265,3 +266,90 @@ async def test_shared_sram_high_rows_and_write_guard(dut):
     st = await h.status(1)
     assert st["err_count"] == 0 and st["valid"] == 3, st
     assert await h.pop(1, 1) == data
+
+
+async def send_uart_pad(dut, h, pad_bit, data, bit):
+    for b in data:
+        for v in [0] + [(b >> i) & 1 for i in range(8)] + [1, 1]:
+            h.ui = (h.ui & ~(1 << pad_bit)) | (v << pad_bit)
+            dut.ui_in.value = h.ui
+            await ClockCycles(dut.clk, bit)
+
+
+def decode_uart(levels, bit):
+    """Bytes from a sampled UART line (one sample per clock), LSB first, 8N1."""
+    out, t = [], 1
+    while t < len(levels):
+        if levels[t - 1] == 1 and levels[t] == 0:
+            mid = t + bit // 2
+            if mid + 9 * bit >= len(levels):
+                break
+            out.append(sum(levels[mid + (i + 1) * bit] << i for i in range(8)))
+            t = mid + 9 * bit
+        t += 1
+    return out
+
+
+@cocotb.test()
+async def test_interposer_edit_rule(dut):
+    """Idea 3, the interposer: engine 0 receives UART on pad ui_in[4] (pin mode 2); the
+    bridge (0x7C bit 0) hands each byte to engine 1, which re-sends it as UART on uio[4]
+    (its own nibble); the edit rule (0x78-0x7A, on with bit 7 of 0x7C) replaces every 'A'
+    with 'Z' on the way. Both engines run from the one shared image. Decoded from the pad."""
+    h = await setup(dut)
+    uart = load("uart.pasm", 0)
+    await h.write_rows(0, uart.rows)
+    await h.write_regs(0x78, [0x41, 0xFF, 0x5A])
+    await h.write_regs(0x7C, [0x81])
+    assert await h.read_regs(0x78, 3) == [0x41, 0xFF, 0x5A]
+    assert await h.read_regs(0x7C, 1) == [0x81]
+    h.ui |= 1 << 4
+    dut.ui_in.value = h.ui
+    trace = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            trace.append((int(dut.uio_in.value) >> 4) & 1)
+    cocotb.start_soon(sample())
+    await start_program(h, 1, uart, 0, "A", 30, pmode=0)
+    await start_program(h, 0, uart, 0, "B", 30, pmode=2)
+    await ClockCycles(dut.clk, 60)
+    data = [0x41, 0x42, 0x41, 0x7E]
+    await send_uart_pad(dut, h, 4, data, 30 + FL)
+    await ClockCycles(dut.clk, 12 * (30 + FL) + 200)
+    st0, st1 = await h.status(0), await h.status(1)
+    assert st0["err_count"] == 0 and st1["err_count"] == 0, (st0, st1)
+    assert decode_uart(trace, 30 + FL) == [0x5A, 0x42, 0x5A, 0x7E], decode_uart(trace, 30 + FL)
+    assert await h.read_regs(0xFB, 1) == [2]          # edit count
+
+
+@cocotb.test()
+async def test_identify_unknown_baud(dut):
+    """Idea 2, several listeners: a UART arrives on pad ui_in[4] at a bit time the chip is
+    not told (47 cycles). The edge probe (0x77 = pad 12, ui_in[4]) measures the shortest
+    gap between edges; engines 1-3 sniff the same pad (pin mode 2) and listen at three
+    guesses (32, 48, 72 cycles per bit) at once. Only the 48 guess decodes every byte with
+    no error, and the probe points at it too."""
+    h = await setup(dut)
+    uart = load("uart.pasm", 0)
+    await h.write_rows(0, uart.rows)
+    h.ui |= 1 << 4
+    dut.ui_in.value = h.ui
+    await h.write_regs(0x77, [12])
+    for e, bit in ((1, 32), (2, 48), (3, 72)):
+        await start_program(h, e, uart, 0, "MON", bit - FL, pmode=2)
+    await ClockCycles(dut.clk, 60)
+    data = [0x55, 0x13, 0xC8, 0x6A]                   # 4 bytes: the RX FIFOs are 4 deep
+    await send_uart_pad(dut, h, 4, data, 47)
+    await ClockCycles(dut.clk, 300)
+    gap = sum(v << (8 * i) for i, v in enumerate(await h.read_regs(0xF9, 2)))
+    assert 45 <= gap <= 49, gap
+    clean = []
+    for e in (1, 2, 3):
+        st = await h.status(e)
+        dut._log.info(f"guess engine {e}: {st['valid']} frames, {st['err_count']} errors")
+        if st["err_count"] == 0 and st["valid"] == len(data):
+            clean.append(e)
+    assert clean == [2], clean
+    assert await h.pop(2, len(data)) == data

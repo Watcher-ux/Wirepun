@@ -21,13 +21,17 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 | | lab-b (this repo) | lab-c |
 |---|---|---|
 | Row width | 40 bits, 4 lanes | 48 bits, 6 lanes + readback bit |
+| Engines | 4 | 4 |
 | Program memory | **one shared image**: one IHP 256x48 SRAM (40 bits used), fixed turns | one IHP 256x48 SRAM per engine |
-| Fetch | fixed turns, always 3 cycles | private port, always 2 cycles |
-| Listener timing | **`obs=track`: re-centre on every edge (N14)** | fixed timing from the sync edge |
+| Fetch | fixed turns, always NENG + 1 = 5 cycles per row with 4 engines | private port, always 2 cycles |
+| Listener timing | **`obs=track`: re-centre on every edge (N14)** | same (ported to lab-c Dec 17) |
 | Lane polarity | **per-lane polarity bit (N15): CPOL, inverted UART, active-high selects without new programs** | same (N15 in both) |
-| Line coding | **NRZI data lanes (N16): USB-shaped packets on a differential pair, both ways** | no (lab-c has the bridge, N17) |
+| Line coding | **NRZI data lanes (N16): USB-shaped packets on a differential pair, both ways** | same (ported to lab-c Dec 17) |
+| Readback, arbitration, clock stretching | no: the 40-bit row has no spare bit | yes |
+| Engine-to-engine bridge (N17) + edit rule (idea 3) | yes (bridge ported from lab-c Dec 17) | yes |
+| Edge probe (idea 2) | on any of the 16 input pins | on any of the 32 pads, internal nets too |
 | Pins | fixed nibbles + modes (own, shared, sniff, loopback) | per-lane pin map to any pad or internal net |
-| Best at | one program serving talker and listener; long or drifting streams | wide buses, I2C arbitration and clock stretching, unrelated programs per engine |
+| Best at | one program serving talker and listener; long or drifting streams; least area | wide buses, I2C arbitration and clock stretching, unrelated programs per engine |
 
 Why share: in a round trip, a self-test or a sniffer, both engines run the
 same rows. One copy halves the program memory, which is the biggest block on
@@ -40,6 +44,27 @@ whenever the data has edges. On a continuous 64-bit stream
 (`asm/programs/stream.pasm`) the listener survives **±5.0%** clock mismatch with
 `obs=track` against **±0.5%** with fixed timing (`test/tb_selfcheck.v`, ±4% check). UART is
 no worse (start-bit alignment already limits a frame to 10 bits).
+
+## Ansh's three ideas (Dec 17, minimum working versions)
+
+1. **Programs that run both ways (talk, listen, check).** Every program is one
+   shared image that all four engines run as talker, listener or checker. lab-b
+   has `obs=track` (N14) and NRZI lanes (N16); it has no readback bit, so
+   arbitration and clock stretching stay lab-c only.
+2. **Several listeners at once to identify unknown signals.** Four engines
+   listen to one pin together, each with its own guess (a baud rate, or UART vs
+   SPI vs I2C). The edge probe (registers 0x77, 0xF8-0xFA) measures the
+   shortest gap between edges on any input pin, which is one bit time. The guess
+   with zero errors and full frames wins; the probe has to agree. Tests: a UART
+   at a bit time the chip isn't told (41, 59, 92 cycles in `make selfcheck`, 47
+   in `test_identify_unknown_baud`), and a UART, SPI or I2C stream told apart by
+   three listeners at once (`make selfcheck`).
+3. **The interposer that tampers with traffic in flight.** The engine-to-engine
+   bridge (register 0x7C, ported from lab-c) plus one edit rule: a bridged byte
+   `d` with `(d & k) == (m & k)` leaves as `r` (registers 0x78 m, 0x79 k, 0x7A r,
+   bit 7 of 0x7C on; 0xFB counts edits). Tests: 'A' becomes 'Z' between a UART
+   in and a UART out, and a masked rule (any 0x3? becomes '#'), checked byte by
+   byte (`make selfcheck`, `test_interposer_edit_rule` decodes the output pin).
 
 ## Plan mapping (protoemu plan.mmd and CHECKLIST.md)
 
@@ -56,10 +81,11 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, NRZ stream in `asm/programs/`; 400 kHz not yet | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
 | B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys not yet | 8 |
-| C1 Engines share the pins | 2 engines, pin modes, UART and SPI at once in `test/test.py` | 5 |
-| C2 Identify unknown signals | groundwork: one shared image, three MON engines at three baud guesses (testbench "detector") | 4 |
+| C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
+| C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud` | 4 |
 | C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); bit stuffing and CRC not yet | 3 |
 | C4 A protocol never designed for | `stream.pasm` (continuous NRZ stream) | 2 |
+| C5 Interposer (maybe) | idea 3: edit rule on the bridge in `src/protoemu_cluster.v`; `make selfcheck` and `test_interposer_edit_rule` | 4 |
 | E1/E3 Docs, GDS, precheck, GL | `ISA.md`, `docs/info.md`, gds workflow | 6, 9 |
 
 ## What's in the repo
@@ -70,7 +96,8 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 |---|---|
 | `src/project.v` | top `tt_um_watcher_protoemu_b`: registers, program loader, pin modes |
 | `src/protoemu_engine.v` | one engine (role-tagged rows, `obs=track`, async `rst_n`) |
-| `src/protoemu_cluster.v` | NENG engines + one shared program memory, fixed turns |
+| `src/protoemu_cluster.v` | NENG = 4 engines + one shared program memory, fixed turns; bridge and edit rule |
+| `src/protoemu_probe.v` | edge probe: counts edges and the shortest gap between them on one pin |
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
 | `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet) |
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
@@ -85,6 +112,8 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 * Whole top before the SRAM (2 engines, 64 x 40 flop image, SPI host, registers): 12,794 cells, about 300,300 µm².
   With the SRAM (Dec 17): 5,297 cells, about 97,000 µm² of logic plus one 70,850 µm² macro
   (about 168,000 µm², 14% of the 8x4 core); real placed numbers are in the gds run summary.
+* Four engines and ideas 1-3 (Dec 17): 10,504 cells, about 189,300 µm² of logic plus one
+  70,850 µm² macro (about 260,200 µm², 22% of the 8x4 core); one engine about 28,600 µm².
 * 8x4 tiles are about 1,000,000 µm², so this is about 30% before placement and routing.
 
 ## Status and open decisions
@@ -96,8 +125,8 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
   `Project.ExtendPowerStripes` step (`librelane_plugin_sram_pdn.py`, `odb_stripes.py`).
   Same fixed turns as the flop version: each edge the SRAM reads the row of the engine whose
   turn it is. Its output register holds that row for one cycle; the engine sees it directly in
-  that cycle and from a small hold register after it, so a row fetch still takes NENG + 1 = 3
-  cycles, the same as before, with no added cycle. The per-cycle work inside a row (drive or
+  that cycle and from a small hold register after it, so a row fetch takes NENG + 1 cycles,
+  the same as the flop version: 3 with two engines, 5 with the four engines of Dec 17. The per-cycle work inside a row (drive or
   compare on every lane, shifts, counters, FIFO moves) never touches the memory, so it runs
   at the full 60 MHz. Rows are written only while both engines are stopped; a row write while
   either runs is ignored.
@@ -105,7 +134,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
   output on every clock edge of every test (about 400,000 running cycles, 3 engines): the SRAM
   build behaves identically, cycle for cycle.
 * Clock: 60 MHz (`CLOCK_PERIOD` 16.667 ns), the board's clock.
-* Not yet here: formal proofs, USB helpers, the multi-engine identifier.
+* Not yet here: formal proofs, bit stuffing and CRC for USB.
 
 ## Run it
 

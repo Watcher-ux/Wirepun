@@ -1,5 +1,7 @@
 /*
- * protoemu lab-b: two protocol engines, one shared program image, edge tracking.
+ * protoemu lab-b: four protocol engines sharing one program image (one SRAM, fixed
+ * turns), edge tracking, NRZI lanes, the engine-to-engine bridge with an edit rule
+ * (interposer) and an edge-timing probe.
  * Copyright (c) 2026 Ansh Choubey
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -7,14 +9,14 @@
  *   ui_in[0] SCK, ui_in[1] CS_n, ui_in[2] MOSI   host SPI target (mode 0, SCK <= clk/8)
  *   uo_out[0] MISO
  *   uo_out[1] engine 0 error latched, uo_out[2] engine 1 error latched
- *   uo_out[3] engine 0 or 1 halted
+ *   uo_out[3] any engine halted
  *   uo_out[7:4] internal loopback bus (pin mode 3), for a scope or logic analyser
- *   uio[3:0] engine 0 lanes, uio[7:4] engine 1 lanes (pin mode 0)
+ *   uio[3:0] lanes of engines 0 and 2, uio[7:4] lanes of engines 1 and 3 (pin mode 0)
  *   ui_in[7:4] sniff-only lanes (pin mode 2)
  * Host commands (byte 0 = command, byte 1 = address, then data):
  *   0x01 write program rows from row <addr>, 5 bytes per row, little-endian.
- *        The image is one IHP 256x48 SRAM shared by both engines (rows 0-255), so rows
- *        are written only while both engines are stopped; a row write while either
+ *        The image is one IHP 256x48 SRAM shared by all engines (rows 0-255), so rows
+ *        are written only while every engine is stopped; a row write while any
  *        engine runs is ignored.
  *   0x02 write registers from <addr>     0x03 read registers from <addr>
  *   0x04 push bytes to engine <addr> TX FIFO
@@ -22,9 +24,17 @@
  * Registers (engine e at 0x20*e): 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask[3:0], open-drain mask[3:0]},
  *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run, 14 pin mode,
  *   15 NRZI lane mask[3:0] (N16: D ops on these push-pull lanes are NRZI-coded both ways).
+ * Global registers: 0x77 probe pad (0-7 uio, 8-15 ui_in; a write also clears the probe),
+ *   0x78, 0x79, 0x7A edit rule match byte, compare mask, replacement byte,
+ *   0x7C bridge mask (bit e: engine e's received bytes go straight into engine e+1's TX
+ *   FIFO, mod 4) + bit 7 edit rule on (a bridged byte d with (d & mask) == (match & mask)
+ *   goes out as the replacement byte); a write also clears the edit count,
+ *   0x7E (write) run mask: bit e = run engine e (starts several engines on the same cycle).
  * Status (read only, 0x80 + 0x20*e): 0 pc, 1 err_count, 2 valid_count,
  *   3 {err_latched, err_code[1:0], err_lane[2:0], halted, rx_empty}, 4 err_pc,
- *   5-6 err_tick, 7 {tx_full, run}.  0xFF reads the ID byte 0xB2.
+ *   5-6 err_tick, 7 {tx_full, run}.  0xF8 probe edge count, 0xF9-0xFA probe shortest gap
+ *   between edges in cycles (0xFFFF = fewer than 2 edges), 0xFB edit count. 0xFF reads the
+ *   ID byte 0xB2.
  */
 
 `default_nettype none
@@ -39,7 +49,7 @@ module tt_um_watcher_protoemu_b (
     input  wire       clk,      // clock
     input  wire       rst_n     // reset_n - low to reset
 );
-    localparam NENG = 2;
+    localparam NENG = 4;
     localparam DEPTH = 256, AW = 8;   // one shared IHP 256x48 SRAM (plan B5/D1)
 
     // ---------------- host SPI ----------------
@@ -61,9 +71,31 @@ module tt_um_watcher_protoemu_b (
             for (ce = 0; ce < NENG; ce = ce + 1)
                 for (ci = 0; ci < 16; ci = ci + 1)
                     cfg[ce*16+ci] <= 8'd0;
+        end else if (wr_stb && cmd == 8'h02 && wr_ptr == 8'h7E) begin
+            for (ce = 0; ce < NENG; ce = ce + 1)      // run mask: start engines together
+                cfg[ce*16+13] <= {7'd0, wr_data[ce]};
         end else if (wr_stb && cmd == 8'h02 && !wr_ptr[7] && wr_ptr[6:5] < NENG && wr_ptr[4] == 1'b0)
-            cfg[{wr_ptr[5], wr_ptr[3:0]}] <= wr_data;
+            cfg[{wr_ptr[6:5], wr_ptr[3:0]}] <= wr_data;
     end
+
+    // ---------------- bridge mask, edit rule (idea 3), probe pad (idea 2) ----------------
+    reg [NENG-1:0] bridge;
+    reg            edit_en;
+    reg [7:0]      edit_m, edit_k, edit_r;
+    reg [3:0]      probe_pad;
+    wire g_wr = wr_stb && cmd == 8'h02;
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n) begin
+            bridge <= 0; edit_en <= 1'b0; edit_m <= 8'd0; edit_k <= 8'd0; edit_r <= 8'd0; probe_pad <= 4'd0;
+        end else if (g_wr) begin
+            if (wr_ptr == 8'h7C) begin bridge <= wr_data[NENG-1:0]; edit_en <= wr_data[7]; end
+            if (wr_ptr == 8'h78) edit_m <= wr_data;
+            if (wr_ptr == 8'h79) edit_k <= wr_data;
+            if (wr_ptr == 8'h7A) edit_r <= wr_data;
+            if (wr_ptr == 8'h77) probe_pad <= wr_data[3:0];
+        end
+    wire edit_clr  = g_wr && wr_ptr == 8'h7C;
+    wire probe_clr = g_wr && wr_ptr == 8'h77;
 
     // ---------------- program rows ----------------
     reg [2:0]  bc;
@@ -120,8 +152,8 @@ module tt_um_watcher_protoemu_b (
     wire [NENG*2-1:0] err_code;
     wire [NENG*16-1:0] err_tick;
     wire [NENG*3-1:0] err_lane;
-    wire [NENG-1:0] tx_wr = (wr_stb && cmd == 8'h04) ? (2'b01 << addr[0]) : 2'b00;
-    wire [NENG-1:0] rx_rd = (rd_stb && cmd == 8'h05) ? (2'b01 << addr[0]) : 2'b00;
+    wire [NENG-1:0] tx_wr = (wr_stb && cmd == 8'h04) ? (4'b0001 << addr[1:0]) : 4'b0000;
+    wire [NENG-1:0] rx_rd = (rd_stb && cmd == 8'h05) ? (4'b0001 << addr[1:0]) : 4'b0000;
 
     // ---------------- shared program SRAM: one IHP RM_IHPSG13_1P_256x48 ----------------
     // Single port, 40 of its 48 bits used. Each edge it either writes a loader row
@@ -145,6 +177,8 @@ module tt_um_watcher_protoemu_b (
     protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(2), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(mem_we), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(prog_addr), .prog_data(sram_dout[39:0]),
+        .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
+        .edit_clr(edit_clr), .edit_count(edit_count),
         .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
         .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
@@ -153,8 +187,10 @@ module tt_um_watcher_protoemu_b (
         .err_pc(err_pc), .err_latched(err_latched), .halted(halted), .err_code(err_code),
         .err_tick(err_tick), .err_lane(err_lane));
 
+    wire [7:0] edit_count;
+
     // ---------------- pins ----------------
-    // pin mode: 0 own uio nibble, 1 engine 0's nibble (shared bus),
+    // pin mode: 0 own uio nibble (engines 0, 2: uio[3:0]; 1, 3: uio[7:4]), 1 engine 0's nibble (shared bus),
     //           2 sniff ui_in[7:4] (never drives), 3 internal loopback bus
     wire [NENG*4-1:0] pulls = lane_oe & ~lane_val;            // lanes pulling low
     reg  [3:0] pull_n0, pull_n1, pull_lb;
@@ -162,7 +198,7 @@ module tt_um_watcher_protoemu_b (
         pull_n0 = 4'h0; pull_n1 = 4'h0; pull_lb = 4'h0;
         for (e = 0; e < NENG; e = e + 1) begin
             case (pmode[e*2 +: 2])
-                2'd0: if (e == 0) pull_n0 = pull_n0 | pulls[e*4 +: 4];
+                2'd0: if (e % 2 == 0) pull_n0 = pull_n0 | pulls[e*4 +: 4];
                       else        pull_n1 = pull_n1 | pulls[e*4 +: 4];
                 2'd1: pull_n0 = pull_n0 | pulls[e*4 +: 4];
                 2'd3: pull_lb = pull_lb | pulls[e*4 +: 4];
@@ -174,9 +210,9 @@ module tt_um_watcher_protoemu_b (
     always @* begin
         oe_n0 = 4'h0; oe_n1 = 4'h0;
         for (e = 0; e < NENG; e = e + 1) begin
-            if (pmode[e*2 +: 2] == 2'd1 || (pmode[e*2 +: 2] == 2'd0 && e == 0))
+            if (pmode[e*2 +: 2] == 2'd1 || (pmode[e*2 +: 2] == 2'd0 && e % 2 == 0))
                 oe_n0 = oe_n0 | lane_oe[e*4 +: 4];
-            if (pmode[e*2 +: 2] == 2'd0 && e == 1)
+            if (pmode[e*2 +: 2] == 2'd0 && e % 2 == 1)
                 oe_n1 = oe_n1 | lane_oe[e*4 +: 4];
         end
     end
@@ -184,7 +220,7 @@ module tt_um_watcher_protoemu_b (
     always @* begin
         for (e = 0; e < NENG; e = e + 1)
             case (pmode[e*2 +: 2])
-                2'd0: lane_in[e*4 +: 4] = (e == 0) ? uio_in[3:0] : uio_in[7:4];
+                2'd0: lane_in[e*4 +: 4] = (e % 2 == 0) ? uio_in[3:0] : uio_in[7:4];
                 2'd1: lane_in[e*4 +: 4] = uio_in[3:0];
                 2'd2: lane_in[e*4 +: 4] = ui_in[7:4];
                 default: lane_in[e*4 +: 4] = lb_level;
@@ -194,15 +230,31 @@ module tt_um_watcher_protoemu_b (
     assign uio_oe  = {oe_n1, oe_n0};
     assign uo_out  = {lb_level, |halted, err_latched[1], err_latched[0], miso};
 
+    // ---------------- edge-timing probe (idea 2) ----------------
+    wire [15:0] probe_lv = {ui_in, uio_in};
+    wire [7:0]  probe_edges;
+    wire [15:0] probe_gap;
+    protoemu_probe probe (.clk(clk), .rst_n(rst_n), .clear(probe_clr), .line(probe_lv[probe_pad]),
+        .edges(probe_edges), .min_gap(probe_gap));
+
     // ---------------- register reads ----------------
     wire       re = ptr[6:5] < NENG;
-    wire       ee = ptr[5];
+    wire [1:0] ee = ptr[6:5];
     always @* begin
         rd_data = 8'h00;
         if (cmd == 8'h05)
-            rd_data = rx_data[addr[0]*8 +: 8];
+            rd_data = rx_data[addr[1:0]*8 +: 8];
         else if (ptr == 8'hFF)
             rd_data = 8'hB2;
+        else if (ptr == 8'h77) rd_data = {4'd0, probe_pad};
+        else if (ptr == 8'h78) rd_data = edit_m;
+        else if (ptr == 8'h79) rd_data = edit_k;
+        else if (ptr == 8'h7A) rd_data = edit_r;
+        else if (ptr == 8'h7C) rd_data = {edit_en, {(7-NENG){1'b0}}, bridge};
+        else if (ptr == 8'hF8) rd_data = probe_edges;
+        else if (ptr == 8'hF9) rd_data = probe_gap[7:0];
+        else if (ptr == 8'hFA) rd_data = probe_gap[15:8];
+        else if (ptr == 8'hFB) rd_data = edit_count;
         else if (!ptr[7] && re && !ptr[4])
             rd_data = cfg[{ee, ptr[3:0]}];
         else if (ptr[7] && re)

@@ -101,7 +101,7 @@ Example sizes: UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write with ACK 21
 ## 5b. lab-b specifics
 
 * Fetch latency is 3: two engines share one program memory and take fixed turns (turn = cycle mod 2). Each engine samples its read register 3 cycles after its fetch starts, which always covers one full round, so timing never depends on the other engine.
-* The program memory is 64 x 40 flip-flops for now (pc is 8 bits; the memory index is pc mod 64).
+* The program memory is one IHP `RM_IHPSG13_1P_256x48` SRAM shared by the engines (256 rows, 40 of 48 bits used), read in fixed turns: fetch latency NENG + 1 (3 with two engines), the same as the earlier flip-flop image, cycle for cycle. Rows are written with command 0x01 only while every engine is stopped.
 * `run` low holds an engine in its reset state and loads `entry`.
 
 ## 6. Multiple engines: pins and SRAM (sketch for phase 2)

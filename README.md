@@ -21,7 +21,7 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 | | lab-b (this repo) | lab-c |
 |---|---|---|
 | Row width | 40 bits, 4 lanes | 48 bits, 6 lanes + readback bit |
-| Program memory | **one shared image**, 64 x 40 | one private image per engine, 32 x 48 each |
+| Program memory | **one shared image**: one IHP 256x48 SRAM (40 bits used), fixed turns | one IHP 256x48 SRAM per engine |
 | Fetch | fixed turns, always 3 cycles | private port, always 2 cycles |
 | Listener timing | **`obs=track`: re-centre on every edge (N14)** | fixed timing from the sync edge |
 | Lane polarity | **per-lane polarity bit (N15): CPOL, inverted UART, active-high selects without new programs** | same (N15 in both) |
@@ -51,8 +51,8 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B2 Listen semantics | engine roles; `obs=track` re-centres listeners on every edge (N14) | 2 |
 | B3 Reference model | replaced by the Verilog testbench (`test/tb_selfcheck.v`) | 8 |
 | B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py` | 7 |
-| B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (shared program memory, flops for now), `src/protoemu_spi.v` loader, pin modes in `src/project.v` | 2, 6 |
-| D1 Fits 8x4, 60 MHz? | `synth/` (~300k µm²), gds workflow; still at 50 MHz | 6 |
+| B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (fixed turns), one shared IHP `RM_IHPSG13_1P_256x48` SRAM in `src/project.v` (`src/sram_bb.v`, power step from the Tiny Tapeout CMOS5L SRAM example), `src/protoemu_spi.v` loader, pin modes | 2, 6 |
+| D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
 | B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, NRZ stream in `asm/programs/`; 400 kHz not yet | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
 | B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys not yet | 8 |
@@ -82,15 +82,29 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 ## Numbers (Dec 13 2026, yosys + abc, typical corner, before placement)
 
 * One engine: 1,675 cells, about 27,300 µm².
-* Whole top (2 engines, 64 x 40 flop image, SPI host, registers): 12,794 cells, about 300,300 µm².
+* Whole top before the SRAM (2 engines, 64 x 40 flop image, SPI host, registers): 12,794 cells, about 300,300 µm².
+  With the SRAM (Dec 17): 5,297 cells, about 97,000 µm² of logic plus one 70,850 µm² macro
+  (about 168,000 µm², 14% of the 8x4 core); real placed numbers are in the gds run summary.
 * 8x4 tiles are about 1,000,000 µm², so this is about 30% before placement and routing.
 
 ## Status and open decisions
 
-* **Program memory is flip-flops (64 rows) for now.** The IHP SRAM macro choice
-  is still open; with a macro the image grows to 256 rows and FL may change.
-* Clock: `src/config.json` still has the template's 20 ns (50 MHz). The board runs
-  at 60 MHz; tighten to 16.6 ns once a hardened run shows the slack.
+* **Program memory (Dec 17): one IHP `RM_IHPSG13_1P_256x48_c2_bm_bist` SRAM shared by both
+  engines** (256 rows, 40 of 48 bits used, 70,850 µm²), hooked up the way the Tiny Tapeout
+  example `TinyTapeout/ttihp-cmos5l-sram-example` does it: `src/sram_bb.v` black box, `MACROS`
+  and `PDN_MACRO_CONNECTIONS` in `src/config.json`, `src/pdn_cfg.tcl`, and the
+  `Project.ExtendPowerStripes` step (`librelane_plugin_sram_pdn.py`, `odb_stripes.py`).
+  Same fixed turns as the flop version: each edge the SRAM reads the row of the engine whose
+  turn it is. Its output register holds that row for one cycle; the engine sees it directly in
+  that cycle and from a small hold register after it, so a row fetch still takes NENG + 1 = 3
+  cycles, the same as before, with no added cycle. The per-cycle work inside a row (drive or
+  compare on every lane, shifts, counters, FIFO moves) never touches the memory, so it runs
+  at the full 60 MHz. Rows are written only while both engines are stopped; a row write while
+  either runs is ignored.
+* `test/tb_selfcheck.v` runs the old flip-flop build as a twin in lockstep and compares every
+  output on every clock edge of every test (about 400,000 running cycles, 3 engines): the SRAM
+  build behaves identically, cycle for cycle.
+* Clock: 60 MHz (`CLOCK_PERIOD` 16.667 ns), the board's clock.
 * Not yet here: formal proofs, USB helpers, the multi-engine identifier.
 
 ## Run it

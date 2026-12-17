@@ -12,7 +12,10 @@
  *   uio[3:0] engine 0 lanes, uio[7:4] engine 1 lanes (pin mode 0)
  *   ui_in[7:4] sniff-only lanes (pin mode 2)
  * Host commands (byte 0 = command, byte 1 = address, then data):
- *   0x01 write program rows from row <addr>, 5 bytes per row, little-endian
+ *   0x01 write program rows from row <addr>, 5 bytes per row, little-endian.
+ *        The image is one IHP 256x48 SRAM shared by both engines (rows 0-255), so rows
+ *        are written only while both engines are stopped; a row write while either
+ *        engine runs is ignored.
  *   0x02 write registers from <addr>     0x03 read registers from <addr>
  *   0x04 push bytes to engine <addr> TX FIFO
  *   0x05 pop bytes from engine <addr> RX FIFO
@@ -37,7 +40,7 @@ module tt_um_watcher_protoemu_b (
     input  wire       rst_n     // reset_n - low to reset
 );
     localparam NENG = 2;
-    localparam DEPTH = 64, AW = 6;
+    localparam DEPTH = 256, AW = 8;   // one shared IHP 256x48 SRAM (plan B5/D1)
 
     // ---------------- host SPI ----------------
     wire [7:0] cmd, addr, ptr, wr_ptr, wr_data;
@@ -120,8 +123,28 @@ module tt_um_watcher_protoemu_b (
     wire [NENG-1:0] tx_wr = (wr_stb && cmd == 8'h04) ? (2'b01 << addr[0]) : 2'b00;
     wire [NENG-1:0] rx_rd = (rd_stb && cmd == 8'h05) ? (2'b01 << addr[0]) : 2'b00;
 
-    protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(2)) cl (
+    // ---------------- shared program SRAM: one IHP RM_IHPSG13_1P_256x48 ----------------
+    // Single port, 40 of its 48 bits used. Each edge it either writes a loader row
+    // (both engines stopped) or reads the row of the engine whose turn it is into
+    // its output register, at the same edge the flop version's read register did.
+    // Fixed turns as before (FL = NENG + 1 = 3 cycles per row fetch, no added
+    // cycle). Instance name sram0 is used in src/config.json.
+    wire [7:0]  prog_addr;
+    wire [47:0] sram_dout;
+    wire        sw = mem_we & ~|run;          // row writes only while every engine is stopped
+    reg men_q;                                // macro enabled out of reset (registered)
+    always @(posedge clk) men_q <= rst_n;
+
+    RM_IHPSG13_1P_256x48_c2_bm_bist sram0 (
+        .A_CLK(clk), .A_MEN(men_q), .A_WEN(sw), .A_REN(~sw),
+        .A_ADDR(sw ? mem_waddr : prog_addr), .A_DIN({8'd0, mem_wdata}), .A_DLY(1'b1),
+        .A_DOUT(sram_dout), .A_BM({48{1'b1}}),
+        .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
+        .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
+
+    protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(2), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(mem_we), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
+        .prog_addr(prog_addr), .prog_data(sram_dout[39:0]),
         .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
         .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
@@ -197,6 +220,6 @@ module tt_um_watcher_protoemu_b (
             endcase
     end
 
-    wire _unused = &{ena, ui_in[3], 1'b0};
+    wire _unused = &{ena, ui_in[3], sram_dout[47:40], 1'b0};
 endmodule
 `default_nettype wire

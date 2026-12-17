@@ -20,6 +20,9 @@
 //   N16 (lab-b)   NRZI data lanes: USB-shaped packets on a differential pair (NRZI + N15 polarity),
 //                 A->B round trip with clock mismatch, an independent reference NRZI talker,
 //                 an NRZ control that must fail, a broken end of packet (plan C3; checklist 3, 8)
+//   SRAM (lab-b)  the three engines share one IHP RM_IHPSG13_1P_256x48 behavioural model with fixed
+//                 turns; a twin cluster with the old flip-flop image runs in lockstep and every output is
+//                 compared on every clock edge of every test (plan B5/D1: same rows, same cycles, FL = NENG + 1)
 //   N15           lane polarity: SPI modes 0-3 from two programs (CPOL = SCK polarity bit), checked
 //                 by an independent sniffer that decodes the pins per the SPI mode definition and by
 //                 an independent reference SPI controller in every mode (plan B6, B7; checklist 1, 5)
@@ -111,8 +114,22 @@ module tb_selfcheck;
         sn_sck_q <= bus[1]; sn_cs_q <= bus[0];
     end
 
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4)) cl (
+    // ---------------- shared program memory: one IHP 256x48 SRAM ----------------
+    // The cluster under test fetches from the IHP behavioural model of the
+    // RM_IHPSG13_1P_256x48 macro, wired as in src/project.v (one port: a row write
+    // or the fetch read of the engine whose turn it is, each edge).
+    wire [7:0]  prog_addr;
+    wire [47:0] sram_dout;
+    RM_IHPSG13_1P_256x48_c2_bm_bist sram (
+        .A_CLK(clk), .A_MEN(1'b1), .A_WEN(mem_we), .A_REN(~mem_we),
+        .A_ADDR(mem_we ? mem_waddr : prog_addr), .A_DIN({8'd0, mem_wdata}), .A_DLY(1'b1),
+        .A_DOUT(sram_dout), .A_BM({48{1'b1}}),
+        .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
+        .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
+
+    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
+        .prog_addr(prog_addr), .prog_data(sram_dout[39:0]),
         .run({NENG{run}}), .role({role[2], role[1], role[0]}), .p0({p0e[2], p0e[1], p0e[0]}),
         .p1({NENG{16'd1}}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
         .lsb_first({NENG{lsb}}), .errvec({ev[2], ev[1], ev[0]}), .entry({NENG{8'd0}}),
@@ -121,6 +138,47 @@ module tb_selfcheck;
         .rx_empty(rx_empty), .pc(pc), .err_count(err_count), .valid_count(valid_count),
         .err_pc(err_pc), .err_latched(err_latched), .halted(halted), .err_code(err_code),
         .err_tick(err_tick), .err_lane(err_lane));
+
+    // ---------------- SRAM vs flop lockstep (plan B5/D1) ----------------
+    // A twin cluster with the old flip-flop image (EXT_MEM = 0) gets the same
+    // inputs every cycle. Every output is compared on every clock edge for the
+    // whole run (all tests below): any extra wait state, wrong turn or wrong row
+    // from the shared SRAM shows up as a mismatch on the first cycle it matters.
+    // Equal outputs every cycle = same per-cycle behaviour and cycle counts.
+    wire [NENG*NL-1:0] r_lane_val, r_lane_oe;
+    wire [NENG*8-1:0]  r_rx_data, r_pc, r_err_count, r_valid_count, r_err_pc;
+    wire [NENG-1:0]    r_rx_empty, r_tx_full, r_err_latched, r_halted;
+    wire [NENG*2-1:0]  r_err_code;
+    wire [NENG*16-1:0] r_err_tick;
+    wire [NENG*3-1:0]  r_err_lane;
+    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(0)) twin (
+        .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
+        .prog_addr(), .prog_data(40'd0),
+        .run({NENG{run}}), .role({role[2], role[1], role[0]}), .p0({p0e[2], p0e[1], p0e[0]}),
+        .p1({NENG{16'd1}}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
+        .lsb_first({NENG{lsb}}), .errvec({ev[2], ev[1], ev[0]}), .entry({NENG{8'd0}}),
+        .lane_in({NENG{bus}}), .lane_val(r_lane_val), .lane_oe(r_lane_oe),
+        .tx_wr(tx_wr), .tx_data(tx_data), .tx_full(r_tx_full), .rx_rd(rx_rd), .rx_data(r_rx_data),
+        .rx_empty(r_rx_empty), .pc(r_pc), .err_count(r_err_count), .valid_count(r_valid_count),
+        .err_pc(r_err_pc), .err_latched(r_err_latched), .halted(r_halted), .err_code(r_err_code),
+        .err_tick(r_err_tick), .err_lane(r_err_lane));
+    localparam SIGW = NENG*(2*NL + 5*8 + 4 + 2 + 16 + 3);
+    wire [SIGW-1:0] sig_dut = {lane_val, lane_oe, rx_data, pc, err_count, valid_count, err_pc,
+        rx_empty, tx_full, err_latched, halted, err_code, err_tick, err_lane};
+    wire [SIGW-1:0] sig_ref = {r_lane_val, r_lane_oe, r_rx_data, r_pc, r_err_count, r_valid_count, r_err_pc,
+        r_rx_empty, r_tx_full, r_err_latched, r_halted, r_err_code, r_err_tick, r_err_lane};
+    integer lock_cycles = 0, run_cycles = 0;
+    always @(posedge clk) begin
+        if (rst_n && !mem_we) begin
+            if (sig_dut !== sig_ref) begin
+                $display("FAIL: SRAM build differs from the flop build at %0t: pc %h vs %h, lanes %b vs %b",
+                         $time, pc, r_pc, lane_val, r_lane_val);
+                $fatal(1);
+            end
+            lock_cycles = lock_cycles + 1;
+            if (run) run_cycles = run_cycles + 1;
+        end
+    end
 
     // ---------------- helpers ----------------
     reg [ROW_BITS-1:0] img [0:255];
@@ -726,6 +784,9 @@ module tb_selfcheck;
         $display("ok  readback lemma: all 4096 rows clean at P=4 with rb set");
 `endif
 
+        if (run_cycles < 100000) fail("SRAM lockstep: too few running cycles compared");
+        $display("sram lockstep: %0d cycles compared (%0d running), shared SRAM and flop builds identical every cycle",
+                 lock_cycles, run_cycles);
         $display("SELFCHECK PASS");
         $finish;
     end

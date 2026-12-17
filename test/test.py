@@ -238,3 +238,30 @@ async def test_nrzi_usb_pair(dut):
         bits.append(1 if v == lvl else 0)
         lvl, t = v, t + row
     assert sum(b << i for i, b in enumerate(bits)) == data[0], bits
+
+
+@cocotb.test()
+async def test_shared_sram_high_rows_and_write_guard(dut):
+    """The shared image is one 256x48 IHP SRAM. A UART program at row 200 runs on both
+    engines (same rows, fixed turns). A row write while an engine runs is ignored (the
+    SRAM's one port is busy with fetches), so the running program keeps working."""
+    h = await setup(dut)
+    base = 200
+    prog = load("uart.pasm", base)
+    await h.write_rows(base, prog.rows)
+    await start_program(h, 1, prog, base, "B", 30, pmode=3)
+    await start_program(h, 0, prog, base, "A", 30, pmode=3)
+    data = [0x3C, 0xC3]
+    await h.push(0, data)
+    await ClockCycles(dut.clk, 12 * 34 * len(data) + 300)
+    st = await h.status(1)
+    assert st["err_count"] == 0 and st["valid"] == len(data), st
+    assert st["pc"] >= base, st
+    assert await h.pop(1, len(data)) == data
+    await h.write_rows(base, [0] * len(prog.rows))   # ignored: engines are running
+    data = [0x81]
+    await h.push(0, data)
+    await ClockCycles(dut.clk, 12 * 34 * len(data) + 300)
+    st = await h.status(1)
+    assert st["err_count"] == 0 and st["valid"] == 3, st
+    assert await h.pop(1, 1) == data

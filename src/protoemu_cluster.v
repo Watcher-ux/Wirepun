@@ -4,14 +4,23 @@
 // read register FL = NENG + 1 cycles after its fetch starts, which always
 // covers one full round of turns, so row timing never depends on what the
 // other engines do (cycle-exact round trips stay possible).
-// Program memory is flip-flops for now (DEPTH rows), pending the SRAM macro choice.
+// EXT_MEM = 0: the image is flip-flops in here (reference model, and the
+//   testbench's lockstep twin). EXT_MEM = 1 (plan step B5/D1, phase 2 "one shared
+//   program copy with fixed turns"): the image is ONE IHP RM_IHPSG13_1P_256x48
+//   SRAM in the top. This module puts the address of the engine whose turn it is
+//   on prog_addr; the SRAM latches that row at the same edge as the flop version's
+//   read register, and its output holds it for one cycle. hold[e] keeps it after
+//   that, and engine e sees the SRAM output directly in the cycle right after its
+//   turn, so it gets the same row on the same cycles as before: FL stays NENG + 1,
+//   no added cycle.
 `default_nettype none
 
 module protoemu_cluster #(
     parameter NENG    = 2,
     parameter DEPTH   = 64,          // rows (power of two, <= 256)
     parameter AW      = 6,           // log2(DEPTH)
-    parameter FIFO_AW = 2
+    parameter FIFO_AW = 2,
+    parameter EXT_MEM = 0            // 1 = shared image outside (one SRAM macro)
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -19,6 +28,9 @@ module protoemu_cluster #(
     input  wire                 mem_we,
     input  wire [7:0]           mem_waddr,
     input  wire [39:0]          mem_wdata,
+    // EXT_MEM = 1: address of the engine whose turn it is, and the SRAM's registered output
+    output wire [7:0]           prog_addr,
+    input  wire [39:0]          prog_data,
     // per-engine config, flattened (engine e at [e*W +: W])
     input  wire [NENG-1:0]      run,
     input  wire [NENG*2-1:0]    role,
@@ -45,10 +57,6 @@ module protoemu_cluster #(
     output wire [NENG*16-1:0]   err_tick,
     output wire [NENG*3-1:0]    err_lane
 );
-    reg [39:0] mem [0:DEPTH-1];
-    always @(posedge clk)
-        if (mem_we) mem[mem_waddr[AW-1:0]] <= mem_wdata;
-
     // fixed turns
     reg [3:0] turn;
     always @(posedge clk or negedge rst_n)
@@ -56,12 +64,34 @@ module protoemu_cluster #(
         else turn <= (turn == NENG - 1) ? 4'd0 : turn + 4'd1;
 
     wire [7:0] addr_sel = pc[turn*8 +: 8];
-    wire [39:0] rd = mem[addr_sel[AW-1:0]];
-    reg  [39:0] dreg [0:NENG-1];
+    assign prog_addr = addr_sel;
+    wire [39:0] dreg [0:NENG-1];
     genvar k;
-    generate for (k = 0; k < NENG; k = k + 1) begin : rdreg
+    generate if (EXT_MEM) begin : ext
+        // The SRAM output (prog_data) is the row for the engine whose turn was last cycle.
+        reg [3:0] last;
+        always @(posedge clk or negedge rst_n)
+            if (!rst_n) last <= 4'd0;
+            else last <= turn;
+        for (k = 0; k < NENG; k = k + 1) begin : hold
+            reg [39:0] h;
+            always @(posedge clk)
+                if (last == k) h <= prog_data;
+            assign dreg[k] = (last == k) ? prog_data : h;
+        end
+        wire _unused = &{1'b0, mem_we, mem_waddr, mem_wdata};
+    end else begin : flops
+        reg [39:0] mem [0:DEPTH-1];
         always @(posedge clk)
-            if (turn == k) dreg[k] <= rd;
+            if (mem_we) mem[mem_waddr[AW-1:0]] <= mem_wdata;
+        wire [39:0] rd = mem[addr_sel[AW-1:0]];
+        for (k = 0; k < NENG; k = k + 1) begin : rdreg
+            reg [39:0] q;
+            always @(posedge clk)
+                if (turn == k) q <= rd;
+            assign dreg[k] = q;
+        end
+        wire _unused = &{1'b0, prog_data};
     end endgenerate
 
     genvar e;

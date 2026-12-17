@@ -11,7 +11,7 @@ instant, so one program is a talker, a listener or a passive checker without
 changes.
 
 This is lab-b, one of two variants. It has two engines that share **one**
-program image (64 rows of 40 bits, flip-flops for now). The memory serves the
+program image (256 rows of 40 bits in one IHP SRAM macro). The memory serves the
 engines in fixed turns, so every row fetch takes exactly 3 cycles whatever the
 other engine does. Listener rows can use `obs=track`: the engine re-centres its
 bit timing on every edge of the watched lane, so it stays locked to a sender

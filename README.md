@@ -27,7 +27,7 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 | Listener timing | **`obs=track`: re-centre on every edge (N14)** | same (ported to lab-c Dec 17) |
 | Lane polarity | **per-lane polarity bit (N15): CPOL, inverted UART, active-high selects without new programs** | same (N15 in both) |
 | Line coding | **NRZI data lanes (N16): USB-shaped packets on a differential pair, both ways** | same (ported to lab-c Dec 17) |
-| Readback, arbitration, clock stretching | no: the 40-bit row has no spare bit | yes |
+| Readback, arbitration, clock stretching | no readback or arbitration (no spare row bit); controller-side clock stretching from the assembler (`i2c_read_cs`, polls SCL with a soft check + `jf`, Dec 18) | yes |
 | Engine-to-engine bridge (N17) + edit rule (idea 3) | yes (bridge ported from lab-c Dec 17) | yes |
 | Edge probe (idea 2) | on any of the 16 input pins | on any of the 32 pads, internal nets too |
 | Pins | fixed nibbles + modes (own, shared, sniff, loopback) | per-lane pin map to any pad or internal net |
@@ -50,7 +50,8 @@ no worse (start-bit alignment already limits a frame to 10 bits).
 1. **Programs that run both ways (talk, listen, check).** Every program is one
    shared image that all four engines run as talker, listener or checker. lab-b
    has `obs=track` (N14) and NRZI lanes (N16); it has no readback bit, so
-   arbitration and clock stretching stay lab-c only.
+   arbitration stays lab-c only. An I2C controller can still wait out clock
+   stretching by polling SCL (`i2c_read_cs`), but an engine target can't stretch.
 2. **Several listeners at once to identify unknown signals.** Four engines
    listen to one pin together, each with its own guess (a baud rate, or UART vs
    SPI vs I2C). The edge probe (registers 0x77, 0xF8-0xFA) measures the
@@ -78,7 +79,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py` | 7 |
 | B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (fixed turns), one shared IHP `RM_IHPSG13_1P_256x48` SRAM in `src/project.v` (`src/sram_bb.v`, power step from the Tiny Tapeout CMOS5L SRAM example), `src/protoemu_spi.v` loader, pin modes | 2, 6 |
 | D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
-| B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, NRZ stream in `asm/programs/`; PS/2 both directions (`ps2_rx`, `ps2_tx`: device-made clock, 11-bit frames, request-to-send and ACK) written in the assembler only, no RTL change, odd parity made and checked on chip by parity rows (`parodd`/`pareven`, Dec 18), which also give UART 8E1/8O1 (`uart_8e1`); 400 kHz not yet | 1, 5, 7 |
+| B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, I2C register read (`i2c_read`: repeated START, controller ACK/NACK; 100 kHz and 400 kHz measured in the testbench; `i2c_read_cs` waits out clock stretching), NRZ stream in `asm/programs/`; PS/2 both directions (`ps2_rx`, `ps2_tx`: device-made clock, 11-bit frames, request-to-send and ACK) written in the assembler only, no RTL change, odd parity made and checked on chip by parity rows (`parodd`/`pareven`, Dec 18), which also give UART 8E1/8O1 (`uart_8e1`) | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
 | B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18): round trip, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order; CI `formal` job | 8 |
 | C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
@@ -101,7 +102,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
 | `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet) |
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
-| `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write, NRZ stream, USB NRZI, PS/2 rx/tx |
+| `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write and register read (+ clock stretching), NRZ stream, USB NRZI, PS/2 rx/tx |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 | `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |

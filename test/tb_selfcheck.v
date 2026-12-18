@@ -49,6 +49,7 @@ module tb_selfcheck;
     reg [1:0]  role [0:NENG-1];
     reg [7:0]  ev   [0:NENG-1];
     reg [15:0] p0e  [0:NENG-1];
+    reg [15:0] p1e  [0:NENG-1];     // P1 per engine (I2C high phase); load() sets it to P0
     reg [15:0] wdt;
     reg [NL-1:0] od;
     reg [NL-1:0] inv = 0;            // N15 lane polarity, all engines
@@ -157,7 +158,7 @@ module tb_selfcheck;
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(prog_addr), .prog_data(sram_dout[39:0]),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
-        .p1({NENG{16'd1}}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
+        .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
         .entry(per_eng ? ent : {NENG{8'd0}}),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r), .edit_clr(1'b0),
@@ -183,7 +184,7 @@ module tb_selfcheck;
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(), .prog_data(40'd0),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
-        .p1({NENG{16'd1}}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
+        .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
         .entry(per_eng ? ent : {NENG{8'd0}}),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r), .edit_clr(1'b0),
@@ -244,7 +245,8 @@ module tb_selfcheck;
             role[0] = 2'd0; role[1] = 2'd1; role[2] = 2'd2; role[3] = 2'd2;
             ev[0] = ea; ev[1] = eb; ev[2] = em; ev[3] = em;
             run_mask = 4'b0111; bridge = 0; edit_en = 0; per_eng = 0; lshp = 0;
-            p0e[0] = p; p0e[1] = p; p0e[2] = p; p0e[3] = p; wdt = 16'd4000; od = od_i; lsb = lsb_i; inv = 0; nrzi = 0; nrzi_mon = 1;
+            p0e[0] = p; p0e[1] = p; p0e[2] = p; p0e[3] = p; wdt = 16'd4000;
+            p1e[0] = p; p1e[1] = p; p1e[2] = p; p1e[3] = p; od = od_i; lsb = lsb_i; inv = 0; nrzi = 0; nrzi_mon = 1;
             write_image(256);
         end
     endtask
@@ -380,6 +382,133 @@ module tb_selfcheck;
             for (t = 0; t < 8; t = t + 1) begin ext_pull[0] = ~b[t]; repeat (bitlen) @(negedge clk); end
             ext_pull[0] = ~pbit; repeat (bitlen) @(negedge clk);
             ext_pull[0] = 0; repeat (2 * bitlen) @(negedge clk);
+        end
+    endtask
+
+    // SCL timing monitor: shortest period, low and high time seen since scl_reset()
+    integer scl_per = 0, scl_lo = 0, scl_hi = 0, scl_tr = 0, scl_tf = 0, scl_n = 0;
+    reg scl_q = 1;
+    task scl_reset; begin scl_per = 1 << 30; scl_lo = 1 << 30; scl_hi = 1 << 30; scl_n = 0; scl_tr = 0; scl_tf = 0; end endtask
+    always @(posedge clk) begin
+        if (run && !scl_q && bus[0]) begin                         // rise
+            if (scl_n > 0 && run_cycles - scl_tr < scl_per) scl_per = run_cycles - scl_tr;
+            if (scl_n > 0 && run_cycles - scl_tf < scl_lo) scl_lo = run_cycles - scl_tf;
+            scl_tr = run_cycles; scl_n = scl_n + 1;
+        end
+        if (run && scl_q && !bus[0]) begin                         // fall
+            if (scl_n > 0 && run_cycles - scl_tr < scl_hi) scl_hi = run_cycles - scl_tr;
+            scl_tf = run_cycles;
+        end
+        scl_q = bus[0];
+    end
+
+    // ---------------- I2C reference target: a register device (the testbench, via ext_pull) ----------------
+    // Address rt_addr. Write phase: first byte sets the register pointer, later bytes are
+    // stored. Read phase: sends rt_mem[ptr++], continues while the controller ACKs.
+    // rt_stretch > 0: holds SCL low that many cycles after every controller SCL fall.
+    reg rt_en = 0, rt_scl_q = 1, rt_sda_q = 1, rt_rd = 0;
+    reg [6:0] rt_addr = 7'h50;
+    reg [7:0] rt_mem [0:255];
+    reg [7:0] rt_ptr = 0, rt_sh = 0;
+    integer rt_st = 0, rt_bit = 0, rt_nb = 0, rt_hold = 0, rt_stretch = 0;
+    integer rt_acks = 0, rt_nacks = 0, rt_starts = 0, rt_stops = 0, rt_stretched = 0;
+    always @(posedge clk) begin : rt_dev
+        reg scl, sda;
+        scl = bus[0]; sda = bus[1];
+        if (!rt_en) begin rt_st = 0; rt_hold = 0; end
+        else begin
+            if (rt_hold > 0) begin rt_hold = rt_hold - 1; if (rt_hold == 0) ext_pull[0] = 0; end
+            if (rt_scl_q && scl && rt_sda_q && !sda) begin             // START or repeated START
+                rt_st = 1; rt_bit = 0; rt_nb = 0; rt_starts = rt_starts + 1;
+            end else if (rt_scl_q && scl && !rt_sda_q && sda) begin    // STOP
+                rt_st = 0; ext_pull[1] = 0; rt_stops = rt_stops + 1;
+            end else if (!rt_scl_q && scl) begin                       // SCL rise
+                if (rt_st == 1 && rt_bit < 8) begin rt_sh = {rt_sh[6:0], sda}; rt_bit = rt_bit + 1; end
+                else if (rt_st == 2 && rt_bit == 9) begin
+                    if (!sda) rt_acks = rt_acks + 1; else begin rt_nacks = rt_nacks + 1; rt_st = 3; end
+                end
+            end else if (rt_scl_q && !scl) begin                       // SCL fall
+                if (rt_stretch > 0 && rt_st != 0) begin ext_pull[0] = 1; rt_hold = rt_stretch; rt_stretched = rt_stretched + 1; end
+                if (rt_st == 1) begin
+                    if (rt_bit == 8) begin                             // byte in: ACK it?
+                        if (rt_nb == 0) begin
+                            if (rt_sh[7:1] == rt_addr) begin ext_pull[1] = 1; rt_rd = rt_sh[0]; end
+                            else rt_st = 0;                            // not us: no ACK
+                        end else begin
+                            if (rt_nb == 1) rt_ptr = rt_sh; else begin rt_mem[rt_ptr] = rt_sh; rt_ptr = rt_ptr + 1; end
+                            ext_pull[1] = 1;
+                        end
+                        rt_bit = 9;
+                    end else if (rt_bit == 9) begin                    // end of our ACK
+                        ext_pull[1] = 0; rt_bit = 0;
+                        if (rt_nb == 0 && rt_rd) begin                 // read: first data bit now
+                            rt_st = 2; rt_sh = rt_mem[rt_ptr]; rt_ptr = rt_ptr + 1;
+                            ext_pull[1] = ~rt_sh[7]; rt_bit = 1;
+                        end
+                        rt_nb = rt_nb + 1;
+                    end
+                end else if (rt_st == 2) begin
+                    if (rt_bit < 8) begin ext_pull[1] = ~rt_sh[7 - rt_bit]; rt_bit = rt_bit + 1; end
+                    else if (rt_bit == 8) begin ext_pull[1] = 0; rt_bit = 9; end       // controller's ACK slot
+                    else begin                                                      // ACKed: next byte
+                        rt_sh = rt_mem[rt_ptr]; rt_ptr = rt_ptr + 1;
+                        ext_pull[1] = ~rt_sh[7]; rt_bit = 1;
+                    end
+                end
+            end
+        end
+        rt_scl_q = scl; rt_sda_q = sda;
+    end
+    task rt_reset(input integer stretch);
+        begin
+            rt_en = 1; rt_stretch = stretch; rt_acks = 0; rt_nacks = 0; rt_starts = 0; rt_stops = 0; rt_stretched = 0;
+            rt_st = 0; rt_ptr = 0;
+        end
+    endtask
+
+    // I2C reference controller (the testbench): register read from a target engine.
+    // H = half an SCL period in cycles. Returns the bytes read and the target's ACKs.
+    task rc_half(input integer H); begin repeat (H) @(negedge clk); end endtask
+    task rc_byte(input [7:0] b, input integer H, output ack);
+        integer t;
+        begin
+            for (t = 7; t >= 0; t = t - 1) begin
+                ext_pull[1] = ~b[t]; rc_half(H);                   // data while SCL low
+                ext_pull[0] = 0; rc_half(H);                       // SCL high
+                ext_pull[0] = 1;
+            end
+            ext_pull[1] = 0; rc_half(H);                           // let SDA go for the ACK
+            ext_pull[0] = 0; rc_half(H / 2); ack = ~bus[1]; rc_half(H - H / 2);
+            ext_pull[0] = 1;
+        end
+    endtask
+    task rc_read_byte(input give_ack, input integer H, output [7:0] b);
+        integer t;
+        begin
+            ext_pull[1] = 0;
+            for (t = 7; t >= 0; t = t - 1) begin
+                rc_half(H);
+                ext_pull[0] = 0; rc_half(H / 2); b[t] = bus[1]; rc_half(H - H / 2);
+                ext_pull[0] = 1;
+            end
+            ext_pull[1] = give_ack; rc_half(H);                    // ACK = pull SDA low
+            ext_pull[0] = 0; rc_half(H);
+            ext_pull[0] = 1;
+        end
+    endtask
+    task rc_reg_read(input [6:0] a, input [7:0] rg, input integer H, output [7:0] d0, output [7:0] d1, output [2:0] acks);
+        reg k0, k1, k2;
+        begin
+            ext_pull = 0; rc_half(H);
+            ext_pull[1] = 1; rc_half(H); ext_pull[0] = 1;                       // START
+            rc_byte({a, 1'b0}, H, k0); rc_byte(rg, H, k1);
+            ext_pull[1] = 0; rc_half(H); ext_pull[0] = 0; rc_half(H);           // repeated START
+            ext_pull[1] = 1; rc_half(H); ext_pull[0] = 1;
+            rc_byte({a, 1'b1}, H, k2);
+            rc_read_byte(1'b1, H, d0); rc_read_byte(1'b0, H, d1);              // ACK, then NACK
+            ext_pull[1] = 1; rc_half(H); ext_pull[0] = 0; rc_half(H);           // STOP
+            ext_pull[1] = 0; rc_half(2 * H);
+            acks = {k2, k1, k0};
         end
     endtask
 
@@ -1076,6 +1205,107 @@ module tb_selfcheck;
         if (errc(1) != 1 || errc(2) != 1) fail("uart 8e1: one bad-parity frame should give exactly one error on B and MON");
         exp_q[0] = 8'h96; expect_rx(1, "uart 8e1 ref B", 1);
         $display("ok  uart 8e1: engine A -> B + MON at 4 periods, outside device good frame decoded, bad parity caught on chip");
+
+        // ---- I2C register read (write-then-read, repeated START, controller ACK/NACK) at 400 kHz and 100 kHz ----
+        for (n = 0; n < 4; n = n + 1) begin
+            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+            if (n == 1) begin p0e[0] = 175; p0e[1] = 175; p0e[2] = 175; p1e[0] = 235; p1e[1] = 235; p1e[2] = 235; end
+            scl_reset();
+            if (n >= 2) begin P = 20 + ({$random(seed)} % 60); for (j = 0; j < 3; j = j + 1) begin p0e[j] = P; p1e[j] = P + ({$random(seed)} % 40); end end
+            exp_q[0] = 8'hA0; exp_q[1] = (n == 0) ? 8'h10 : $random(seed); exp_q[2] = 8'hA1;
+            exp_q[3] = (n == 0) ? 8'h5A : $random(seed); exp_q[4] = (n == 0) ? 8'h00 : $random(seed);
+            push(0, exp_q[0]); push(0, exp_q[1]); push(0, exp_q[2]); push(1, exp_q[3]); push(1, exp_q[4]);
+            run = 1;
+            repeat (60 * (2 * (p0e[0] + FL) + p1e[0] + FL) + 500) @(negedge clk);
+            expect_clean("i2c read", 8'd1);
+            if (n < 2) begin
+                $display("     %0s: shortest SCL period %0d cycles, low %0d, high %0d", (n == 0) ? "400 kHz" : "100 kHz", scl_per, scl_lo, scl_hi);
+                if (n == 0 && (scl_per < 150 || scl_lo < 78 || scl_hi < 36)) fail("i2c read: 400 kHz timing out of spec");
+                if (n == 1 && (scl_per < 600 || scl_lo < 282 || scl_hi < 240)) fail("i2c read: 100 kHz timing out of spec");
+            end
+            expect_rx(2, "i2c read MON", 5);
+            for (j = 0; j < 2; j = j + 1) exp_q[j] = exp_q[3 + j];
+            expect_rx(0, "i2c read controller", 2);
+            exp_q[0] = 8'hA0; exp_q[2] = 8'hA1;            // exp_q[1] (register) was overwritten above
+        end
+        $display("ok  i2c read: engine controller <-> engine target + MON at 400 kHz, 100 kHz and 2 random timings (repeated START, ACK then NACK)");
+
+        // engine controller -> reference register device (testbench), 400 and 100 kHz
+        for (j = 0; j < 256; j = j + 1) rt_mem[j] = j * 7 + 3;
+        for (n = 0; n < 2; n = n + 1) begin : rtread
+            reg [7:0] rg;
+            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+            role[1] = 2'd2;                                             // engine 1 only listens
+            if (n == 1) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 175; p1e[j] = 235; end end
+            rt_reset(0); rt_addr = 7'h50;
+            rg = 8'h3C + n * 40;
+            push(0, 8'hA0); push(0, rg); push(0, 8'hA1);
+            run = 1;
+            repeat (60 * (2 * (p0e[0] + FL) + p1e[0] + FL) + 500) @(negedge clk);
+            expect_clean("i2c ref target", 8'd1);
+            exp_q[0] = rg * 7 + 3; exp_q[1] = (rg + 1) * 7 + 3; expect_rx(0, "i2c ref target read", 2);
+            if (rt_starts != 2 || rt_stops != 1 || rt_acks != 1 || rt_nacks != 1)
+                fail("i2c ref target: expected START + repeated START, 1 ACK, 1 NACK, 1 STOP");
+            rt_en = 0;
+        end
+        // wrong address: the device stays silent, the controller sees the missing ACK
+        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+        role[1] = 2'd2; rt_reset(0); rt_addr = 7'h51;
+        push(0, 8'hA0); push(0, 8'h00); push(0, 8'hA1);
+        run = 1; repeat (3000) @(negedge clk);
+        if (errc(0) < 1 || err_pc[7:0] != 8'd9) fail("i2c read: no ACK from a missing device should fail at the address ACK check");
+        rt_en = 0;
+        $display("ok  i2c read: engine controller -> reference register device at 400 and 100 kHz; missing device caught at the ACK");
+
+        // reference controller (testbench) reads from the engine target
+        for (n = 0; n < 2; n = n + 1) begin : rcread
+            reg [7:0] d0, d1; reg [2:0] ks;
+            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+            role[0] = 2'd2;                                             // engine 0 only listens; the testbench is the controller
+            exp_q[3] = $random(seed); exp_q[4] = $random(seed);
+            push(1, exp_q[3]); push(1, exp_q[4]);
+            run = 1; repeat (20) @(negedge clk);
+            rc_reg_read(7'h50, 8'h22, (n == 0) ? 75 : 300, d0, d1, ks);
+            repeat (50) @(negedge clk);
+            if (ks !== 3'b111 || d0 !== exp_q[3] || d1 !== exp_q[4]) begin
+                $display("FAIL i2c rc read: acks %b data %02h %02h, expected 111 %02h %02h", ks, d0, d1, exp_q[3], exp_q[4]); $fatal(1);
+            end
+            expect_clean("i2c rc read", 8'd1);
+            exp_q[0] = 8'hA0; exp_q[1] = 8'h22; exp_q[2] = 8'hA1; expect_rx(1, "i2c rc read target", 3);
+            exp_q[3] = d0; exp_q[4] = d1; expect_rx(2, "i2c rc read MON", 5);
+        end
+        $display("ok  i2c read: reference controller reads 2 bytes from the engine target at 400 and 100 kHz; target checked ACK, NACK and STOP");
+
+        // clock stretching: i2c_read_cs against a device that holds SCL low after every fall
+        for (n = 0; n < 6; n = n + 1) begin : cs
+            integer t0, t1;
+            load("programs/i2c_read_cs.mem", I2C_READ_CS_ROWS, I2C_READ_CS_OD, I2C_READ_CS_LSB, I2C_READ_CS_EV_A,
+                 I2C_READ_CS_EV_B, I2C_READ_CS_EV_M, 16'd45);
+            role[1] = 2'd2;
+            rt_reset((n == 0) ? 0 : (n == 1) ? 120 : (n == 2) ? 300 + ({$random(seed)} % 300) : (n == 5) ? 300 : {$random(seed)} % 600);
+            rt_addr = 7'h50;
+            if (n == 5) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 175; p1e[j] = 235; end end   // 100 kHz
+            push(0, 8'hA0); push(0, 8'h05); push(0, 8'hA1);
+            t0 = $time;
+            run = 1;
+            while (frames(0) == 0 && ($time - t0) < 3000000) @(negedge clk);
+            t1 = $time;
+            repeat (50) @(negedge clk);
+            expect_clean("i2c stretch", 8'd1);
+            exp_q[0] = 8'h05 * 7 + 3; exp_q[1] = 8'h06 * 7 + 3; expect_rx(0, "i2c stretch read", 2);
+            if (n > 0 && rt_stretched < 40) fail("i2c stretch: the device should have stretched every clock");
+            $display("     stretch %0d cycles per clock: %0d stretches, transaction %0d cycles", rt_stretch, rt_stretched, (t1 - t0) / 10);
+            rt_en = 0;
+        end
+        // control: the program without the wait can't follow a stretching device
+        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+        role[1] = 2'd2; rt_reset(400); rt_addr = 7'h50;
+        push(0, 8'hA0); push(0, 8'h05); push(0, 8'hA1);
+        run = 1; repeat (40000) @(negedge clk);
+        if (errc(0) == 0 && errc(2) == 0 && !rx_empty[0] && rx_data[7:0] == 8'h05 * 7 + 3)
+            fail("i2c stretch control: plain i2c_read should not survive a stretching device");
+        rt_en = 0; ext_pull = 0;
+        $display("ok  i2c stretch: controller waits for SCL (no stretch, 120, 3 random up to 600 cycles per clock at 400 kHz, 300 at 100 kHz) and reads the right bytes; plain program fails on a 400-cycle stretch");
 
         // ---- lemma: exhaustive single-row combinations (4 lanes x 4 ops x 2 owners) ----
         lemma(16'd4, 1'b0, fails_a);

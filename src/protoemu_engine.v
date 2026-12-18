@@ -35,7 +35,7 @@ module protoemu_engine #(
     // lanes
     input  wire [3:0]  lane_in,      // physical pin levels after the pin map
     output wire [3:0]  lane_val,     // physical level (logical value ^ polarity)
-    output reg  [3:0]  lane_oe,
+    output wire [3:0]  lane_oe,
     // host FIFO ports
     input  wire        tx_wr,
     input  wire [7:0]  tx_data,
@@ -57,18 +57,25 @@ module protoemu_engine #(
     localparam S_FETCH = 3'd0, S_SYNC = 3'd1, S_EXEC = 3'd2, S_END = 3'd3, S_HALT = 3'd4;
     localparam NOP = 2'd0, C0 = 2'd1, C1 = 2'd2, DAT = 2'd3;
     localparam K_NEXT = 4'd0, K_JMP = 4'd1, K_JNZ0 = 4'd2, K_JNZ1 = 4'd3, K_LDC0 = 4'd4,
-               K_LDC1 = 4'd5, K_JF = 4'd6, K_JNF = 4'd7, K_HALT = 4'd8;
+               K_LDC1 = 4'd5, K_JF = 4'd6, K_JNF = 4'd7, K_HALT = 4'd8,
+               K_PARO = 4'd9, K_PARE = 4'd10;   // this row's D lanes carry the odd / even parity bit
 
     reg [2:0]  state;
     reg [15:0] cnt;
     reg [39:0] row;
     reg [3:0]  s1, s2;
     reg [3:0]  lv;                   // logical lane values (lane_val before polarity)
+    reg [3:0]  oe_q;                 // drive enables as the program last set them
+    // An open-drain lane never drives high, even if the host sets its od bit while the
+    // lane was driven high as push-pull (found by formal/engine.sby with od free).
+    // For od lanes lane_val == lv, so this is one gate per lane after the flop.
+    assign lane_oe = oe_q & ~(od & lv);
     wire [3:0] pol = inv & ~od;      // N15: effective polarity, push-pull lanes only
     assign lane_val = lv ^ pol;
     wire [3:0] nz = nrzi & ~od;      // N16: effective NRZI lanes, push-pull only
     reg  [3:0] nl;                   // N16: logical line level at this lane's last sample or drive
     reg [7:0]  sr_a, sr_b;
+    reg        par_a, par_b;         // XOR of the bits shifted through sr_a / sr_b since the last clear
     reg        inbit_a, inbit_b;
     reg [7:0]  c0, c1;
     reg        flag;
@@ -91,6 +98,9 @@ module protoemu_engine #(
     wire [3:0]  r_ctl    = row[30:27];
     wire [7:0]  r_tgt    = row[38:31];
     wire        r_nowdt  = row[39];
+    wire        r_par    = (r_ctl == K_PARO) || (r_ctl == K_PARE);
+    wire        pbit_a   = par_a ^ (r_ctl == K_PARO);   // parity bit: odd = ~XOR, even = XOR
+    wire        pbit_b   = par_b ^ (r_ctl == K_PARO);
 
     function me(input [1:0] rl, input p); me = (rl == {1'b0, p}); endfunction
 
@@ -148,9 +158,17 @@ module protoemu_engine #(
                 end
             end
         end
+        // parity rows: an observed D lane is checked against the parity bit
+        if (r_par)
+            for (i = 3; i >= 0; i = i - 1)
+                if (op_of(row, i) == DAT && !me(role, own_of(row, i)) &&
+                    dcur[i] != (own_of(row, i) ? pbit_b : pbit_a)) begin
+                    if (r_soft) soft_mm = 1'b1;
+                    else begin hard_mm = 1'b1; mm_lane = i[2:0]; end
+                end
         // DAT captures: the model processes lanes 0..3 in order, last one wins
         for (i = 0; i < 4; i = i + 1) begin
-            if (op_of(row, i) == DAT && r_shift && !me(role, own_of(row, i)) && !hard_mm) begin
+            if (op_of(row, i) == DAT && r_shift && !r_par && !me(role, own_of(row, i)) && !hard_mm) begin
                 if (own_of(row, i) == 1'b0) begin cap_a_v = 1'b1; cap_a = dcur[i]; end
                 else begin cap_b_v = 1'b1; cap_b = dcur[i]; end
             end
@@ -213,10 +231,22 @@ module protoemu_engine #(
     function [7:0] sh(input [7:0] v, input b, input lsb);
         sh = lsb ? {b, v[7:1]} : {v[6:0], b};
     endfunction
-    wire [7:0] sr_a_sh = (r_shift && dat_a) ? sh(sr_a, me(role, 1'b0) ? 1'b0 : inbit_a_eff, lsb_first) : sr_a;
-    wire [7:0] sr_b_sh = (r_shift && dat_b) ? sh(sr_b, me(role, 1'b1) ? 1'b0 : inbit_b_eff, lsb_first) : sr_b;
+    wire sh_a = r_shift && dat_a && !r_par;      // a parity row never shifts
+    wire sh_b = r_shift && dat_b && !r_par;
+    wire [7:0] sr_a_sh = sh_a ? sh(sr_a, me(role, 1'b0) ? 1'b0 : inbit_a_eff, lsb_first) : sr_a;
+    wire [7:0] sr_b_sh = sh_b ? sh(sr_b, me(role, 1'b1) ? 1'b0 : inbit_b_eff, lsb_first) : sr_b;
     wire out_a = lsb_first ? sr_a[0] : sr_a[7];
     wire out_b = lsb_first ? sr_b[0] : sr_b[7];
+    wire dbit_a = r_par ? pbit_a : out_a;        // the bit an owned D lane sends in this row
+    wire dbit_b = r_par ? pbit_b : out_b;
+    // parity: every bit that leaves (owner) or enters (observer) a shift register is
+    // XORed in; cleared by an ldc row, a load into that register or an error (a parity
+    // row never shifts, so the bit can span several rows)
+    wire par_clr = (r_ctl == K_LDC0) || (r_ctl == K_LDC1);
+    wire par_a_nx = (par_clr || (pop && !ld_p)) ? 1'b0 :
+                    sh_a ? par_a ^ (me(role, 1'b0) ? out_a : inbit_a_eff) : par_a;
+    wire par_b_nx = (par_clr || (pop &&  ld_p)) ? 1'b0 :
+                    sh_b ? par_b ^ (me(role, 1'b1) ? out_b : inbit_b_eff) : par_b;
 
     wire sync_to = (state == S_SYNC) && !sync_hit && (wdt != 16'd0) && !r_nowdt &&
                    (cnt + 16'd1 >= wdt);
@@ -228,7 +258,7 @@ module protoemu_engine #(
                 err_tick <= tick; err_lane <= lane;
             end
             if (err_count != 8'hFF) err_count <= err_count + 8'd1;
-            pc <= errvec; state <= S_FETCH; cnt <= 16'd0;
+            pc <= errvec; state <= S_FETCH; cnt <= 16'd0; par_a <= 1'b0; par_b <= 1'b0;
         end
     endtask
 
@@ -237,20 +267,20 @@ module protoemu_engine #(
     reg [3:0] drv_val, drv_oe;
     integer d;
     always @* begin
-        drv_val = lv; drv_oe = lane_oe;
+        drv_val = lv; drv_oe = oe_q;
         for (d = 0; d < 4; d = d + 1) begin
             if (op_of(row, d) != NOP) begin
                 if (me(role, own_of(row, d))) begin
                     if (od[d]) begin
                         drv_val[d] = 1'b0;
                         drv_oe[d]  = (op_of(row, d) == C0) ||
-                                     (op_of(row, d) == DAT && !(own_of(row, d) ? out_b : out_a));
+                                     (op_of(row, d) == DAT && !(own_of(row, d) ? dbit_b : dbit_a));
                     end else begin
                         drv_val[d] = (op_of(row, d) == C1) ||
-                                     (op_of(row, d) == DAT && (own_of(row, d) ? out_b : out_a));
+                                     (op_of(row, d) == DAT && (own_of(row, d) ? dbit_b : dbit_a));
                         // N16: an NRZI data bit is a transition (0) or a hold (1)
                         if (op_of(row, d) == DAT && nz[d])
-                            drv_val[d] = (own_of(row, d) ? out_b : out_a) ? lv[d] : ~lv[d];
+                            drv_val[d] = (own_of(row, d) ? dbit_b : dbit_a) ? lv[d] : ~lv[d];
                         drv_oe[d]  = 1'b1;
                     end
                 end else
@@ -279,14 +309,14 @@ module protoemu_engine #(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= S_FETCH; cnt <= 0; pc <= 8'd0; row <= 0;  // entry is loaded while run=0 (no async load of a variable)
-            s1 <= 4'hF; s2 <= 4'hF; lv <= 4'hF; lane_oe <= 4'h0; nl <= 4'hF;
+            s1 <= 4'hF; s2 <= 4'hF; lv <= 4'hF; oe_q <= 4'h0; nl <= 4'hF; par_a <= 1'b0; par_b <= 1'b0;
             sr_a <= 0; sr_b <= 0; inbit_a <= 0; inbit_b <= 0; c0 <= 0; c1 <= 0; flag <= 0;
             err_count <= 0; valid_count <= 0; err_latched <= 0; err_code <= 0; err_pc <= 0;
             err_tick <= 0; err_lane <= 3'd7; halted <= 0; tick <= 0;
             tx_n <= 0; rx_n <= 0; tx_rp <= 0; tx_wp <= 0; rx_rp <= 0; rx_wp <= 0;
         end else if (!run) begin
             state <= S_FETCH; cnt <= 0; pc <= entry; row <= 0;
-            s1 <= 4'hF; s2 <= 4'hF; lv <= 4'hF; lane_oe <= 4'h0; nl <= 4'hF;
+            s1 <= 4'hF; s2 <= 4'hF; lv <= 4'hF; oe_q <= 4'h0; nl <= 4'hF; par_a <= 1'b0; par_b <= 1'b0;
             sr_a <= 0; sr_b <= 0; inbit_a <= 0; inbit_b <= 0; c0 <= 0; c1 <= 0; flag <= 0;
             err_count <= 0; valid_count <= 0; err_latched <= 0; err_code <= 0; err_pc <= 0;
             err_tick <= 0; err_lane <= 3'd7; halted <= 0; tick <= 0;
@@ -308,7 +338,7 @@ module protoemu_engine #(
             // drives (cycle 0 of EXEC), applied even if this cycle errors
             if (do_drive) begin
                 lv <= drv_val;
-                lane_oe  <= drv_oe;
+                oe_q     <= drv_oe;
             end
             // N16 line level per lane: drivers take what they drive, observers what they sample
             nl <= nl_nxt;
@@ -341,6 +371,8 @@ module protoemu_engine #(
                         end else begin
                             sr_a <= sr_a_sh;
                             sr_b <= sr_b_sh;
+                            par_a <= par_a_nx;
+                            par_b <= par_b_nx;
                             if (pop) begin
                                 if (ld_p) sr_b <= tx_head; else sr_a <= tx_head;
                                 tx_rp <= tx_rp + 1'b1;
@@ -381,14 +413,15 @@ module protoemu_engine #(
             // in that row is released (an engine never drives a lane it doesn't own)
             for (f = 0; f < 4; f = f + 1)
                 if (f_driven && op_of(row, f) != NOP && !me(role, own_of(row, f)))
-                    assert (!lane_oe[f]);
+                    assert (!oe_q[f]);      // oe_q: the stronger, inductive form
             // P2 a MON engine never drives anything
-            if (role == 2'd2 || role == 2'd3) assert (lane_oe == 4'd0);
-            // P2 open-drain lanes never drive high
+            if (role == 2'd2 || role == 2'd3) assert (oe_q == 4'd0);
+            // P2 open-drain lanes never drive high, even with od rewritten at any time (the
+            // harness leaves od free every cycle); lane_oe <= oe_q, so the lines above cover it too
             assert ((lane_oe & od & lane_val) == 4'd0);
             // P4 an engine that is stopped holds a clean state: lanes released, nothing latched
             if (!f_run_q) begin
-                assert (lane_oe == 4'd0 && state == S_FETCH && cnt == 16'd0);
+                assert (oe_q == 4'd0 && state == S_FETCH && cnt == 16'd0);
                 assert (!err_latched && !halted && err_count == 8'd0 && valid_count == 8'd0);
             end
             // P5 row timing: a fetch takes exactly FL cycles, an EXEC never runs past its

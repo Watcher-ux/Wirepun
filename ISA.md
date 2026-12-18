@@ -39,7 +39,7 @@ Why two shift registers: in SPI both parties shift at the same time, and a sniff
 | 22-24 | fifo | 3 | none, ld.A, ld.B, st.A, st.B (5-7 reserved) |
 | 25 | soft | 1 | compares set the flag instead of raising an error |
 | 26 | frame | 1 | count one valid frame |
-| 27-30 | ctl | 4 | next, jmp, jnz c0, jnz c1, ldc c0, ldc c1, jf, jnf, halt (9-15 reserved) |
+| 27-30 | ctl | 4 | next, jmp, jnz c0, jnz c1, ldc c0, ldc c1, jf, jnf, halt, parodd, pareven (11-15 reserved) |
 | 31-38 | target | 8 | branch target or counter immediate |
 | 39 | nowdt | 1 | this row's edge wait never times out (frame-start waits) |
 
@@ -82,7 +82,7 @@ The last line matters: a listener only checks at a defined instant. Rows that ar
 ```
 label: lane=op@party ... [shift] [sync=lane:edge] [by=A|B] [t=P0|P1|P2|1]
        [obs=edge|full|half] [ld.A|ld.B|st.A|st.B] [soft] [frame] [nowdt]
-       [jmp L | jnz c0,L | ldc c0,N | jf L | jnf L | halt]
+       [jmp L | jnz c0,L | ldc c0,N | jf L | jnf L | halt | parodd | pareven]
 .lanes cs sck mosi miso     .opendrain scl sda     .bitorder lsb|msb
 .period P0 520              .errvec L              .errvec.A L
 ```
@@ -141,7 +141,8 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 * An I2C "setup" row where the other party's value isn't valid yet uses `soft`, so the early sample can't raise a false NACK. **OPEN:** a dedicated "drive, don't check" op would be cleaner, but costs an op encoding (there are only 4).
 * With 4-deep RX FIFOs a sniffer storing both SPI directions needs the host to read every 2 frames.
 
-* **PS/2, a protocol the ISA was not designed for** (`ps2_rx.pasm`, `ps2_tx.pasm`, no RTL change). What fits: the device-made clock (listeners sync on CLK edges, and `by=B` hands timing to the device for host-to-device frames), open-drain CLK and DATA, request-to-send, the device's ACK, 9-bit payloads (8 data bits, a FIFO op, then the parity bit as a 9th shifted bit). What does not fit: **odd parity**. There is no XOR across shifted bits, so the engine can't make or check the parity bit; host software does it (it pushes a byte whose bit 0 is the parity bit; the receiver stores a byte whose bit 7 is the parity bit it saw). Smallest change that would fix it, not made: one parity flop per shift register, toggled on every `D` shift and cleared by `ld`/`ldc`, plus spare ctl code 9 meaning "this row's `D` lane drives (owner) or checks (observer) the parity flop instead of the shift register"; 2 flops and a few gates per engine (not synthesized yet), no row-width change, off the fetch path. Also missing: a device can't see the host inhibit CLK mid-frame, because lab-b has no readback.
+* **PS/2, a protocol the ISA was not designed for** (`ps2_rx.pasm`, `ps2_tx.pasm`). It first ran from the assembler alone (7a08fad): the device-made clock (listeners sync on CLK edges, and `by=B` hands timing to the device for host-to-device frames), open-drain CLK and DATA, request-to-send and the device's ACK all fit. Odd parity did not: there was no XOR across shifted bits, so host software had to make and check the bit. **Parity rows (Dec 18)** close that gap: each shift register has a parity flop that XORs in every bit it sends (owner) or captures (observer), cleared by an `ldc` row, a load into that register or an error. A row with ctl `parodd` (9) or `pareven` (10) makes every `D` lane carry the parity bit instead: the owner drives it, an observer checks it at the sample instant (a mismatch is an ordinary hard error, or sets the flag with `soft`). A parity row never shifts, so the bit can span several rows. Cost: 2 flops and a few gates per engine (yosys: +790 µm² per engine), no row-width change, no extra cycle. The same rows give UART 8E1/8O1 (`uart_8e1.pasm`). Still missing: a device can't see the host inhibit CLK mid-frame, because lab-b has no readback.
+* After a bad PS/2 frame, a listener resyncs at `idle` and reads the frame's leftover stop clock as a false start, so one bad frame counts 2 errors; the next frame is clean.
 * Host-to-device PS/2 data changes after the CLK fall, so a constant on a fall row must be checked with `obs=half` (sample half a period after the edge), not right at the edge.
 
 ## 10. Open decisions for Ansh

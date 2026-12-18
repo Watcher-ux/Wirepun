@@ -21,7 +21,9 @@ each file; the round trip fails when the expected byte is changed; P6 fails with
 mutated hold register, with a wrong expected row, and with a window one cycle short;
 `roundtrip_reach` is expected to FAIL, which shows the byte does arrive inside the depth.
 
-Assumptions: host registers (role, periods, open-drain and polarity masks, watchdog) stay
-constant while an engine runs, as the register map intends. Without that, P2's open-drain
-property fails: an open-drain mask written while a lane is driven high keeps it high until
-that lane's next drive. See the note in `../README.md`.
+Assumptions: host registers (role, periods, polarity masks, watchdog) stay constant while
+an engine runs, as the register map intends. The open-drain mask is left free every cycle:
+the first proof run with it free found that a mask written while a lane was driven high kept
+the lane high until its next drive. The engine now gates its drive enable with
+`~(od & lv)` (one gate per lane), and P2 passes with the mask free. Removing that gate makes
+`engine_prove` fail again at the open-drain assertion (checked Dec 18).

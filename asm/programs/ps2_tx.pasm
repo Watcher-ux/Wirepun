@@ -4,11 +4,11 @@
 ; parity, stop (host lets DATA go), and an ACK clock with DATA pulled low by the device.
 ; The host changes DATA after each CLK fall; the device reads it while CLK is high.
 ; Party A = host, party B = device.
-; Role A: PS/2 host. TX FIFO: the data byte, then a byte whose bit 0 is the parity bit.
-; Role B: PS/2 device. Checks request, start, stop; sends the ACK. RX FIFO: the data
-;   byte, then a byte whose bit 7 is the parity bit that arrived.
-; Role MON: passive sniffer, same RX bytes as B, also checks the ACK.
-; Parity is computed and checked by host software, as in ps2_rx.pasm.
+; Role A: PS/2 host: sends each byte from its TX FIFO.
+; Role B: PS/2 device. Checks request, start, odd parity and stop; sends the ACK.
+;   RX FIFO gets the byte.
+; Role MON: passive sniffer, same checks and RX bytes as B, also checks the ACK.
+; Parity is made and checked on chip (parodd rows), as in ps2_rx.pasm.
 ; P0 = a quarter CLK period - FL. The request holds CLK low 31 rows (>= 100 us for P0 >= 200).
 .lanes clk dat
 .opendrain clk dat
@@ -27,10 +27,9 @@ inh:   clk=0@A t=P0 jnz c1,inh
        clk=1@B dat=0@A by=B sync=clk:rise t=P0        ; device reads the start bit
 bit:   clk=0@B dat=D@A by=B sync=clk:fall t=P0        ; host puts the bit out after the fall
        clk=1@B dat=D@A by=B shift sync=clk:rise t=P0 jnz c0,bit   ; device reads it while high
-       st.A                                           ; device and MON store the data byte
-       ld.A                                           ; host loads its parity byte
-       clk=0@B dat=D@A by=B sync=clk:fall t=P0
-       clk=1@B dat=D@A by=B shift sync=clk:rise t=P0 st.A        ; parity byte stored
+       st.A                                           ; device and MON store the byte
+       clk=0@B dat=D@A by=B sync=clk:fall t=P0 obs=half parodd  ; host sends the odd-parity bit
+       clk=1@B dat=D@A by=B sync=clk:rise t=P0 parodd           ; device and MON check it
        clk=0@B dat=1@A by=B sync=clk:fall t=P0 obs=half   ; stop: host lets DATA go (listeners check later)
        clk=1@B dat=1@A by=B sync=clk:rise t=P0        ; device checks it is high
        clk=0@B dat=0@B by=B sync=clk:fall t=P0        ; ACK: device pulls DATA low

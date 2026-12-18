@@ -25,6 +25,9 @@ O_EDGE, O_FULL, O_HALF, O_TRACK = 0, 1, 2, 3
 F_NONE, F_LD_A, F_LD_B, F_ST_A, F_ST_B = 0, 1, 2, 3, 4
 # control ops
 K_NEXT, K_JMP, K_JNZ0, K_JNZ1, K_LDC0, K_LDC1, K_JF, K_JNF, K_HALT = range(9)
+# parity rows (lab-b): every D lane in the row carries the parity bit of the bits
+# shifted through its party's register since the last clear; observers check it
+K_PARO, K_PARE = 9, 10
 
 # error codes (latched with pc, tick, lane)
 ERR_MISMATCH = 1   # observed constant differs from the program

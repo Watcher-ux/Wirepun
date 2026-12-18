@@ -11,6 +11,7 @@ Row items:    shift | soft | frame | nowdt (frame-start wait, no watchdog)
                                              on every sync= edge (N14), never waits
               ld.A ld.B st.A st.B            FIFO
 Control:      jmp L | jnz c0,L | jnz c1,L | ldc c0,N | ldc c1,N | jf L | jnf L | halt
+              parodd | pareven   (D lanes carry the odd/even parity bit; no shift)
 Directives:   .lanes n0 n1 n2 n3   .opendrain n...   .bitorder lsb|msb
               .period P0 <cycles>  (suggested host value)   .errvec L
               .errvec.A L  (per-role error vector; the host may override per engine)
@@ -149,12 +150,14 @@ def assemble(text: str, base: int = 0) -> Program:
                 if r.fifo:
                     raise AsmError(f"line {ln}: one FIFO op per row")
                 r.fifo = FIFO[it]
-            elif it in ("jmp", "jnz", "ldc", "jf", "jnf", "halt"):
+            elif it in ("jmp", "jnz", "ldc", "jf", "jnf", "halt", "parodd", "pareven"):
                 if ctl_seen:
                     raise AsmError(f"line {ln}: one control op per row")
                 ctl_seen = True
                 if it == "halt":
                     r.ctl = pe.K_HALT
+                elif it in ("parodd", "pareven"):
+                    r.ctl = pe.K_PARO if it == "parodd" else pe.K_PARE
                 else:
                     i += 1
                     arg = items[i]

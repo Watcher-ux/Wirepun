@@ -372,19 +372,14 @@ module tb_selfcheck;
             if (fr[0] !== 1'b0 || fr[10] !== 1'b1) ok = 0;
         end
     endtask
-    // Pops two bytes (data, parity byte) from engine e; host-software parity check (bit 7).
-    task ps2_pop(input integer e, input [8*24-1:0] what, input [7:0] want, input want_par_ok);
-        reg [7:0] d, pb;
+    // UART 8E1 reference transmitter: start, 8 bits LSB first, parity bit, stop.
+    task ref_uart_p(input [7:0] b, input integer bitlen, input pbit);
+        integer t;
         begin
-            if (rx_empty[e]) begin $display("FAIL %0s: engine %0d RX empty", what, e); $fatal(1); end
-            d = rx_data[e*8 +: 8]; rx_rd = 0; rx_rd[e] = 1; @(negedge clk); rx_rd = 0;
-            if (rx_empty[e]) begin $display("FAIL %0s: engine %0d no parity byte", what, e); $fatal(1); end
-            pb = rx_data[e*8 +: 8]; rx_rd = 0; rx_rd[e] = 1; @(negedge clk); rx_rd = 0;
-            if (d !== want) begin $display("FAIL %0s: engine %0d got %02h, expected %02h", what, e, d, want); $fatal(1); end
-            if ((pb[7] === oddpar(d)) !== want_par_ok) begin
-                $display("FAIL %0s: engine %0d parity bit %b for %02h, parity ok expected %b", what, e, pb[7], d, want_par_ok);
-                $fatal(1);
-            end
+            ext_pull[0] = 1; repeat (bitlen) @(negedge clk);
+            for (t = 0; t < 8; t = t + 1) begin ext_pull[0] = ~b[t]; repeat (bitlen) @(negedge clk); end
+            ext_pull[0] = ~pbit; repeat (bitlen) @(negedge clk);
+            ext_pull[0] = 0; repeat (2 * bitlen) @(negedge clk);
         end
     endtask
 
@@ -998,21 +993,18 @@ module tb_selfcheck;
         $display("ok  stretch: no clock while SCL held low, %0d clocks after release", frames(0) - nb);
 `endif
 
-        // ---- PS/2: a protocol the ISA was never designed for, from the assembler only ----
+        // ---- PS/2: a protocol the ISA was never designed for; odd parity on chip (parodd) ----
         // ps2_rx: device -> host. Engine 0 = device (makes CLK), engine 1 = host, engine 2 = MON.
         for (n = 0; n < 6; n = n + 1) begin
             P = (n < 3) ? 16'd20 : (n == 5) ? 16'd900 : 16'd20 + ({$random(seed)} % 40);   // n=5: real PS/2 speed, 16.6 kHz
             load("programs/ps2_rx.mem", PS2_RX_ROWS, PS2_RX_OD, PS2_RX_LSB, PS2_RX_EV_A, PS2_RX_EV_B, PS2_RX_EV_M, P);
             exp_q[0] = (n == 0) ? 8'h1C : (n == 1) ? 8'hF0 : (n == 2) ? 8'hFA : $random(seed);  // 'A' make, break, ACK
             exp_q[1] = $random(seed);
-            push(0, exp_q[0]); push(0, {7'd0, oddpar(exp_q[0])});
-            push(0, exp_q[1]); push(0, {7'd0, oddpar(exp_q[1])});
+            push(0, exp_q[0]); push(0, exp_q[1]);
             run = 1;
             repeat (2 * 34 * (P + FL) + 300) @(negedge clk);
             expect_clean("ps2 rx", 8'd2);
-            ps2_pop(1, "ps2 rx host", exp_q[0], 1); ps2_pop(1, "ps2 rx host", exp_q[1], 1);
-            ps2_pop(2, "ps2 rx MON", exp_q[0], 1);  ps2_pop(2, "ps2 rx MON", exp_q[1], 1);
-            if (!rx_empty[1] || !rx_empty[2]) fail("ps2 rx: extra RX bytes");
+            expect_rx(1, "ps2 rx host", 2); expect_rx(2, "ps2 rx MON", 2);
         end
         // The reference device (testbench) -> engine host, incl. a parity error and a bad stop bit.
         load("programs/ps2_rx.mem", PS2_RX_ROWS, PS2_RX_OD, PS2_RX_LSB, PS2_RX_EV_A, PS2_RX_EV_B, PS2_RX_EV_M, 16'd20);
@@ -1023,16 +1015,19 @@ module tb_selfcheck;
             ref_ps2_send(exp_q[n], oddpar(exp_q[n]), 1'b1, 50 + n * 7);
         end
         expect_clean("ps2 ref dev", 8'd8);
-        for (n = 0; n < 8; n = n + 1) begin
-            ps2_pop(1, "ps2 ref dev host", exp_q[n], 1); ps2_pop(2, "ps2 ref dev MON", exp_q[n], 1);
-            ps2_pop(0, "ps2 ref dev MON0", exp_q[n], 1);
-        end
-        ref_ps2_send(8'h5A, ~oddpar(8'h5A), 1'b1, 50);       // wrong parity: engine passes it, software sees it
-        if (errc(1) != 0) fail("ps2 ref dev: parity is not checked on chip, no error expected");
-        ps2_pop(1, "ps2 bad parity host", 8'h5A, 0); drain(0); drain(2);
+        expect_rx(1, "ps2 ref dev host", 8); expect_rx(2, "ps2 ref dev MON", 8); expect_rx(0, "ps2 ref dev MON0", 8);
+        ref_ps2_send(8'h5A, ~oddpar(8'h5A), 1'b1, 50);       // wrong parity: caught on chip
+        // the parity error, then the frame's leftover stop clock read as a false start: 2 errors
+        if (errc(1) != 2 || errc(2) != 2 || errc(0) != 2) fail("ps2 ref dev: bad parity should give 2 errors on host and both MONs");
+        if (err_pc[15:8] != 8'd9 || err_pc[23:16] != 8'd9 || err_code[3:2] != 2'd1)
+            fail("ps2 ref dev: first error is not a mismatch at the parity check row");
+        drain(0); drain(1); drain(2);
+        ref_ps2_send(8'hC3, oddpar(8'hC3), 1'b1, 50);        // the next good frame after the error is clean
+        exp_q[0] = 8'hC3; expect_rx(1, "ps2 after parity error", 1); drain(0); drain(2);
+        if (errc(1) != 2) fail("ps2 ref dev: good frame after a parity error should be clean");
         ref_ps2_send(8'h33, oddpar(8'h33), 1'b0, 50);        // stop bit low: framing error on chip
-        if (errc(1) != 1 || errc(2) != 1) fail("ps2 ref dev: stop bit low should give one error on host and MON");
-        $display("ok  ps2 rx: engine device <-> engine host + MON (3 fixed, 2 random periods, 1 at real 16.6 kHz), reference device 8 bytes at 8 clock rates, parity error seen by software, bad stop bit caught on chip");
+        if (errc(1) != 3 || errc(2) != 3) fail("ps2 ref dev: stop bit low should give one more error on host and MON");
+        $display("ok  ps2 rx: engine device <-> engine host + MON (3 fixed, 2 random periods, 1 at real 16.6 kHz), reference device 8 bytes at 8 clock rates, bad parity and bad stop bit caught on chip");
 
         // ps2_tx: host -> device. Engine 0 = host, engine 1 = device (makes CLK, ACKs), engine 2 = MON.
         for (n = 0; n < 6; n = n + 1) begin
@@ -1040,14 +1035,11 @@ module tb_selfcheck;
             load("programs/ps2_tx.mem", PS2_TX_ROWS, PS2_TX_OD, PS2_TX_LSB, PS2_TX_EV_A, PS2_TX_EV_B, PS2_TX_EV_M, P);
             exp_q[0] = (n == 0) ? 8'hFF : (n == 1) ? 8'hED : (n == 2) ? 8'hF4 : $random(seed);  // reset, LEDs, enable
             exp_q[1] = $random(seed);
-            push(0, exp_q[0]); push(0, {7'd0, oddpar(exp_q[0])});
-            push(0, exp_q[1]); push(0, {7'd0, oddpar(exp_q[1])});
+            push(0, exp_q[0]); push(0, exp_q[1]);
             run = 1;
             repeat (2 * 90 * (P + FL) + 400) @(negedge clk);
             expect_clean("ps2 tx", 8'd2);
-            ps2_pop(1, "ps2 tx device", exp_q[0], 1); ps2_pop(1, "ps2 tx device", exp_q[1], 1);
-            ps2_pop(2, "ps2 tx MON", exp_q[0], 1);    ps2_pop(2, "ps2 tx MON", exp_q[1], 1);
-            if (!rx_empty[1] || !rx_empty[2]) fail("ps2 tx: extra RX bytes");
+            expect_rx(1, "ps2 tx device", 2); expect_rx(2, "ps2 tx MON", 2);
         end
         // Engine host -> the reference device (testbench), which checks start, parity, stop.
         load("programs/ps2_tx.mem", PS2_TX_ROWS, PS2_TX_OD, PS2_TX_LSB, PS2_TX_EV_A, PS2_TX_EV_B, PS2_TX_EV_M, 16'd20);
@@ -1056,7 +1048,7 @@ module tb_selfcheck;
         for (n = 0; n < 6; n = n + 1) begin : ps2ref
             reg [7:0] rb; reg rp, rok;
             exp_q[n] = (n == 0) ? 8'h00 : (n == 1) ? 8'hFF : $random(seed);
-            push(0, exp_q[n]); push(0, {7'd0, oddpar(exp_q[n])});
+            push(0, exp_q[n]);
             ref_ps2_recv(40 + n * 9, rb, rp, rok);
             if (!rok || rb !== exp_q[n] || rp !== oddpar(exp_q[n])) begin
                 $display("FAIL ps2 ref recv: ok=%b got %02h p=%b, expected %02h p=%b", rok, rb, rp, exp_q[n], oddpar(exp_q[n]));
@@ -1066,6 +1058,24 @@ module tb_selfcheck;
         repeat (100) @(negedge clk);
         expect_clean("ps2 ref recv", 8'd6);
         $display("ok  ps2 tx: engine host <-> engine device + MON (3 fixed, 2 random periods, 1 at real 16.6 kHz), engine host -> reference device 6 bytes at 6 clock rates, start/parity/stop/ACK checked");
+
+        // ---- UART 8E1: the same parity rows give even parity (pareven) ----
+        for (n = 0; n < 4; n = n + 1) begin
+            P = (n == 0) ? 16'd40 - FL : 16'd12 + ({$random(seed)} % 40);
+            load("programs/uart_8e1.mem", UART_8E1_ROWS, UART_8E1_OD, UART_8E1_LSB, UART_8E1_EV_A, UART_8E1_EV_B, UART_8E1_EV_M, P);
+            for (j = 0; j < 3; j = j + 1) begin exp_q[j] = (n == 0 && j == 0) ? 8'h00 : (n == 0 && j == 1) ? 8'hFF : $random(seed); push(0, exp_q[j]); end
+            run = 1;
+            repeat (3 * 12 * (P + FL) + 200) @(negedge clk);
+            expect_clean("uart 8e1", 8'd3);
+            expect_rx(1, "uart 8e1 B", 3); expect_rx(2, "uart 8e1 MON", 3);
+        end
+        load("programs/uart_8e1.mem", UART_8E1_ROWS, UART_8E1_OD, UART_8E1_LSB, UART_8E1_EV_A, UART_8E1_EV_B, UART_8E1_EV_M, 16'd40 - FL);
+        role[0] = 2'd2; run = 1; repeat (20) @(negedge clk);
+        ref_uart_p(8'h96, 40, ^8'h96);                        // good even parity from an outside device
+        ref_uart_p(8'h97, 40, ~^8'h97);                       // bad parity
+        if (errc(1) != 1 || errc(2) != 1) fail("uart 8e1: one bad-parity frame should give exactly one error on B and MON");
+        exp_q[0] = 8'h96; expect_rx(1, "uart 8e1 ref B", 1);
+        $display("ok  uart 8e1: engine A -> B + MON at 4 periods, outside device good frame decoded, bad parity caught on chip");
 
         // ---- lemma: exhaustive single-row combinations (4 lanes x 4 ops x 2 owners) ----
         lemma(16'd4, 1'b0, fails_a);

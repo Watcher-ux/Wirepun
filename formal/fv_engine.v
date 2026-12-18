@@ -10,7 +10,8 @@ module fv_engine (input wire clk);
     (* anyseq *)   wire [39:0] mem_dout;
     (* anyconst *) wire [1:0]  role;
     (* anyconst *) wire [15:0] p0, p1, p2, wdt;
-    (* anyconst *) wire [3:0]  od, inv, nrzi;
+    (* anyseq *)   wire [3:0]  od;          // free every cycle: the host may rewrite it at any time
+    (* anyconst *) wire [3:0]  inv, nrzi;
     (* anyconst *) wire        lsb_first;
     (* anyconst *) wire [7:0]  errvec, entry;
 

@@ -80,7 +80,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
 | B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, NRZ stream in `asm/programs/`; 400 kHz not yet | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
-| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys not yet | 8 |
+| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18): round trip, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order; CI `formal` job | 8 |
 | C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
 | C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud` | 4 |
 | C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); bit stuffing and CRC not yet | 3 |
@@ -134,7 +134,12 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
   output on every clock edge of every test (about 400,000 running cycles, 3 engines): the SRAM
   build behaves identically, cycle for cycle.
 * Clock: 60 MHz (`CLOCK_PERIOD` 16.667 ns), the board's clock.
-* Not yet here: formal proofs, bit stuffing and CRC for USB.
+* Formal proofs (Dec 18): `formal/README.md`. Seven properties, all passing; six are
+  unbounded (k-induction), the UART round trip is bounded to one full frame for every
+  byte value and bit times of 9 to 13 cycles. One finding: if the host changes a lane's
+  open-drain bit while that lane is driven high, it stays driven high until the lane's
+  next drive (the proofs assume the host registers stay constant while an engine runs).
+* Not yet here: bit stuffing and CRC for USB.
 
 ## Run it
 

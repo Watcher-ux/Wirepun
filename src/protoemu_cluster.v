@@ -149,5 +149,43 @@ module protoemu_cluster #(
             .err_latched(err_latched[e]), .err_code(err_code[e*2 +: 2]), .err_pc(err_pc[e*8 +: 8]),
             .err_tick(err_tick[e*16 +: 16]), .err_lane(err_lane[e*3 +: 3]), .halted(halted[e]));
     end endgenerate
+
+`ifdef FORMAL_CLUSTER
+    // ---------------- formal properties (SymbiYosys, formal/cluster.sby) ----------------
+    // Not built into the chip. P6 shared-memory fetch turns: the SRAM holds any word w at
+    // any address a (anyconst); every other read returns anything. Engines run any program
+    // with any config, started and stopped at will.
+    reg f_past_valid = 1'b0;
+    always @(posedge clk) f_past_valid <= 1'b1;
+    (* anyconst *) reg [7:0]  f_a;
+    (* anyconst *) reg [39:0] f_w;
+    reg [7:0] f_addr_q;
+    always @(posedge clk) f_addr_q <= prog_addr;
+    always @* if (f_past_valid && EXT_MEM && f_addr_q == f_a) assume (prog_data == f_w);
+    // pc history: f_stable[k] = engine k's pc has not changed for the last NENG + 1 cycles
+    reg [NENG*8*NENG-1:0] f_hist = 0;          // pc of all engines, last NENG cycles
+    reg [NENG:0] f_hv = 0;                    // history valid (out of reset that long)
+    always @(posedge clk) begin
+        f_hv   <= {f_hv[NENG-1:0], rst_n};
+        f_hist <= {f_hist[NENG*8*(NENG-1)-1:0], pc};
+    end
+    integer fk, fj;
+    reg [NENG-1:0] f_stable;
+    always @* begin
+        for (fk = 0; fk < NENG; fk = fk + 1) begin
+            f_stable[fk] = rst_n && (&f_hv);
+            for (fj = 0; fj < NENG; fj = fj + 1)
+                if (f_hist[fj*NENG*8 + fk*8 +: 8] != pc[fk*8 +: 8]) f_stable[fk] = 1'b0;
+        end
+    end
+    always @* if (rst_n) begin
+        assert (turn < NENG);                 // the turn counter only names real engines
+        // an engine whose pc held still for a whole round (NENG + 1 = FL cycles, the length
+        // of a fetch) sees exactly the row stored at its pc: the turn it needed came round,
+        // and the hold register kept the row; no other engine's read disturbed it
+        for (fk = 0; fk < NENG; fk = fk + 1)
+            if (EXT_MEM && f_stable[fk] && pc[fk*8 +: 8] == f_a) assert (dreg[fk] == f_w);
+    end
+`endif
 endmodule
 `default_nettype wire

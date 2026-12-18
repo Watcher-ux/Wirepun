@@ -1,0 +1,27 @@
+# Formal proofs (SymbiYosys)
+
+Plan step B8 ("formal + gate-level"). The assertions sit in the RTL inside
+`ifdef FORMAL_ENGINE`, `ifdef FORMAL_CLUSTER` and `ifdef FORMAL` blocks, so the chip
+itself is unchanged: synthesis, the testbenches and the TT flow never define those macros.
+Run everything with `cd formal && make` (needs sby, yosys, yices, bitwuzla and abc, for
+example from the OSS CAD Suite). CI runs the same in `.github/workflows/formal.yaml`.
+
+| # | Property | File | Kind |
+|---|---|---|---|
+| P1 | **Round trip.** On the chip's 4-engine cluster with its shared program memory (fixed turns, FL = 5), engine 0 runs `asm/programs/uart.pasm` as talker and engine 1 as listener. For every byte value (0-255) and every bit time from 9 to 13 cycles (P0 = 4 to 8), the listener stores exactly the byte sent and neither engine raises an error. | `roundtrip.sby`, `fv_roundtrip.v` | bounded, 160 cycles (one full frame at the slowest bit time) |
+| P2 | **No bus fights.** Once a row is driven, every lane the other party owns in that row is released; a MON engine never drives; an open-drain lane never drives high. | `engine.sby`, engine block | unbounded (k-induction), any program |
+| P3 | **One driver per pad.** Each uio pad is driven only when an engine mapped to it drives that lane; sniff and loopback engines never move a pad; engines sharing a pad combine as a wired-AND (any engine pulling low wins, the pad is driven high only when none pulls low), so no two engines can short each other. | `top.sby`, top block | unbounded, any host traffic, any program |
+| P4 | **Clean reset and stop.** During reset and whenever no engine ran last cycle, every pad is released; registers come out of reset with every engine stopped; a stopped engine has its lanes released, state FETCH and nothing latched. | `top.sby`, `engine.sby` | unbounded |
+| P5 | **Row timing and watchdog.** A fetch takes exactly FL cycles, an EXEC never runs past its duration, and a SYNC wait never outlives the watchdog. | `engine.sby` | unbounded |
+| P6 | **Shared-memory fetch turns.** The turn counter only names real engines, and an engine whose pc held still for NENG + 1 cycles (one fetch) sees exactly the row stored at its pc, whatever the other engines do. Here the engines are replaced by free outputs (`engine_free.v`), so it holds for any pc sequence. With a window one cycle shorter the proof fails, so FL = NENG + 1 is exactly what is needed. | `cluster.sby`, cluster block | unbounded |
+| P7 | **FIFO order.** A byte written to a TX or RX slot stays unchanged until it is popped, writes into a full FIFO change nothing, and a slot is live exactly when it lies between the read and write pointers. Counts never exceed the depth. | `engine.sby` | unbounded |
+
+Checks that the proofs bite (run by hand, Dec 18): a deliberately false assertion fails in
+each file; the round trip fails when the expected byte is changed; P6 fails with a
+mutated hold register, with a wrong expected row, and with a window one cycle short;
+`roundtrip_reach` is expected to FAIL, which shows the byte does arrive inside the depth.
+
+Assumptions: host registers (role, periods, open-drain and polarity masks, watchdog) stay
+constant while an engine runs, as the register map intends. Without that, P2's open-drain
+property fails: an open-drain mask written while a lane is driven high keeps it high until
+that lane's next drive. See the note in `../README.md`.

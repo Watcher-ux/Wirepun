@@ -1,0 +1,20 @@
+# P6 shared-memory fetch turns (lab-b's one-SRAM, fixed-turn program memory)
+[options]
+mode prove
+depth 7
+multiclock off
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal engine_free.v
+read_verilog -formal -DFORMAL_CLUSTER protoemu_cluster.v
+read_verilog -formal fv_cluster.v
+prep -top fv_cluster
+async2sync
+
+[files]
+engine_free.v
+../src/protoemu_cluster.v
+fv_cluster.v

@@ -273,5 +273,55 @@ module tt_um_watcher_protoemu_b (
     end
 
     wire _unused = &{ena, ui_in[3], sram_dout[47:40], 1'b0};
+
+`ifdef FORMAL
+    // ---------------- formal properties (SymbiYosys, formal/top.sby) ----------------
+    // Not built into the chip. Every input is free (any host traffic, any pin levels) and
+    // the SRAM output is free (any program), so these hold for every program and config.
+    reg f_init = 1'b1;
+    always @(posedge clk) f_init <= 1'b0;
+    always @* if (f_init) assume (!rst_n);
+    reg [NENG-1:0] f_run_q = 0;               // run bits one cycle ago
+    always @(posedge clk) f_run_q <= rst_n ? run : {NENG{1'b0}};
+    integer fe, fk;
+    reg [3:0] f_pull0, f_pull1, f_drv0, f_drv1;
+    always @* begin
+        f_pull0 = 4'h0; f_pull1 = 4'h0; f_drv0 = 4'h0; f_drv1 = 4'h0;
+        for (fe = 0; fe < NENG; fe = fe + 1) begin
+            // engines whose lanes reach uio[3:0] (mode 1, or mode 0 for engines 0 and 2)
+            // and uio[7:4] (mode 0 for engines 1 and 3); modes 2 and 3 reach no pad
+            if (pmode[fe*2 +: 2] == 2'd1 || (pmode[fe*2 +: 2] == 2'd0 && fe % 2 == 0)) begin
+                f_pull0 = f_pull0 | (lane_oe[fe*4 +: 4] & ~lane_val[fe*4 +: 4]);
+                f_drv0  = f_drv0  |  lane_oe[fe*4 +: 4];
+            end
+            if (pmode[fe*2 +: 2] == 2'd0 && fe % 2 == 1) begin
+                f_pull1 = f_pull1 | (lane_oe[fe*4 +: 4] & ~lane_val[fe*4 +: 4]);
+                f_drv1  = f_drv1  |  lane_oe[fe*4 +: 4];
+            end
+        end
+    end
+    always @* if (rst_n) begin
+        for (fk = 0; fk < 4; fk = fk + 1) begin
+            // P3 one driver per pad: each uio pad has one output cell, driven only when an
+            // engine mapped to it drives that lane; an engine in sniff or loopback mode
+            // never moves a pad
+            assert (uio_oe[fk]     == f_drv0[fk]);
+            assert (uio_oe[fk + 4] == f_drv1[fk]);
+            // ... and engines sharing a pad combine as a wired-AND: any engine pulling low
+            // makes the pad low, and the pad is driven high only when none pulls low, so
+            // two engines can never short each other
+            if (f_pull0[fk]) assert (uio_oe[fk] && !uio_out[fk]);
+            if (f_pull1[fk]) assert (uio_oe[fk + 4] && !uio_out[fk + 4]);
+            if (uio_oe[fk] && uio_out[fk])         assert (!f_pull0[fk]);
+            if (uio_oe[fk + 4] && uio_out[fk + 4]) assert (!f_pull1[fk]);
+        end
+        // P4 clean reset: out of reset, and whenever no engine was running last cycle,
+        // every pad is released
+        if (f_run_q == {NENG{1'b0}}) assert (uio_oe == 8'h00);
+    end
+    always @* if (!rst_n) assert (uio_oe == 8'h00);
+    // registers come out of reset with every engine stopped
+    always @(posedge clk) if (!f_init && $past(!rst_n) && rst_n) assert (run == {NENG{1'b0}});
+`endif
 endmodule
 `default_nettype wire

@@ -362,5 +362,81 @@ module protoemu_engine #(
             endcase
         end
     end
+
+`ifdef FORMAL_ENGINE
+    // ---------------- formal properties (SymbiYosys, formal/engine.sby) ----------------
+    // Not built into the chip: only read with `read_verilog -formal -DFORMAL`.
+    // The harness (formal/fv_engine.v) gives any program rows on mem_dout and keeps the
+    // host registers constant while the engine runs, as the register map intends.
+    reg f_past_valid = 1'b0;
+    always @(posedge clk) f_past_valid <= 1'b1;
+    reg f_run_q = 1'b0;                       // run was high last cycle
+    always @(posedge clk) f_run_q <= run && rst_n;
+    // the current row has been driven (cycle 0 of EXEC is behind us)
+    wire f_driven = (state == S_EXEC && cnt != 16'd0) || state == S_END || state == S_HALT;
+    integer f;
+    always @* begin
+        if (rst_n) begin
+            // P2 own lanes only: once a row is driven, every lane that the other party owns
+            // in that row is released (an engine never drives a lane it doesn't own)
+            for (f = 0; f < 4; f = f + 1)
+                if (f_driven && op_of(row, f) != NOP && !me(role, own_of(row, f)))
+                    assert (!lane_oe[f]);
+            // P2 a MON engine never drives anything
+            if (role == 2'd2 || role == 2'd3) assert (lane_oe == 4'd0);
+            // P2 open-drain lanes never drive high
+            assert ((lane_oe & od & lane_val) == 4'd0);
+            // P4 an engine that is stopped holds a clean state: lanes released, nothing latched
+            if (!f_run_q) begin
+                assert (lane_oe == 4'd0 && state == S_FETCH && cnt == 16'd0);
+                assert (!err_latched && !halted && err_count == 8'd0 && valid_count == 8'd0);
+            end
+            // P5 row timing: a fetch takes exactly FL cycles, an EXEC never runs past its
+            // duration, and a SYNC wait never outlives the watchdog
+            if (state == S_FETCH) assert (cnt < FL);
+            if (state == S_EXEC)  assert (cnt < dur || dur == 16'd0);
+            if (state == S_SYNC && wdt != 16'd0 && !r_nowdt) assert (cnt < wdt);
+            assert (state <= S_HALT);
+            // P7 FIFO bookkeeping: counts never exceed the depth and match the pointers
+            assert (tx_n <= DEPTH && rx_n <= DEPTH);
+            assert (tx_wp - tx_rp == tx_n[FIFO_AW-1:0]);
+            assert (rx_wp - rx_rp == rx_n[FIFO_AW-1:0]);
+        end
+    end
+    // P7 FIFO order and no corruption: watch one slot of each FIFO (any slot: anyconst).
+    // A byte written there stays unchanged until it is popped, writes into a full FIFO
+    // change nothing, and the host only ever reads a slot that holds a written byte.
+    (* anyconst *) reg [FIFO_AW-1:0] f_slot;
+    reg f_tx_v = 1'b0, f_rx_v = 1'b0;
+    reg [7:0] f_tx_val, f_rx_val;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            f_tx_v <= 1'b0; f_rx_v <= 1'b0;
+        end else begin
+            if (tx_wr && !tx_full && tx_wp == f_slot) begin f_tx_v <= 1'b1; f_tx_val <= tx_data; end
+            else if (run && pop && tx_rp == f_slot) f_tx_v <= 1'b0;
+            if (run && push && rx_wp == f_slot) begin f_rx_v <= 1'b1; f_rx_val <= st_p ? sr_b_sh : sr_a_sh; end
+            else if (rx_rd && !rx_empty && rx_rp == f_slot) f_rx_v <= 1'b0;
+        end
+    end
+    wire [FIFO_AW-1:0] f_tx_off = f_slot - tx_rp;   // slot's place in the queue
+    wire [FIFO_AW-1:0] f_rx_off = f_slot - rx_rp;
+    always @* if (rst_n) begin
+        if (f_tx_v) assert (txm[f_slot] == f_tx_val);
+        if (f_rx_v) assert (rxm[f_slot] == f_rx_val);
+        // the slot is live exactly when it lies between the read and write pointers
+        assert (f_tx_v == ({1'b0, f_tx_off} < tx_n));
+        assert (f_rx_v == ({1'b0, f_rx_off} < rx_n));
+    end
+    // reachability (formal/engine.sby cover): the proofs above are not vacuous
+    always @(posedge clk) if (f_past_valid && rst_n && run) begin
+        cover (lane_oe != 4'd0 && f_driven);       // a row drives a lane
+        cover (push);                              // a byte reaches the RX FIFO
+        cover (state == S_SYNC && sync_hit);       // a listener locks on an edge
+        cover (trk_rst);                           // obs=track re-centres
+        cover (sync_to);                           // the watchdog fires
+        cover (halted);
+    end
+`endif
 endmodule
 `default_nettype wire

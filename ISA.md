@@ -141,6 +141,9 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 * An I2C "setup" row where the other party's value isn't valid yet uses `soft`, so the early sample can't raise a false NACK. **OPEN:** a dedicated "drive, don't check" op would be cleaner, but costs an op encoding (there are only 4).
 * With 4-deep RX FIFOs a sniffer storing both SPI directions needs the host to read every 2 frames.
 
+* **PS/2, a protocol the ISA was not designed for** (`ps2_rx.pasm`, `ps2_tx.pasm`, no RTL change). What fits: the device-made clock (listeners sync on CLK edges, and `by=B` hands timing to the device for host-to-device frames), open-drain CLK and DATA, request-to-send, the device's ACK, 9-bit payloads (8 data bits, a FIFO op, then the parity bit as a 9th shifted bit). What does not fit: **odd parity**. There is no XOR across shifted bits, so the engine can't make or check the parity bit; host software does it (it pushes a byte whose bit 0 is the parity bit; the receiver stores a byte whose bit 7 is the parity bit it saw). Smallest change that would fix it, not made: one parity flop per shift register, toggled on every `D` shift and cleared by `ld`/`ldc`, plus spare ctl code 9 meaning "this row's `D` lane drives (owner) or checks (observer) the parity flop instead of the shift register"; 2 flops and a few gates per engine (not synthesized yet), no row-width change, off the fetch path. Also missing: a device can't see the host inhibit CLK mid-frame, because lab-b has no readback.
+* Host-to-device PS/2 data changes after the CLK fall, so a constant on a fall row must be checked with `obs=half` (sample half a period after the edge), not right at the edge.
+
 ## 10. Open decisions for Ansh
 
 1. Row width 40 vs 48 (decided by the SRAM macro list).

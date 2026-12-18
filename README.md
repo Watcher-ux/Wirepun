@@ -78,7 +78,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py` | 7 |
 | B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (fixed turns), one shared IHP `RM_IHPSG13_1P_256x48` SRAM in `src/project.v` (`src/sram_bb.v`, power step from the Tiny Tapeout CMOS5L SRAM example), `src/protoemu_spi.v` loader, pin modes | 2, 6 |
 | D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
-| B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, NRZ stream in `asm/programs/`; 400 kHz not yet | 1, 5, 7 |
+| B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, NRZ stream in `asm/programs/`; PS/2 both directions (`ps2_rx`, `ps2_tx`: device-made clock, 11-bit frames, request-to-send and ACK) written in the assembler only, no RTL change, parity computed and checked by host software; 400 kHz not yet | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
 | B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18): round trip, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order; CI `formal` job | 8 |
 | C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
@@ -101,7 +101,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
 | `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet) |
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
-| `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART, SPI mode 0, I2C write, NRZ stream |
+| `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART, SPI modes 0/1, I2C write, NRZ stream, USB NRZI, PS/2 rx/tx |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 | `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |

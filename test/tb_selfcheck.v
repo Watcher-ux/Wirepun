@@ -330,6 +330,64 @@ module tb_selfcheck;
         end
     endfunction
 
+    // ---------------- PS/2 reference device (the testbench, through ext_pull) ----------------
+    // clk = lane 0, dat = lane 1, both open drain. H = half a CLK period in cycles.
+    function oddpar(input [7:0] b); oddpar = ~^b; endfunction      // bit that makes the 1s odd
+    // Device -> host: start, 8 bits LSB first, parity, stop. Data changes while CLK is high.
+    task ref_ps2_send(input [7:0] b, input pbit, input stopb, input integer H);
+        reg [10:0] fr; integer t;
+        begin
+            fr = {stopb, pbit, b, 1'b0};
+            for (t = 0; t < 11; t = t + 1) begin
+                repeat (H / 2) @(negedge clk);
+                ext_pull[1] = ~fr[t];                          // set data while CLK is high
+                repeat (H - H / 2) @(negedge clk);
+                ext_pull[0] = 1; repeat (H) @(negedge clk);    // CLK low: host reads
+                ext_pull[0] = 0;
+            end
+            ext_pull[1] = 0; repeat (4 * H) @(negedge clk);
+        end
+    endtask
+    // Host -> device: wait for the request (CLK low, then CLK released with DATA low), make
+    // 11 clocks reading DATA while CLK is high, then the ACK clock with DATA pulled low.
+    task ref_ps2_recv(input integer H, output [7:0] b, output pbit, output ok);
+        reg [10:0] fr; integer t;
+        begin
+            ok = 1;
+            while (bus[0] !== 1'b0) @(negedge clk);
+            while (bus[0] !== 1'b1) @(negedge clk);
+            if (bus[1] !== 1'b0) ok = 0;                       // request to send = DATA low
+            repeat (H) @(negedge clk);
+            for (t = 0; t < 11; t = t + 1) begin
+                ext_pull[0] = 1; repeat (H) @(negedge clk);    // CLK low: host changes DATA
+                ext_pull[0] = 0; repeat (H / 2) @(negedge clk);
+                fr[t] = bus[1];                                // read while CLK is high
+                repeat (H - H / 2) @(negedge clk);
+            end
+            ext_pull[1] = 1;                                   // ACK
+            ext_pull[0] = 1; repeat (H) @(negedge clk);
+            ext_pull[0] = 0; repeat (H) @(negedge clk);
+            ext_pull[1] = 0; repeat (2 * H) @(negedge clk);
+            b = fr[8:1]; pbit = fr[9];
+            if (fr[0] !== 1'b0 || fr[10] !== 1'b1) ok = 0;
+        end
+    endtask
+    // Pops two bytes (data, parity byte) from engine e; host-software parity check (bit 7).
+    task ps2_pop(input integer e, input [8*24-1:0] what, input [7:0] want, input want_par_ok);
+        reg [7:0] d, pb;
+        begin
+            if (rx_empty[e]) begin $display("FAIL %0s: engine %0d RX empty", what, e); $fatal(1); end
+            d = rx_data[e*8 +: 8]; rx_rd = 0; rx_rd[e] = 1; @(negedge clk); rx_rd = 0;
+            if (rx_empty[e]) begin $display("FAIL %0s: engine %0d no parity byte", what, e); $fatal(1); end
+            pb = rx_data[e*8 +: 8]; rx_rd = 0; rx_rd[e] = 1; @(negedge clk); rx_rd = 0;
+            if (d !== want) begin $display("FAIL %0s: engine %0d got %02h, expected %02h", what, e, d, want); $fatal(1); end
+            if ((pb[7] === oddpar(d)) !== want_par_ok) begin
+                $display("FAIL %0s: engine %0d parity bit %b for %02h, parity ok expected %b", what, e, pb[7], d, want_par_ok);
+                $fatal(1);
+            end
+        end
+    endtask
+
     task lemma(input [15:0] P, input rb, output integer fails);
         integer c, o, q;
         reg [7:0] ops, pre_ops;
@@ -939,6 +997,75 @@ module tb_selfcheck;
         if (frames(0) < nb + 10) fail("stretch: clock did not resume");
         $display("ok  stretch: no clock while SCL held low, %0d clocks after release", frames(0) - nb);
 `endif
+
+        // ---- PS/2: a protocol the ISA was never designed for, from the assembler only ----
+        // ps2_rx: device -> host. Engine 0 = device (makes CLK), engine 1 = host, engine 2 = MON.
+        for (n = 0; n < 6; n = n + 1) begin
+            P = (n < 3) ? 16'd20 : (n == 5) ? 16'd900 : 16'd20 + ({$random(seed)} % 40);   // n=5: real PS/2 speed, 16.6 kHz
+            load("programs/ps2_rx.mem", PS2_RX_ROWS, PS2_RX_OD, PS2_RX_LSB, PS2_RX_EV_A, PS2_RX_EV_B, PS2_RX_EV_M, P);
+            exp_q[0] = (n == 0) ? 8'h1C : (n == 1) ? 8'hF0 : (n == 2) ? 8'hFA : $random(seed);  // 'A' make, break, ACK
+            exp_q[1] = $random(seed);
+            push(0, exp_q[0]); push(0, {7'd0, oddpar(exp_q[0])});
+            push(0, exp_q[1]); push(0, {7'd0, oddpar(exp_q[1])});
+            run = 1;
+            repeat (2 * 34 * (P + FL) + 300) @(negedge clk);
+            expect_clean("ps2 rx", 8'd2);
+            ps2_pop(1, "ps2 rx host", exp_q[0], 1); ps2_pop(1, "ps2 rx host", exp_q[1], 1);
+            ps2_pop(2, "ps2 rx MON", exp_q[0], 1);  ps2_pop(2, "ps2 rx MON", exp_q[1], 1);
+            if (!rx_empty[1] || !rx_empty[2]) fail("ps2 rx: extra RX bytes");
+        end
+        // The reference device (testbench) -> engine host, incl. a parity error and a bad stop bit.
+        load("programs/ps2_rx.mem", PS2_RX_ROWS, PS2_RX_OD, PS2_RX_LSB, PS2_RX_EV_A, PS2_RX_EV_B, PS2_RX_EV_M, 16'd20);
+        role[0] = 2'd2;                                       // engine 0 also just listens
+        run = 1; repeat (40) @(negedge clk);
+        for (n = 0; n < 8; n = n + 1) begin
+            exp_q[n] = (n == 0) ? 8'h00 : (n == 1) ? 8'hFF : $random(seed);
+            ref_ps2_send(exp_q[n], oddpar(exp_q[n]), 1'b1, 50 + n * 7);
+        end
+        expect_clean("ps2 ref dev", 8'd8);
+        for (n = 0; n < 8; n = n + 1) begin
+            ps2_pop(1, "ps2 ref dev host", exp_q[n], 1); ps2_pop(2, "ps2 ref dev MON", exp_q[n], 1);
+            ps2_pop(0, "ps2 ref dev MON0", exp_q[n], 1);
+        end
+        ref_ps2_send(8'h5A, ~oddpar(8'h5A), 1'b1, 50);       // wrong parity: engine passes it, software sees it
+        if (errc(1) != 0) fail("ps2 ref dev: parity is not checked on chip, no error expected");
+        ps2_pop(1, "ps2 bad parity host", 8'h5A, 0); drain(0); drain(2);
+        ref_ps2_send(8'h33, oddpar(8'h33), 1'b0, 50);        // stop bit low: framing error on chip
+        if (errc(1) != 1 || errc(2) != 1) fail("ps2 ref dev: stop bit low should give one error on host and MON");
+        $display("ok  ps2 rx: engine device <-> engine host + MON (3 fixed, 2 random periods, 1 at real 16.6 kHz), reference device 8 bytes at 8 clock rates, parity error seen by software, bad stop bit caught on chip");
+
+        // ps2_tx: host -> device. Engine 0 = host, engine 1 = device (makes CLK, ACKs), engine 2 = MON.
+        for (n = 0; n < 6; n = n + 1) begin
+            P = (n < 3) ? 16'd20 : (n == 5) ? 16'd900 : 16'd20 + ({$random(seed)} % 40);   // n=5: real PS/2 speed, 16.6 kHz
+            load("programs/ps2_tx.mem", PS2_TX_ROWS, PS2_TX_OD, PS2_TX_LSB, PS2_TX_EV_A, PS2_TX_EV_B, PS2_TX_EV_M, P);
+            exp_q[0] = (n == 0) ? 8'hFF : (n == 1) ? 8'hED : (n == 2) ? 8'hF4 : $random(seed);  // reset, LEDs, enable
+            exp_q[1] = $random(seed);
+            push(0, exp_q[0]); push(0, {7'd0, oddpar(exp_q[0])});
+            push(0, exp_q[1]); push(0, {7'd0, oddpar(exp_q[1])});
+            run = 1;
+            repeat (2 * 90 * (P + FL) + 400) @(negedge clk);
+            expect_clean("ps2 tx", 8'd2);
+            ps2_pop(1, "ps2 tx device", exp_q[0], 1); ps2_pop(1, "ps2 tx device", exp_q[1], 1);
+            ps2_pop(2, "ps2 tx MON", exp_q[0], 1);    ps2_pop(2, "ps2 tx MON", exp_q[1], 1);
+            if (!rx_empty[1] || !rx_empty[2]) fail("ps2 tx: extra RX bytes");
+        end
+        // Engine host -> the reference device (testbench), which checks start, parity, stop.
+        load("programs/ps2_tx.mem", PS2_TX_ROWS, PS2_TX_OD, PS2_TX_LSB, PS2_TX_EV_A, PS2_TX_EV_B, PS2_TX_EV_M, 16'd20);
+        role[1] = 2'd2;                                       // engine 1 only listens; the testbench is the device
+        run = 1;
+        for (n = 0; n < 6; n = n + 1) begin : ps2ref
+            reg [7:0] rb; reg rp, rok;
+            exp_q[n] = (n == 0) ? 8'h00 : (n == 1) ? 8'hFF : $random(seed);
+            push(0, exp_q[n]); push(0, {7'd0, oddpar(exp_q[n])});
+            ref_ps2_recv(40 + n * 9, rb, rp, rok);
+            if (!rok || rb !== exp_q[n] || rp !== oddpar(exp_q[n])) begin
+                $display("FAIL ps2 ref recv: ok=%b got %02h p=%b, expected %02h p=%b", rok, rb, rp, exp_q[n], oddpar(exp_q[n]));
+                $fatal(1);
+            end
+        end
+        repeat (100) @(negedge clk);
+        expect_clean("ps2 ref recv", 8'd6);
+        $display("ok  ps2 tx: engine host <-> engine device + MON (3 fixed, 2 random periods, 1 at real 16.6 kHz), engine host -> reference device 6 bytes at 6 clock rates, start/parity/stop/ACK checked");
 
         // ---- lemma: exhaustive single-row combinations (4 lanes x 4 ops x 2 owners) ----
         lemma(16'd4, 1'b0, fails_a);

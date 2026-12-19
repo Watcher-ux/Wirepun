@@ -203,9 +203,11 @@ Tested: `test/test.py` runs the same driver and example code, unchanged, against
 the gate-level netlist in CI), with a pin object that drives the simulated pins, so every SPI
 bit the driver sends is checked by the real host logic. Not tested yet (needs a board): the
 TT SDK calls in `TTPins` and `main()` (project select, PWM clock, reset), real pin timing, and
-the USB-serial wiring. The RX FIFO holds 4 bytes and bit-banged MicroPython likely needs around a millisecond per
-status read (an estimate, not measured), so long incoming UART bursts need a low baud rate
-(the demo uses 9600 on the pins).
+the USB-serial wiring. Each RX FIFO holds 16 bytes (since Dec 19; one parameter, `FIFO_AW` in `src/project.v`)
+and status register 8 gives its level, so `read_all()` empties it in two SPI transfers: a
+burst of up to 16 bytes arrives safely at any baud. How fast a long continuous stream can be
+read depends on how fast MicroPython bit-bangs SPI, which needs a board to measure; the demo
+uses 9600 baud on the pins as a safe default.
 
 ## AI use
 

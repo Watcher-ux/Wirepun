@@ -20,6 +20,7 @@ module protoemu_engine #(parameter FIFO_AW = 2, parameter FL = 2) (
     input  wire        rx_rd,
     output wire [7:0]  rx_data,
     output wire        rx_empty,
+    output wire [FIFO_AW:0] tx_level, rx_level,
     output wire [7:0]  pc, err_count, valid_count,
     output wire        err_latched,
     output wire [1:0]  err_code,
@@ -34,6 +35,8 @@ module protoemu_engine #(parameter FIFO_AW = 2, parameter FL = 2) (
     (* anyseq *) wire [2:0]  f_el;
     (* anyseq *) wire [1:0]  f_cd;
     (* anyseq *) wire        f_tf, f_re, f_lt, f_h;
+    (* anyseq *) wire [FIFO_AW:0] f_tl, f_rl;
+    assign tx_level = f_tl; assign rx_level = f_rl;
     assign pc = f_pc; assign mem_addr = f_pc; assign rx_data = f_rx; assign err_count = f_ec;
     assign valid_count = f_vc; assign err_pc = f_ep; assign lane_val = f_lv; assign lane_oe = f_oe;
     assign err_tick = f_et; assign err_lane = f_el; assign err_code = f_cd; assign tx_full = f_tf;

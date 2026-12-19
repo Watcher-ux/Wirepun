@@ -357,7 +357,7 @@ async def test_identify_unknown_baud(dut):
     for e, bit in ((1, 32), (2, 48), (3, 72)):
         await start_program(h, e, uart, 0, "MON", bit - FL, pmode=2)
     await ClockCycles(dut.clk, 60)
-    data = [0x55, 0x13, 0xC8, 0x6A]                   # 4 bytes: the RX FIFOs are 4 deep
+    data = [0x55, 0x13, 0xC8, 0x6A]                   # 4 bytes, as when the RX FIFOs were 4 deep
     await send_uart_pad(dut, h, 4, data, 47)
     await ClockCycles(dut.clk, 300)
     gap = sum(v << (8 * i) for i, v in enumerate(await h.read_regs(0xF9, 2)))
@@ -812,3 +812,46 @@ async def test_onboard_assembler_loads_and_runs(dut):
     got, st = await bridge(body)()
     assert got == [0x3C, 0x00, 0xFF], got
     assert st["err_count"] == 0 and st["valid"] == 3, st
+
+
+@cocotb.test()
+async def test_fifo_16_deep_with_levels(dut):
+    """16-byte FIFOs: register 0xFC reads 16; 16 bytes fit in a stopped engine's TX FIFO
+    (TX level 16, tx_full), a 17th is refused; the bytes cross engine 0 -> 1 on the internal
+    bus and all 16 wait in engine 1's RX FIFO (RX level 16, no overflow), and the driver's
+    read_all() takes them in one pop."""
+    h = await setup(dut)
+    pins = SimPins(dut, h)
+    data = [(i * 37 + 5) & 0xFF for i in range(16)]
+
+    def body():
+        pe = drv.ProtoEmu(pins)
+        depth = pe.fifo_depth
+        uart = drv_programs.PROGRAMS["uart"]
+        pe.load(uart, 0)
+        p0 = drv.period_for_baud(SIM_HZ, 2_500_000)
+        pe.setup_engine(1, uart, 0, "B", p0, pin_mode=drv.PIN_LOOPBACK, run=False)
+        pe.setup_engine(0, uart, 0, "A", p0, pin_mode=drv.PIN_LOOPBACK, run=False)
+        pe.push(0, data + [0xEE])                     # one more than fits
+        before = pe.status(0)
+        pe.start(0b0011)
+        pins.sleep_us(16 * 12 * 0.4 + 10)
+        after = pe.status(1)
+        level = pe.rx_level(1)
+        n_xfers = [0]
+        real = pe.xfer
+
+        def counting(d):
+            n_xfers[0] += 1
+            return real(d)
+        pe.xfer = counting
+        got = pe.read_all(1)
+        return depth, before, after, level, got, n_xfers[0]
+    depth, before, after, level, got, n = await bridge(body)()
+    assert depth == 16
+    assert before["tx_level"] == 16 and before["tx_full"], before
+    assert after["err_count"] == 0 and after["valid"] == 16 and after["rx_level"] == 16, after
+    assert level == 16
+    assert got == data, got
+    assert n == 3, n                                  # level, pop 16, level = 0
+

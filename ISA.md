@@ -18,7 +18,7 @@ A program describes a protocol between two parties, **A** and **B**. Every lane 
 | Shift registers | SR_A, SR_B: 8 bits each | data belongs to the party that drives it |
 | Loop counters | c0, c1: 8 bits | nested loops (bits x bytes) |
 | Flag | 1 bit | result of the last `soft` compare |
-| FIFOs | TX and RX, 4 x 8 bits | host side; depth **OPEN** |
+| FIFOs | TX and RX, 16 x 8 bits each (flip-flops) | host side; depth is one parameter, `FIFO_AW` in `src/project.v` (depth = 2^FIFO_AW); levels readable |
 | Score counters | err_count, valid_count: 8 bits, saturating | strategy #7 |
 | Error latch | code(2), pc(8), tick(16), lane(3) | first error since clear (strategy #2) |
 | Config | role(2), od(4), inv(4), nrzi(4), lsb_first, errvec(8), entry(8), wdt(16) | host registers; `inv` = lane polarity (N15), `nrzi` = NRZI data lanes (N16) |
@@ -129,7 +129,7 @@ The host (an RP2350 on the TT board) is an SPI controller on `ui_in[0]` SCK, `ui
 | 0x02 / 0x03 | write / read registers from `addr` (auto-increment) |
 | 0x04 / 0x05 | push to / pop from engine `addr`'s TX / RX FIFO |
 
-Registers: engine e at 0x20*e: 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask, open-drain mask}, 8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 run, 14 {lane offset[3:2], pin mode[1:0]}, 15 NRZI lane mask. Status at 0x80 + 0x20*e: pc, err_count, valid_count, flags, err_pc, err_tick, {tx_full, run}. Global: 0x77 probe pad, 0x78-0x7A edit rule, 0x7C bridge mask + edit enable, 0x7E run mask, 0xF8-0xFA probe results, 0xFB edit count, 0xFF ID (0xB2). `src/project.v` has the full list.
+Registers: engine e at 0x20*e: 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask, open-drain mask}, 8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 run, 14 {lane offset[3:2], pin mode[1:0]}, 15 NRZI lane mask. Status at 0x80 + 0x20*e: pc, err_count, valid_count, flags, err_pc, err_tick, {tx_full, run}, RX level, TX level (bytes). Global: 0x77 probe pad, 0x78-0x7A edit rule, 0x7C bridge mask + edit enable, 0x7E run mask, 0xF8-0xFA probe results, 0xFB edit count, 0xFC FIFO depth, 0xFF ID (0xB2). `src/project.v` has the full list.
 
 Writing a program after fabrication is just writing rows: this is the post-fab programmability the rules ask for.
 
@@ -144,7 +144,7 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 * A row that samples with no edge to sync on needs P >= 4 (output register plus the 2-flop synchronizer is 2 cycles, and the sample point is P/2). The exhaustive single-row lemma test checks this boundary.
 * UART back-to-back frames need the listener's rows after the mid-stop sample to be few (they are: 1 row). At realistic periods (520 cycles per bit) the margin is huge; at tiny test periods it was not, which is how this was found.
 * An I2C "setup" row where the other party's value isn't valid yet uses `soft`, so the early sample can't raise a false NACK. **OPEN:** a dedicated "drive, don't check" op would be cleaner, but costs an op encoding (there are only 4).
-* With 4-deep RX FIFOs a sniffer storing both SPI directions needs the host to read every 2 frames.
+* With 16-deep RX FIFOs (Dec 19, was 4) a sniffer storing both SPI directions can hold 8 frames between host reads.
 
 * **PS/2, a protocol the ISA was not designed for** (`ps2_rx.pasm`, `ps2_tx.pasm`). It first ran from the assembler alone (7a08fad): the device-made clock (listeners sync on CLK edges, and `by=B` hands timing to the device for host-to-device frames), open-drain CLK and DATA, request-to-send and the device's ACK all fit. Odd parity did not: there was no XOR across shifted bits, so host software had to make and check the bit. **Parity rows (Dec 18)** close that gap: each shift register has a parity flop that XORs in every bit it sends (owner) or captures (observer), cleared by an `ldc` row, a load into that register or an error. A row with ctl `parodd` (9) or `pareven` (10) makes every `D` lane carry the parity bit instead: the owner drives it, an observer checks it at the sample instant (a mismatch is an ordinary hard error, or sets the flag with `soft`). A parity row never shifts, so the bit can span several rows. Cost: 2 flops and a few gates per engine (yosys: +790 µm² per engine), no row-width change, no extra cycle. The same rows give UART 8E1/8O1 (`uart_8e1.pasm`). A device that must notice the host inhibiting CLK mid-frame can now do it with `rb` on its CLK rows.
 * **I2C register read** (`i2c_read.pasm`, Dec 18, no RTL change): write-then-read with a repeated START, the target's data bits owned by party B (SR_B), the controller's ACK on every byte but the last and NACK on the last (`st.B jnz c1` picks the path). SCL low is 2 rows of P0 and high 1 row of P1, so the two halves are set apart: P0 = P1 = 45 gives 400 kHz (low 1.67 us, high 0.83 us), P0 = 175 and P1 = 235 give 100 kHz (low 6.0 us, high 4.0 us), both measured in the testbench against the I2C minimums.
@@ -155,7 +155,7 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 ## 10. Open decisions for Ansh
 
 1. Row width: decided, 48 (the IHP 256x48 SRAM); 41 bits used.
-2. FIFO depth (4 per direction now).
+2. FIFO depth: decided, 16 per direction (Dec 19); one parameter to change.
 3. Fixed-slot vs arbitrated SRAM fetch for several engines.
 4. Clock stretching for I2C: done on both sides (`i2c_read_cs.pasm`, `i2c_read_ts.pasm`).
 5. `readback` bit: done (row bit 40).

@@ -43,7 +43,16 @@ class ProtoEmuError(Exception):
 class ProtoEmu:
     def __init__(self, pins):
         self.pins = pins
+        self._depth = None
         pins.set(sck=0, cs=1, mosi=0)
+
+    @property
+    def fifo_depth(self):
+        """TX/RX FIFO depth per engine: register 0xFC (16 on this chip); 4 on an older
+        chip, which reads 0 there."""
+        if self._depth is None:
+            self._depth = self.read_regs(0xFC, 1)[0] or 4
+        return self._depth
 
     # ---------------- SPI ----------------
     def xfer(self, data):
@@ -127,18 +136,40 @@ class ProtoEmu:
             self.run(e, False)
 
     def status(self, eng):
-        s = self.read_regs(0x80 + 0x20 * eng, 8)
+        s = self.read_regs(0x80 + 0x20 * eng, 10)
         return {"pc": s[0], "err_count": s[1], "valid": s[2],
                 "err_latched": s[3] >> 7, "err_code": (s[3] >> 5) & 3, "err_lane": (s[3] >> 2) & 7,
                 "halted": (s[3] >> 1) & 1, "rx_empty": s[3] & 1, "err_pc": s[4],
-                "err_tick": s[5] | (s[6] << 8), "tx_full": (s[7] >> 1) & 1, "running": s[7] & 1}
+                "err_tick": s[5] | (s[6] << 8), "tx_full": (s[7] >> 1) & 1, "running": s[7] & 1,
+                "rx_level": s[8], "tx_level": s[9]}   # levels read 0 on an older chip
+
+    def rx_level(self, eng):
+        """Bytes waiting in engine eng's RX FIFO (one register read)."""
+        return self.read_regs(0x80 + 0x20 * eng + 8, 1)[0]
 
     def read_all(self, eng, limit=256):
-        """Pop bytes while the RX FIFO has any."""
+        """Pop every byte the RX FIFO holds: one level read, then one transfer for all of
+        them (two transfers per burst). An older chip without levels: byte by byte."""
         out = []
+        if self.fifo_depth > 4:
+            while len(out) < limit:
+                n = min(self.rx_level(eng), limit - len(out))
+                if not n:
+                    break
+                out += self.pop(eng, n)
+            return out
         while len(out) < limit and not self.status(eng)["rx_empty"]:
             out += self.pop(eng, 1)
         return out
+
+    def write_all(self, eng, data):
+        """Push data, waiting for room in the TX FIFO (by its level) between pushes."""
+        data = list(data)
+        while data:
+            room = self.fifo_depth - self.read_regs(0x80 + 0x20 * eng + 9, 1)[0]
+            if room > 0:
+                self.push(eng, data[:room])
+                data = data[room:]
 
     # ---------------- bridge, edit rule, probe ----------------
     def bridge(self, mask, edit=False):

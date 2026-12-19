@@ -59,6 +59,7 @@ module protoemu_cluster #(
     input  wire [NENG-1:0]      rx_rd,
     output wire [NENG*8-1:0]    rx_data,
     output wire [NENG-1:0]      rx_empty,
+    output wire [NENG*(FIFO_AW+1)-1:0] tx_level, rx_level,   // FIFO fill per engine
     // status
     output wire [NENG*8-1:0]    pc, err_count, valid_count, err_pc,
     output wire [NENG-1:0]      err_latched, halted,
@@ -145,6 +146,7 @@ module protoemu_cluster #(
             .lane_in(lane_in[e*4 +: 4]), .lane_val(lane_val[e*4 +: 4]), .lane_oe(lane_oe[e*4 +: 4]),
             .tx_wr(tx_wr_e[e]), .tx_data(tx_data_e[e*8 +: 8]), .tx_full(tx_full[e]),
             .rx_rd(rx_rd_e[e]), .rx_data(rx_data[e*8 +: 8]), .rx_empty(rx_empty[e]),
+            .tx_level(tx_level[e*(FIFO_AW+1) +: FIFO_AW+1]), .rx_level(rx_level[e*(FIFO_AW+1) +: FIFO_AW+1]),
             .pc(pc[e*8 +: 8]), .err_count(err_count[e*8 +: 8]), .valid_count(valid_count[e*8 +: 8]),
             .err_latched(err_latched[e]), .err_code(err_code[e*2 +: 2]), .err_pc(err_pc[e*8 +: 8]),
             .err_tick(err_tick[e*16 +: 16]), .err_lane(err_lane[e*3 +: 3]), .halted(halted[e]));

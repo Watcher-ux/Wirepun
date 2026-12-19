@@ -43,6 +43,8 @@ module protoemu_engine #(
     input  wire        rx_rd,
     output wire [7:0]  rx_data,
     output wire        rx_empty,
+    output wire [FIFO_AW:0] tx_level,   // bytes waiting in the TX FIFO
+    output wire [FIFO_AW:0] rx_level,   // bytes waiting in the RX FIFO
     // status
     output reg  [7:0]  pc,
     output reg  [7:0]  err_count,
@@ -209,6 +211,8 @@ module protoemu_engine #(
     reg [FIFO_AW-1:0] tx_rp, tx_wp, rx_rp, rx_wp;
     assign tx_full  = (tx_n == DEPTH);
     assign rx_empty = (rx_n == 0);
+    assign tx_level = tx_n;
+    assign rx_level = rx_n;
     assign rx_data  = rxm[rx_rp];
     wire [7:0] tx_head = txm[tx_rp];
 

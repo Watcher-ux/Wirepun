@@ -37,8 +37,8 @@
  *   0x7E (write) run mask: bit e = run engine e (starts several engines on the same cycle).
  * Status (read only, 0x80 + 0x20*e): 0 pc, 1 err_count, 2 valid_count,
  *   3 {err_latched, err_code[1:0], err_lane[2:0], halted, rx_empty}, 4 err_pc,
- *   5-6 err_tick, 7 {tx_full, run}.  0xF8 probe edge count, 0xF9-0xFA probe shortest gap
- *   between edges in cycles (0xFFFF = fewer than 2 edges), 0xFB edit count. 0xFF reads the
+ *   5-6 err_tick, 7 {tx_full, run}, 8 RX FIFO level, 9 TX FIFO level (bytes).  0xF8 probe edge count, 0xF9-0xFA probe shortest gap
+ *   between edges in cycles (0xFFFF = fewer than 2 edges), 0xFB edit count, 0xFC FIFO depth (16 bytes, TX and RX per engine). 0xFF reads the
  *   ID byte 0xB2.
  */
 
@@ -56,6 +56,8 @@ module tt_um_watcher_protoemu_b (
 );
     localparam NENG = 4;
     localparam DEPTH = 256, AW = 8;   // one shared IHP 256x48 SRAM (plan B5/D1)
+    localparam FIFO_AW = 4;           // TX and RX FIFO depth per engine = 2**FIFO_AW bytes (16), flip-flops;
+                                      // everything else (levels, status, register 0xFC) follows it
 
     // ---------------- host SPI ----------------
     wire [7:0] cmd, addr, ptr, wr_ptr, wr_data;
@@ -160,6 +162,7 @@ module tt_um_watcher_protoemu_b (
     wire [NENG*2-1:0] err_code;
     wire [NENG*16-1:0] err_tick;
     wire [NENG*3-1:0] err_lane;
+    wire [NENG*(FIFO_AW+1)-1:0] tx_level, rx_level;
     wire [NENG-1:0] tx_wr = (wr_stb && cmd == 8'h04) ? (4'b0001 << addr[1:0]) : 4'b0000;
     wire [NENG-1:0] rx_rd = (rd_stb && cmd == 8'h05) ? (4'b0001 << addr[1:0]) : 4'b0000;
 
@@ -182,7 +185,7 @@ module tt_um_watcher_protoemu_b (
         .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
         .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
 
-    protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(2), .EXT_MEM(1)) cl (
+    protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(FIFO_AW), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(mem_we), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(prog_addr), .prog_data(sram_dout),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
@@ -191,7 +194,7 @@ module tt_um_watcher_protoemu_b (
         .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
         .tx_wr(tx_wr), .tx_data(wr_data), .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data),
-        .rx_empty(rx_empty), .pc(pc), .err_count(err_count), .valid_count(valid_count),
+        .rx_empty(rx_empty), .tx_level(tx_level), .rx_level(rx_level), .pc(pc), .err_count(err_count), .valid_count(valid_count),
         .err_pc(err_pc), .err_latched(err_latched), .halted(halted), .err_code(err_code),
         .err_tick(err_tick), .err_lane(err_lane));
 
@@ -274,6 +277,7 @@ module tt_um_watcher_protoemu_b (
         else if (ptr == 8'hF9) rd_data = probe_gap[7:0];
         else if (ptr == 8'hFA) rd_data = probe_gap[15:8];
         else if (ptr == 8'hFB) rd_data = edit_count;
+        else if (ptr == 8'hFC) rd_data = 1 << FIFO_AW;     // FIFO depth in bytes (an older chip reads 0)
         else if (!ptr[7] && re && !ptr[4])
             rd_data = cfg[{ee, ptr[3:0]}];
         else if (ptr[7] && re)
@@ -287,6 +291,8 @@ module tt_um_watcher_protoemu_b (
                 4'd5: rd_data = err_tick[ee*16 +: 8];
                 4'd6: rd_data = err_tick[ee*16 + 8 +: 8];
                 4'd7: rd_data = {6'd0, tx_full[ee], run[ee]};
+                4'd8: rd_data = rx_level[ee*(FIFO_AW+1) +: FIFO_AW+1];   // bytes to pop
+                4'd9: rd_data = tx_level[ee*(FIFO_AW+1) +: FIFO_AW+1];   // bytes not yet sent
                 default: ;
             endcase
     end

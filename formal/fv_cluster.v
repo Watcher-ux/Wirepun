@@ -21,7 +21,7 @@ module fv_cluster (input wire clk);
     wire [NENG-1:0] tx_full, rx_empty, err_latched, halted;
     wire [NENG*8-1:0] rx_data, pc, err_count, valid_count, err_pc;
     wire [NENG*2-1:0] err_code; wire [NENG*16-1:0] err_tick; wire [NENG*3-1:0] err_lane;
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(2), .EXT_MEM(1)) cl (
+    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
         .prog_addr(prog_addr), .prog_data(prog_data), .run(run), .role(role),
         .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),

@@ -13,8 +13,10 @@ uart_pins(): a real UART on the uio pads, e.g. to a USB-serial adapter.
   TX: engine 3 talks on uio[5] (own nibble uio[7:4], lane offset 1 moves lane 0 to pad 5).
   RX: engine 0 listens on uio[0] (own nibble uio[3:0]).
   Wire adapter RX to uio[5], adapter TX to uio[0], and GND. 8N1, LSB first.
-  The chip's RX FIFO holds 4 bytes and MicroPython's bit-banged SPI likely needs around
-  a millisecond per status read (an estimate), so for long incoming bursts use 9600 baud (main does).
+  The chip's RX FIFO holds 16 bytes and read_all() empties it in two SPI transfers, so a
+  burst of up to 16 bytes arrives safely at any baud; for a long, continuous stream the
+  limit is how fast MicroPython can bit-bang SPI (not measured yet), so main uses 9600 on
+  the pins as a safe default.
 
 Both functions take the clock the chip runs at, and a sleep_us function, so the same
 code runs in the cocotb testbench (test/test.py) and on the board.
@@ -40,8 +42,9 @@ def loopback(pe, clock_hz, sleep_us, baud=115200, data=b"protoemu"):
     pe.start(0b0111)                       # all three start on the same clock
     got, mon = [], []
     data = list(data)
-    for i in range(0, len(data), 4):       # 4 bytes at a time: well inside the FIFOs
-        chunk = data[i:i + 4]
+    step = pe.fifo_depth                   # one FIFO's worth at a time (16 bytes)
+    for i in range(0, len(data), step):
+        chunk = data[i:i + step]
         pe.push(0, chunk)
         sleep_us(int(12 * len(chunk) * _bit_us(baud)) + 20)
         got += pe.read_all(1)
@@ -61,12 +64,13 @@ def uart_pins(pe, clock_hz, sleep_us, baud=115200, send=b"hello", rx_wait_us=0):
     pe.setup_engine(3, uart, 0, "A", p0, pin_mode=PIN_OWN, lane_offset=1)   # TX on uio[5]
     pe.setup_engine(0, uart, 0, "B", p0, pin_mode=PIN_OWN)                  # RX on uio[0]
     send = list(send)
-    for i in range(0, len(send), 4):
-        chunk = send[i:i + 4]
+    step = pe.fifo_depth
+    for i in range(0, len(send), step):
+        chunk = send[i:i + step]
         pe.push(3, chunk)
         sleep_us(int(12 * len(chunk) * _bit_us(baud)) + 20)
-    # the RX FIFO holds 4 bytes, so poll it while waiting (every 3 byte times)
-    got, waited, step = [], 0, int(30 * _bit_us(baud)) + 1
+    # poll the RX FIFO while waiting, well before it can fill (every depth - 2 byte times)
+    got, waited, step = [], 0, int(10 * (pe.fifo_depth - 2) * _bit_us(baud)) + 1
     got += pe.read_all(0)
     while waited < rx_wait_us:
         sleep_us(step)

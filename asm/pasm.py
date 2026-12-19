@@ -4,6 +4,7 @@ One row per line:   [label:] item item ... [; comment]
 Lane items:   <lane>=<op>@<party>   op: 0 1 D -   party: A B
                e.g.  line=0@A   sda=D@A   miso=D@B   cs=-
 Row items:    shift | soft | frame | nowdt (frame-start wait, no watchdog)
+              rb (readback: also check the lanes this engine drives, at the sample instant)
               sync=<lane>:rise|fall|any      edge non-timing parties wait for
               by=A|B                         timing owner (default A)
               t=P0|P1|P2|1                   period select (default 1)
@@ -131,7 +132,7 @@ def assemble(text: str, base: int = 0) -> Program:
                 if m:
                     r.ops[k] = OPS[m.group(2)]
                     r.own[k] = PARTY[m.group(3)]
-            elif it in ("shift", "soft", "frame", "nowdt"):
+            elif it in ("shift", "soft", "frame", "nowdt", "rb"):
                 setattr(r, it, 1)
             elif it.startswith("sync="):
                 lane, _, e = it[5:].partition(":")

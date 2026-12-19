@@ -9,7 +9,7 @@
 module fv_roundtrip (input wire clk);
     localparam NENG = 4;
     (* anyconst *) wire [7:0] d;
-    reg [39:0] rom [0:255];
+    reg [47:0] rom [0:255];
     initial $readmemh("uart.mem", rom);   // asm/programs/uart.pasm, padded to 256 rows
 
     reg [7:0] step = 0;
@@ -20,7 +20,7 @@ module fv_roundtrip (input wire clk);
 
     // the SRAM: registered read of the address on prog_addr, every cycle
     wire [7:0] prog_addr;
-    reg [39:0] prog_data = 0;
+    reg [47:0] prog_data = 0;
     always @(posedge clk) prog_data <= rom[prog_addr];
 
     // one shared lane 0, pulled up; each engine either drives it or releases it
@@ -35,7 +35,7 @@ module fv_roundtrip (input wire clk);
     (* anyconst *) wire [15:0] P;              // any bit time from 9 to 13 cycles (P + FL)
     always @* assume (P >= 16'd4 && P <= 16'd8);
     protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(2), .EXT_MEM(1)) cl (
-        .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(40'd0),
+        .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
         .prog_addr(prog_addr), .prog_data(prog_data),
         .run(run), .role({2'd2, 2'd2, 2'd1, 2'd0}),
         .p0({4{P}}), .p1({4{P}}), .p2({4{P}}), .wdt({4{16'd4000}}),

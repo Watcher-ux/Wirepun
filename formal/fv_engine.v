@@ -7,7 +7,7 @@ module fv_engine (input wire clk);
     (* anyseq *)   wire        rst_n, run, tx_wr, rx_rd;
     (* anyseq *)   wire [7:0]  tx_data;
     (* anyseq *)   wire [3:0]  lane_in;
-    (* anyseq *)   wire [39:0] mem_dout;
+    (* anyseq *)   wire [47:0] mem_dout;
     (* anyconst *) wire [1:0]  role;
     (* anyconst *) wire [15:0] p0, p1, p2, wdt;
     (* anyseq *)   wire [3:0]  od;          // free every cycle: the host may rewrite it at any time

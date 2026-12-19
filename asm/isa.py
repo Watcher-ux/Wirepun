@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 
-ROW_BITS = 40
+ROW_BITS = 48     # the SRAM row; bits 41-47 are spare
 NLANES = 4
 
 # lane ops
@@ -48,6 +48,7 @@ FIELDS = [  # name, lsb, width
     ("ctl", 27, 4),
     ("target", 31, 8),
     ("nowdt", 39, 1),     # SYNC wait in this row never times out (frame start)
+    ("rb", 40, 1),        # readback: at the sample instant also check the lanes this engine drives
 ]
 
 
@@ -67,6 +68,7 @@ class Row:
     ctl: int = K_NEXT
     target: int = 0
     nowdt: int = 0
+    rb: int = 0
 
     def encode(self) -> int:
         lanes = 0
@@ -75,7 +77,8 @@ class Row:
         vals = dict(lanes=lanes, shift=self.shift, sync_lane=self.sync_lane,
                     sync_edge=self.sync_edge, towner=self.towner, tsel=self.tsel,
                     omode=self.omode, fifo=self.fifo, soft=self.soft,
-                    frame=self.frame, ctl=self.ctl, target=self.target, nowdt=self.nowdt)
+                    frame=self.frame, ctl=self.ctl, target=self.target, nowdt=self.nowdt,
+                    rb=self.rb)
         w = 0
         for name, lsb, width in FIELDS:
             v = vals[name]
@@ -92,6 +95,6 @@ class Row:
             r.ops[i] = x & 3
             r.own[i] = (x >> 2) & 1
         for k in ("shift", "sync_lane", "sync_edge", "towner", "tsel", "omode",
-                  "fifo", "soft", "frame", "ctl", "target", "nowdt"):
+                  "fifo", "soft", "frame", "ctl", "target", "nowdt", "rb"):
             setattr(r, k, f[k])
         return r

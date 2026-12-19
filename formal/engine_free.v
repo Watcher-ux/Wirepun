@@ -11,7 +11,7 @@ module protoemu_engine #(parameter FIFO_AW = 2, parameter FL = 2) (
     input  wire [7:0]  errvec, entry,
     input  wire [15:0] wdt,
     output wire [7:0]  mem_addr,
-    input  wire [39:0] mem_dout,
+    input  wire [47:0] mem_dout,
     input  wire [3:0]  lane_in,
     output wire [3:0]  lane_val, lane_oe,
     input  wire        tx_wr,

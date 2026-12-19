@@ -31,7 +31,7 @@ module protoemu_engine #(
     input  wire [15:0] wdt,          // 0 = watchdog off
     // program memory read port (synchronous read, 1 cycle)
     output wire [7:0]  mem_addr,
-    input  wire [39:0] mem_dout,
+    input  wire [47:0] mem_dout,     // one SRAM row: bits 0-40 used, 41-47 spare
     // lanes
     input  wire [3:0]  lane_in,      // physical pin levels after the pin map
     output wire [3:0]  lane_val,     // physical level (logical value ^ polarity)
@@ -62,7 +62,7 @@ module protoemu_engine #(
 
     reg [2:0]  state;
     reg [15:0] cnt;
-    reg [39:0] row;
+    reg [47:0] row;
     reg [3:0]  s1, s2;
     reg [3:0]  lv;                   // logical lane values (lane_val before polarity)
     reg [3:0]  oe_q;                 // drive enables as the program last set them
@@ -84,8 +84,8 @@ module protoemu_engine #(
     assign mem_addr = pc;
 
     // ---------------- row decode ----------------
-    function [1:0] op_of(input [39:0] w, input integer i); op_of = w[3*i +: 2]; endfunction
-    function       own_of(input [39:0] w, input integer i); own_of = w[3*i + 2]; endfunction
+    function [1:0] op_of(input [47:0] w, input integer i); op_of = w[3*i +: 2]; endfunction
+    function       own_of(input [47:0] w, input integer i); own_of = w[3*i + 2]; endfunction
     wire        r_shift  = row[12];
     wire [1:0]  r_slane  = row[14:13];
     wire [1:0]  r_sedge  = row[16:15];
@@ -98,9 +98,15 @@ module protoemu_engine #(
     wire [3:0]  r_ctl    = row[30:27];
     wire [7:0]  r_tgt    = row[38:31];
     wire        r_nowdt  = row[39];
+    wire        r_rb     = row[40];   // readback: also check the lanes this engine drives
     wire        r_par    = (r_ctl == K_PARO) || (r_ctl == K_PARE);
     wire        pbit_a   = par_a ^ (r_ctl == K_PARO);   // parity bit: odd = ~XOR, even = XOR
     wire        pbit_b   = par_b ^ (r_ctl == K_PARO);
+    // the bit an owned D lane sends in this row (parity rows send the parity bit)
+    wire out_a = lsb_first ? sr_a[0] : sr_a[7];
+    wire out_b = lsb_first ? sr_b[0] : sr_b[7];
+    wire dbit_a = r_par ? pbit_a : out_a;
+    wire dbit_b = r_par ? pbit_b : out_b;
 
     function me(input [1:0] rl, input p); me = (rl == {1'b0, p}); endfunction
 
@@ -142,20 +148,26 @@ module protoemu_engine #(
     wire last      = exec_now && (trk_end || (ecnt + 16'd1 >= dur));
 
     // sampling: hard mismatch lane (lowest index), soft mismatch, captured bits
-    reg        hard_mm, soft_mm, cap_a_v, cap_b_v, cap_a, cap_b;
+    reg        hard_mm, soft_mm, cap_a_v, cap_b_v, cap_a, cap_b, chk, exp_v;
     reg [2:0]  mm_lane;
     integer i;
     always @* begin
         hard_mm = 1'b0; soft_mm = 1'b0; mm_lane = 3'd7;
         cap_a_v = 1'b0; cap_b_v = 1'b0; cap_a = 1'b0; cap_b = 1'b0;
         for (i = 3; i >= 0; i = i - 1) begin
-            if (op_of(row, i) != NOP && !me(role, own_of(row, i))) begin
-                if (op_of(row, i) == C0 || op_of(row, i) == C1) begin
-                    if (cur[i] != (op_of(row, i) == C1)) begin
-                        if (r_soft) soft_mm = 1'b1;
-                        else begin hard_mm = 1'b1; mm_lane = i[2:0]; end
-                    end
-                end
+            chk = 1'b0; exp_v = 1'b0;
+            if (op_of(row, i) == C0 || op_of(row, i) == C1) begin
+                // the other party's constant, or our own with readback
+                chk = !me(role, own_of(row, i)) || r_rb;
+                exp_v = (op_of(row, i) == C1);
+            end else if (op_of(row, i) == DAT && r_rb && me(role, own_of(row, i))) begin
+                // readback of our own data bit (an NRZI lane carries the line level we set)
+                chk = 1'b1;
+                exp_v = nz[i] ? lv[i] : (own_of(row, i) ? dbit_b : dbit_a);
+            end
+            if (chk && cur[i] != exp_v) begin
+                if (r_soft) soft_mm = 1'b1;
+                else begin hard_mm = 1'b1; mm_lane = i[2:0]; end
             end
         end
         // parity rows: an observed D lane is checked against the parity bit
@@ -235,10 +247,6 @@ module protoemu_engine #(
     wire sh_b = r_shift && dat_b && !r_par;
     wire [7:0] sr_a_sh = sh_a ? sh(sr_a, me(role, 1'b0) ? 1'b0 : inbit_a_eff, lsb_first) : sr_a;
     wire [7:0] sr_b_sh = sh_b ? sh(sr_b, me(role, 1'b1) ? 1'b0 : inbit_b_eff, lsb_first) : sr_b;
-    wire out_a = lsb_first ? sr_a[0] : sr_a[7];
-    wire out_b = lsb_first ? sr_b[0] : sr_b[7];
-    wire dbit_a = r_par ? pbit_a : out_a;        // the bit an owned D lane sends in this row
-    wire dbit_b = r_par ? pbit_b : out_b;
     // parity: every bit that leaves (owner) or enters (observer) a shift register is
     // XORed in; cleared by an ldc row, a load into that register or an error (a parity
     // row never shifts, so the bit can span several rows)
@@ -406,6 +414,13 @@ module protoemu_engine #(
     always @(posedge clk) f_run_q <= run && rst_n;
     // the current row has been driven (cycle 0 of EXEC is behind us)
     wire f_driven = (state == S_EXEC && cnt != 16'd0) || state == S_END || state == S_HALT;
+    reg f_all_mine;
+    integer fm;
+    always @* begin
+        f_all_mine = 1'b1;
+        for (fm = 0; fm < 4; fm = fm + 1)
+            if (op_of(row, fm) != NOP && !me(role, own_of(row, fm))) f_all_mine = 1'b0;
+    end
     integer f;
     always @* begin
         if (rst_n) begin
@@ -414,6 +429,15 @@ module protoemu_engine #(
             for (f = 0; f < 4; f = f + 1)
                 if (f_driven && op_of(row, f) != NOP && !me(role, own_of(row, f)))
                     assert (!oe_q[f]);      // oe_q: the stronger, inductive form
+            // P8 readback only when asked: with row bit 40 (rb) clear, a lane this engine
+            // owns is never checked, so a row whose lanes are all ours (or unused) can't
+            // fault, whatever the pins do (exactly the behaviour before readback existed)
+            if (!r_rb && !r_par && f_all_mine) assert (!hard_mm && !soft_mm);
+            // ... and with rb set, an owned lane we released high that reads back low is
+            // always caught (the arbitration / clock-stretch / collision signal)
+            for (f = 0; f < 4; f = f + 1)
+                if (r_rb && op_of(row, f) == C1 && me(role, own_of(row, f)) && !cur[f])
+                    assert (hard_mm || soft_mm);
             // P2 a MON engine never drives anything
             if (role == 2'd2 || role == 2'd3) assert (oe_q == 4'd0);
             // P2 open-drain lanes never drive high, even with od rewritten at any time (the

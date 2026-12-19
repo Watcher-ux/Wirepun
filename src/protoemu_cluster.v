@@ -27,10 +27,10 @@ module protoemu_cluster #(
     // host write port to the shared image
     input  wire                 mem_we,
     input  wire [7:0]           mem_waddr,
-    input  wire [39:0]          mem_wdata,
+    input  wire [47:0]          mem_wdata,
     // EXT_MEM = 1: address of the engine whose turn it is, and the SRAM's registered output
     output wire [7:0]           prog_addr,
-    input  wire [39:0]          prog_data,
+    input  wire [47:0]          prog_data,
     // per-engine config, flattened (engine e at [e*W +: W])
     input  wire [NENG-1:0]      run,
     input  wire [NENG*2-1:0]    role,
@@ -74,7 +74,7 @@ module protoemu_cluster #(
 
     wire [7:0] addr_sel = pc[turn*8 +: 8];
     assign prog_addr = addr_sel;
-    wire [39:0] dreg [0:NENG-1];
+    wire [47:0] dreg [0:NENG-1];
     genvar k;
     generate if (EXT_MEM) begin : ext
         // The SRAM output (prog_data) is the row for the engine whose turn was last cycle.
@@ -83,19 +83,19 @@ module protoemu_cluster #(
             if (!rst_n) last <= 4'd0;
             else last <= turn;
         for (k = 0; k < NENG; k = k + 1) begin : hold
-            reg [39:0] h;
+            reg [47:0] h;
             always @(posedge clk)
                 if (last == k) h <= prog_data;
             assign dreg[k] = (last == k) ? prog_data : h;
         end
         wire _unused = &{1'b0, mem_we, mem_waddr, mem_wdata};
     end else begin : flops
-        reg [39:0] mem [0:DEPTH-1];
+        reg [47:0] mem [0:DEPTH-1];
         always @(posedge clk)
             if (mem_we) mem[mem_waddr[AW-1:0]] <= mem_wdata;
-        wire [39:0] rd = mem[addr_sel[AW-1:0]];
+        wire [47:0] rd = mem[addr_sel[AW-1:0]];
         for (k = 0; k < NENG; k = k + 1) begin : rdreg
-            reg [39:0] q;
+            reg [47:0] q;
             always @(posedge clk)
                 if (turn == k) q <= rd;
             assign dreg[k] = q;
@@ -158,7 +158,7 @@ module protoemu_cluster #(
     reg f_past_valid = 1'b0;
     always @(posedge clk) f_past_valid <= 1'b1;
     (* anyconst *) reg [7:0]  f_a;
-    (* anyconst *) reg [39:0] f_w;
+    (* anyconst *) reg [47:0] f_w;
     reg [7:0] f_addr_q;
     always @(posedge clk) f_addr_q <= prog_addr;
     always @* if (f_past_valid && EXT_MEM && f_addr_q == f_a) assume (prog_data == f_w);

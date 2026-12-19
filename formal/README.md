@@ -15,11 +15,15 @@ example from the OSS CAD Suite). CI runs the same in `.github/workflows/formal.y
 | P5 | **Row timing and watchdog.** A fetch takes exactly FL cycles, an EXEC never runs past its duration, and a SYNC wait never outlives the watchdog. | `engine.sby` | unbounded |
 | P6 | **Shared-memory fetch turns.** The turn counter only names real engines, and an engine whose pc held still for NENG + 1 cycles (one fetch) sees exactly the row stored at its pc, whatever the other engines do. Here the engines are replaced by free outputs (`engine_free.v`), so it holds for any pc sequence. With a window one cycle shorter the proof fails, so FL = NENG + 1 is exactly what is needed. | `cluster.sby`, cluster block | unbounded |
 | P7 | **FIFO order.** A byte written to a TX or RX slot stays unchanged until it is popped, writes into a full FIFO change nothing, and a slot is live exactly when it lies between the read and write pointers. Counts never exceed the depth. | `engine.sby` | unbounded |
+| P8 | **Readback only when asked.** With row bit 40 (`rb`) clear, a row whose lanes are all the engine's own (or unused) can never fault it, whatever the pins do: the pre-readback behaviour. With `rb` set, an owned lane released high that reads low is always flagged. | `engine.sby`, engine block | unbounded, any program |
+| P9 | **Lane offset.** With offset k, an engine's lane i reads pad lane (i + k) mod 4 of its pin mode's group (every mode), and P3 above is stated with the same rotation, so the wired-AND rule holds for every offset. | `top.sby`, top block | unbounded |
 
 Checks that the proofs bite (run by hand, Dec 18): a deliberately false assertion fails in
 each file; the round trip fails when the expected byte is changed; P6 fails with a
 mutated hold register, with a wrong expected row, and with a window one cycle short;
 `roundtrip_reach` is expected to FAIL, which shows the byte does arrive inside the depth.
+Dec 19: P8 fails when an owner is made to check its own lanes without `rb`; P9 fails when
+the input rotation is turned the wrong way.
 
 Assumptions: host registers (role, periods, polarity masks, watchdog) stay constant while
 an engine runs, as the register map intends. The open-drain mask is left free every cycle:

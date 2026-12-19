@@ -53,10 +53,13 @@ class Host:
         return out
 
     async def write_rows(self, start, rows):
+        """Command 0x01 (5 bytes a row, bits 40-47 written as 0) unless a row uses bit 40
+        or above (readback), then 0x06 (6 bytes a row, the whole 48-bit SRAM row)."""
+        n = 6 if any(w >> 40 for w in rows) else 5
         data = []
         for w in rows:
-            data += [(w >> (8 * i)) & 0xFF for i in range(5)]
-        await self.xfer([0x01, start] + data)
+            data += [(w >> (8 * i)) & 0xFF for i in range(n)]
+        await self.xfer([0x06 if n == 6 else 0x01, start] + data)
 
     async def write_regs(self, addr, vals):
         await self.xfer([0x02, addr] + list(vals))
@@ -70,9 +73,9 @@ class Host:
     async def pop(self, eng, n):
         return (await self.xfer([0x05, eng] + [0] * n))[2:]
 
-    async def config(self, eng, role, p0, od=0, lsb=0, errvec=0, entry=0, wdt=0, pmode=0, p1=1, p2=1):
+    async def config(self, eng, role, p0, od=0, lsb=0, errvec=0, entry=0, wdt=0, pmode=0, p1=1, p2=1, lsh=0):
         regs = [role, p0 & 0xFF, p0 >> 8, p1 & 0xFF, p1 >> 8, p2 & 0xFF, p2 >> 8, od, lsb,
-                errvec, entry, wdt & 0xFF, wdt >> 8, 0, pmode]
+                errvec, entry, wdt & 0xFF, wdt >> 8, 0, pmode | (lsh << 2)]
         await self.write_regs(0x20 * eng, regs)
 
     async def run(self, eng, on=1):
@@ -103,11 +106,15 @@ def load(name, base):
 ROLE = {"A": 0, "B": 1, "MON": 2}
 
 
-async def start_program(h, eng, prog, base, role, p0, pmode, p1=1):
+async def config_program(h, eng, prog, base, role, p0, pmode, p1=1, lsh=0):
     ev = prog.role_errvec.get(role, prog.errvec) + base
     od = sum(1 << i for i, x in enumerate(prog.opendrain) if x)
     await h.config(eng, ROLE[role], p0, od=od, lsb=int(prog.lsb_first), errvec=ev, entry=base,
-                   pmode=pmode, p1=p1)
+                   pmode=pmode, p1=p1, lsh=lsh)
+
+
+async def start_program(h, eng, prog, base, role, p0, pmode, p1=1, lsh=0):
+    await config_program(h, eng, prog, base, role, p0, pmode, p1=p1, lsh=lsh)
     await h.run(eng)
 
 
@@ -473,3 +480,86 @@ async def test_interposer_spi_one_way(dut):
     assert decode_spi0(ty) == exp, decode_spi0(ty)
     assert await h.read_regs(0xFB, 1) == [2]
     assert await h.pop(1, 4) == [0xFF] * 4            # Y's MISO (pad idle high here)
+
+
+@cocotb.test()
+async def test_lane_offset_one_binary_full_duplex(dut):
+    """Lane offset (register 14 bits 3:2): the same full-duplex interposer as above, but all
+    four engines run the ONE uart.pasm image at row 0. Engines 2 and 3 use lane offset 1, so
+    their lane 0 is pad 1 of the nibble: engine 2 hears Y on ui_in[5], engine 3 talks to X
+    on uio[5]. No uart_l1.pasm copy is loaded. Pads 6 and 7 must stay idle."""
+    h = await setup(dut)
+    uart = load("uart.pasm", 0)
+    await h.write_rows(0, uart.rows)
+    await h.write_regs(0x78, [0x41, 0xFF, 0x5A])
+    await h.write_regs(0x7C, [0x85])
+    h.ui |= (1 << 4) | (1 << 5)
+    dut.ui_in.value = h.ui
+    tx, ty, idle = [], [], []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            v = int(dut.uio_in.value)
+            ty.append((v >> 4) & 1)
+            tx.append((v >> 5) & 1)
+            idle.append((v >> 6) & 3)
+    cocotb.start_soon(sample())
+    bit = 30 + FL
+    await start_program(h, 1, uart, 0, "A", 30, pmode=0)
+    await start_program(h, 3, uart, 0, "A", 30, pmode=0, lsh=1)
+    await start_program(h, 0, uart, 0, "B", 30, pmode=2)
+    await start_program(h, 2, uart, 0, "B", 30, pmode=2, lsh=1)
+    assert await h.read_regs(0x20 * 2 + 14, 1) == [0b0110]
+    await ClockCycles(dut.clk, 60)
+    dx = [0x41, 0x10, 0x7F, 0x41]
+    dy = [0x00, 0x41, 0xC3, 0x5A]
+    sx = cocotb.start_soon(send_uart_pad(dut, h, 4, dx, bit))
+    await ClockCycles(dut.clk, 23)
+    sy = cocotb.start_soon(send_uart_pad(dut, h, 5, dy, bit))
+    await sx
+    await sy
+    await ClockCycles(dut.clk, 12 * bit + 200)
+    for e in range(4):
+        st = await h.status(e)
+        assert st["err_count"] == 0, (e, st)
+    fix = lambda d: [0x5A if b == 0x41 else b for b in d]   # noqa: E731
+    assert decode_uart(ty, bit) == fix(dx), decode_uart(ty, bit)
+    assert decode_uart(tx, bit) == fix(dy), decode_uart(tx, bit)
+    assert all(v == 3 for v in idle), "pads uio[7:6] should stay idle"
+    assert await h.read_regs(0xFB, 1) == [3]
+
+
+@cocotb.test()
+async def test_pad_collision_low_wins_readback(dut):
+    """Two engines on one pad. Engines 0 and 2 both use uio[3:0] (pin mode 0) with lane
+    offset 1, so both drive pad uio[1]; engine 1 listens there (pin mode 1, offset 1). They
+    run arb.pasm (rows written with command 0x06, readback bit set) and send 0x5A and 0x59 at
+    the same time (run mask 0x7E). Pad rule: low wins, never contention. The engine that let
+    the pad go high but read back a 0 has lost: it releases and halts with no frame; the other
+    finishes and the listener gets its byte. uio[0] is untouched (the offset moved the lane)."""
+    h = await setup(dut)
+    arb = load("arb.pasm", 0)
+    assert any(w >> 40 for w in arb.rows)
+    await h.write_rows(0, arb.rows)
+    pads = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            pads.append(int(dut.uio_in.value) & 3)
+    cocotb.start_soon(sample())
+    await config_program(h, 1, arb, 0, "B", 8, pmode=1, lsh=1)
+    await config_program(h, 0, arb, 0, "A", 8, pmode=0, lsh=1)
+    await config_program(h, 2, arb, 0, "A", 8, pmode=0, lsh=1)
+    await h.push(0, [0x5A])
+    await h.push(2, [0x59])
+    await h.write_regs(0x7E, [0b0111])
+    await ClockCycles(dut.clk, 20 * (8 + FL) + 200)
+    s0, s1, s2 = await h.status(0), await h.status(1), await h.status(2)
+    assert s0["err_count"] == 0 and s1["err_count"] == 0 and s2["err_count"] == 0, (s0, s1, s2)
+    assert s0["halted"] and s0["valid"] == 0, s0            # 0x5A loses at the 7th bit sent
+    assert s2["halted"] and s2["valid"] == 1, s2            # 0x59 won
+    assert await h.pop(1, 1) == [0x59]
+    assert all(p & 1 for p in pads), "uio[0] should never be pulled"
+    assert any(not (p & 2) for p in pads)

@@ -20,17 +20,17 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 
 | | lab-b (this repo) | lab-c |
 |---|---|---|
-| Row width | 40 bits, 4 lanes | 48 bits, 6 lanes + readback bit |
+| Row width | 48-bit SRAM word: 40 bits + readback bit (Dec 19), 4 lanes | 48 bits, 6 lanes + readback bit |
 | Engines | 4 | 4 |
-| Program memory | **one shared image**: one IHP 256x48 SRAM (40 bits used), fixed turns | one IHP 256x48 SRAM per engine |
+| Program memory | **one shared image**: one IHP 256x48 SRAM (41 bits used), fixed turns | one IHP 256x48 SRAM per engine |
 | Fetch | fixed turns, always NENG + 1 = 5 cycles per row with 4 engines | private port, always 2 cycles |
 | Listener timing | **`obs=track`: re-centre on every edge (N14)** | same (ported to lab-c Dec 17) |
 | Lane polarity | **per-lane polarity bit (N15): CPOL, inverted UART, active-high selects without new programs** | same (N15 in both) |
 | Line coding | **NRZI data lanes (N16): USB-shaped packets on a differential pair, both ways** | same (ported to lab-c Dec 17) |
-| Readback, arbitration, clock stretching | no readback or arbitration (no spare row bit); controller-side clock stretching from the assembler (`i2c_read_cs`, polls SCL with a soft check + `jf`, Dec 18) | yes |
+| Readback, arbitration, clock stretching | yes since Dec 19: row bit 40 (`rb`, a spare SRAM bit); arbitration (`arb`), clock stretching on both sides (`i2c_read_cs`, `i2c_read_ts`: an engine target holds SCL until the host gives it data) | yes |
 | Engine-to-engine bridge (N17) + edit rule (idea 3) | yes (bridge ported from lab-c Dec 17) | yes |
 | Edge probe (idea 2) | on any of the 16 input pins | on any of the 32 pads, internal nets too |
-| Pins | fixed nibbles + modes (own, shared, sniff, loopback) | per-lane pin map to any pad or internal net |
+| Pins | fixed nibbles + modes (own, shared, sniff, loopback) + a per-engine lane offset (rotate 0-3, Dec 19): one program on any lane | per-lane pin map to any pad or internal net |
 | Best at | one program serving talker and listener; long or drifting streams; least area | wide buses, I2C arbitration and clock stretching, unrelated programs per engine |
 
 Why share: in a round trip, a self-test or a sniffer, both engines run the
@@ -49,9 +49,10 @@ no worse (start-bit alignment already limits a frame to 10 bits).
 
 1. **Programs that run both ways (talk, listen, check).** Every program is one
    shared image that all four engines run as talker, listener or checker. lab-b
-   has `obs=track` (N14) and NRZI lanes (N16); it has no readback bit, so
-   arbitration stays lab-c only. An I2C controller can still wait out clock
-   stretching by polling SCL (`i2c_read_cs`), but an engine target can't stretch.
+   has `obs=track` (N14) and NRZI lanes (N16). Since Dec 19 a spare SRAM bit is a
+   readback bit (`rb`): arbitration (`arb.pasm`), clock stretching seen by the
+   controller (`i2c_stretch.pasm`), and an engine I2C target that stretches SCL until
+   the host gives it data (`i2c_read_ts.pasm`).
 2. **Several listeners at once to identify unknown signals.** Four engines
    listen to one pin together, each with its own guess (a baud rate, or UART vs
    SPI vs I2C). The edge probe (registers 0x77, 0xF8-0xFA) measures the
@@ -69,7 +70,8 @@ no worse (start-bit alignment already limits a frame to 10 bits).
    Dec 19, from programs only (no hardware change): UART both directions at once
    (bridges 0 -> 1 and 2 -> 3, all four engines; `uart_l1.pasm` puts the second pair on
    lane 1 so both pairs share the pads; `test_interposer_full_duplex_uart` and the
-   selfcheck duplex test), and SPI controller -> target (`spi_mosi.pasm` listener ->
+   selfcheck duplex test; since Dec 19 the lane offset does the same with one
+   `uart.pasm` image, `test_lane_offset_one_binary_full_duplex`), and SPI controller -> target (`spi_mosi.pasm` listener ->
    bridge -> `spi_mode0.pasm` controller; `test_interposer_spi_one_way`). Limits: one
    edit rule for every bridge; whole-byte match/mask/replace; each byte goes out one
    frame later; a bridge only feeds the next engine (e -> e+1); SPI only controller to
@@ -83,7 +85,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 
 | Plan step | Here | Checklist |
 |---|---|---|
-| B1 ISA spec | `ISA.md` (40-bit rows, role tags, `obs=track`) | 2, 7 |
+| B1 ISA spec | `ISA.md` (48-bit rows with readback, role tags, `obs=track`, lane offset) | 2, 7 |
 | B2 Listen semantics | engine roles; `obs=track` re-centres listeners on every edge (N14) | 2 |
 | B3 Reference model | replaced by the Verilog testbench (`test/tb_selfcheck.v`) | 8 |
 | B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py` | 7 |

@@ -16,7 +16,7 @@
 //                 at P >= 4; fails at P = 3 (the documented minimum)
 //   lab-b         N14: obs=track keeps a listener locked on a long stream at +-4% clock mismatch,
 //                 fixed timing does not
-//   lab-c         readback: arbitration, clock stretching, readback lemma
+//   readback      readback (row bit 40): arbitration, clock stretching, engine target stretch, readback lemma
 //   N16 (lab-b)   NRZI data lanes: USB-shaped packets on a differential pair (NRZI + N15 polarity),
 //                 A->B round trip with clock mismatch, an independent reference NRZI talker,
 //                 an NRZ control that must fail, a broken end of packet (plan C3; checklist 3, 8)
@@ -149,14 +149,14 @@ module tb_selfcheck;
     wire [47:0] sram_dout;
     RM_IHPSG13_1P_256x48_c2_bm_bist sram (
         .A_CLK(clk), .A_MEN(1'b1), .A_WEN(mem_we), .A_REN(~mem_we),
-        .A_ADDR(mem_we ? mem_waddr : prog_addr), .A_DIN({8'd0, mem_wdata}), .A_DLY(1'b1),
+        .A_ADDR(mem_we ? mem_waddr : prog_addr), .A_DIN(mem_wdata), .A_DLY(1'b1),
         .A_DOUT(sram_dout), .A_BM({48{1'b1}}),
         .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
         .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
 
     protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
-        .prog_addr(prog_addr), .prog_data(sram_dout[39:0]),
+        .prog_addr(prog_addr), .prog_data(sram_dout),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
         .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
@@ -182,7 +182,7 @@ module tb_selfcheck;
     wire [NENG*3-1:0]  r_err_lane;
     protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(0)) twin (
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
-        .prog_addr(), .prog_data(40'd0),
+        .prog_addr(), .prog_data(48'd0),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
         .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
@@ -555,9 +555,7 @@ module tb_selfcheck;
                     end
                     img[0] = lane_field(pre_ops, o) | (1 << F_OMODE);            // tsel P0, obs=full
                     img[1] = lane_field(ops, o) | (1 << F_OMODE) | (has_dat << F_SHIFT);
-`ifdef LAB_C
                     img[1] = img[1] | (rb << F_RB);
-`endif
                     img[2] = 8 << F_CTL;                                          // halt
                     write_image(3);
                     run = 1;
@@ -1161,8 +1159,7 @@ module tb_selfcheck;
         $display("ok  idea 2: UART vs SPI vs I2C told apart by 3 listeners running different protocols at once");
         per_eng = 0; run_mask = 4'b0111; od = 0;
 
-`ifdef LAB_C
-        // ---- readback (lab-c): two role-A controllers on one open-drain line ----
+        // ---- readback: two role-A controllers on one open-drain line ----
         load("programs/arb.mem", ARB_ROWS, ARB_OD, ARB_LSB, ARB_EV_A, ARB_EV_B, ARB_EV_M, 16'd8);
         role[0] = 2'd0; role[1] = 2'd1; role[2] = 2'd0;
         push(0, 8'h5A); push(2, 8'h59);
@@ -1190,7 +1187,6 @@ module tb_selfcheck;
         repeat (400) @(negedge clk);
         if (frames(0) < nb + 10) fail("stretch: clock did not resume");
         $display("ok  stretch: no clock while SCL held low, %0d clocks after release", frames(0) - nb);
-`endif
 
         // ---- PS/2: a protocol the ISA was never designed for; odd parity on chip (parodd) ----
         // ps2_rx: device -> host. Engine 0 = device (makes CLK), engine 1 = host, engine 2 = MON.
@@ -1377,17 +1373,61 @@ module tb_selfcheck;
         rt_en = 0; ext_pull = 0;
         $display("ok  i2c stretch: controller waits for SCL (no stretch, 120, 3 random up to 600 cycles per clock at 400 kHz, 300 at 100 kHz) and reads the right bytes; plain program fails on a 400-cycle stretch");
 
+        // ---- I2C: an engine TARGET stretches the clock until the host gives it data (readback) ----
+        // i2c_read_ts: before each data byte the target holds SCL low itself and loads the byte;
+        // with an empty TX FIFO the load stalls and SCL stays low. The controller reads back its
+        // released SCL (rb) and waits. n=0: data ready (no stretch); n=1,2: data pushed late at
+        // 400 and 100 kHz; n=3: random timing and delays.
+        for (n = 0; n < 4; n = n + 1) begin : ts
+            integer c, d1, d2, bitc, lo_run, lo_max;
+            load("programs/i2c_read_ts.mem", I2C_READ_TS_ROWS, I2C_READ_TS_OD, I2C_READ_TS_LSB, I2C_READ_TS_EV_A,
+                 I2C_READ_TS_EV_B, I2C_READ_TS_EV_M, 16'd45);
+            if (n == 2) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 175; p1e[j] = 235; end end
+            if (n == 3) begin P = 20 + ({$random(seed)} % 60); for (j = 0; j < 3; j = j + 1) begin p0e[j] = P; p1e[j] = P + ({$random(seed)} % 40); end end
+            bitc = 2 * (p0e[0] + FL) + p1e[0] + FL + 20;
+            d1 = 28 * bitc + ((n == 3) ? 500 + {$random(seed)} % 6000 : 3000);
+            d2 = 9 * bitc + ((n == 3) ? 500 + {$random(seed)} % 6000 : 2000);
+            exp_q[0] = 8'hA0; exp_q[1] = $random(seed); exp_q[2] = 8'hA1; exp_q[3] = $random(seed); exp_q[4] = $random(seed);
+            push(0, exp_q[0]); push(0, exp_q[1]); push(0, exp_q[2]);
+            if (n == 0) begin push(1, exp_q[3]); push(1, exp_q[4]); end
+            run = 1; c = 0; lo_run = 0; lo_max = 0;
+            while (frames(0) == 0 && c < 200000) begin
+                tx_wr = 0;
+                if (n > 0 && c == d1)      begin tx_wr[1] = 1; tx_data = exp_q[3]; end
+                if (n > 0 && c == d1 + d2) begin tx_wr[1] = 1; tx_data = exp_q[4]; end
+                @(negedge clk); c = c + 1;
+                if (!bus[0]) begin lo_run = lo_run + 1; if (lo_run > lo_max) lo_max = lo_run; end else lo_run = 0;
+            end
+            tx_wr = 0;
+            repeat (50) @(negedge clk);
+            expect_clean("i2c target stretch", 8'd1);
+            expect_rx(2, "i2c target stretch MON", 5);
+            exp_q[0] = 8'hA0; exp_q[2] = 8'hA1; expect_rx(1, "i2c target stretch tgt", 3);
+            exp_q[0] = exp_q[3]; exp_q[1] = exp_q[4]; expect_rx(0, "i2c target stretch ctl", 2);
+            if (n == 0 && lo_max > 2 * (p0e[0] + FL) + 40) fail("i2c target stretch: SCL held low with data ready");
+            if (n > 0 && lo_max < 1000) fail("i2c target stretch: target did not hold SCL low while it had no data");
+            $display("     %0s: longest SCL low %0d cycles, transaction %0d cycles",
+                     (n == 0) ? "data ready  " : (n == 1) ? "late, 400k " : (n == 2) ? "late, 100k " : "late, random", lo_max, c);
+        end
+        // control: plain i2c_read, where the target loads in a row the controller owns, can't stretch
+        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+        push(0, 8'hA0); push(0, 8'h33); push(0, 8'hA1);
+        run = 1; repeat (28 * 200 + 3000) @(negedge clk);
+        push(1, 8'h5C); push(1, 8'hC5);
+        repeat (20000) @(negedge clk);
+        if (errc(0) == 0 && errc(2) == 0 && !rx_empty[0] && rx_data[7:0] == 8'h5C)
+            fail("i2c target stretch control: plain i2c_read should not survive a late target");
+        $display("ok  i2c target stretch: engine target holds SCL low until the host pushes its byte (no stretch, late at 400k and 100k, random); controller waits via readback; plain program fails");
+
         // ---- lemma: exhaustive single-row combinations (4 lanes x 4 ops x 2 owners) ----
         lemma(16'd4, 1'b0, fails_a);
         lemma(16'd3, 1'b0, fails_b);
         if (fails_a != 0) begin $display("FAIL lemma: %0d of 4096 rows failed at P=4", fails_a); $fatal(1); end
         if (fails_b == 0) fail("lemma: P=3 should fail (documented minimum P >= 4)");
         $display("ok  lemma: all 4096 single rows clean at P=4; %0d fail at P=3 (minimum period confirmed)", fails_b);
-`ifdef LAB_C
         lemma(16'd4, 1'b1, fails_a);
         if (fails_a != 0) begin $display("FAIL readback lemma: %0d rows failed at P=4", fails_a); $fatal(1); end
         $display("ok  readback lemma: all 4096 rows clean at P=4 with rb set");
-`endif
 
         if (run_cycles < 100000) fail("SRAM lockstep: too few running cycles compared");
         $display("sram lockstep: %0d cycles compared (%0d running), shared SRAM and flop builds identical every cycle",

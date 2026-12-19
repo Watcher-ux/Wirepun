@@ -1,4 +1,4 @@
-# protoemu ISA, lab-b (v0.1 + obs=track)
+# protoemu ISA, lab-b (v0.2: readback bit and lane offset)
 
 Status: draft. The RTL (`src/protoemu_engine.v`) is the definition; `test/tb_selfcheck.v` checks it. Decisions that are yours are marked **OPEN**.
 
@@ -10,9 +10,9 @@ A program describes a protocol between two parties, **A** and **B**. Every lane 
 
 | Resource | Size | Notes |
 |---|---|---|
-| Lanes | 4 logical (L0-L3) | per-engine pin map to physical pins (strategy #5) |
+| Lanes | 4 logical (L0-L3) | per engine: pin mode picks the pad group, lane offset rotates lanes over its 4 pads (section 5b) |
 | PC | 8 bits | 256 rows |
-| Row register | 40 bits | current row, held for the whole row |
+| Row register | 48 bits (41 used) | current row, held for the whole row |
 | Timer / wait counter | 16 bits | row duration and watchdog |
 | Period registers | P0, P1, P2: 16 bits each; P3 fixed at 1 | per engine, not per program (strategy #6) |
 | Shift registers | SR_A, SR_B: 8 bits each | data belongs to the party that drives it |
@@ -25,7 +25,7 @@ A program describes a protocol between two parties, **A** and **B**. Every lane 
 
 Why two shift registers: in SPI both parties shift at the same time, and a sniffer wants both directions. Rule: a D lane owned by A always uses SR_A. In role A, SR_A shifts out and SR_B captures; in role B the reverse; in MON both capture. No direction bits are needed in the row.
 
-## 3. Row format (40 bits)
+## 3. Row format (48 bits, one SRAM word)
 
 | Bits | Field | Width | Meaning |
 |---|---|---|---|
@@ -42,10 +42,12 @@ Why two shift registers: in SPI both parties shift at the same time, and a sniff
 | 27-30 | ctl | 4 | next, jmp, jnz c0, jnz c1, ldc c0, ldc c1, jf, jnf, halt, parodd, pareven (11-15 reserved) |
 | 31-38 | target | 8 | branch target or counter immediate |
 | 39 | nowdt | 1 | this row's edge wait never times out (frame-start waits) |
+| 40 | rb | 1 | readback: the engine also checks the lanes it owns in this row (C0/C1 against the constant, D against the bit it sends) |
+| 41-47 | reserved | 7 | write 0 |
 
 Lane ops: `-` (no change, no check), `0`, `1`, `D` (data bit from the owner's shift register).
 
-**OPEN: row width.** 40 bits uses every bit. If the program memory ends up 48 bits wide (depends on which IHP SRAM macro is used), the 8 spare bits could go to: a 5th and 6th lane (6 bits), a `readback` bit (the driver also checks its own pin, which gives I2C arbitration and bus-fight detection), and a data-compare bit (MON compares captured data against expected data from the TX FIFO).
+**Readback (`rb`, bit 40, Dec 19).** Normally the owner of a lane drives it and never checks it. With `rb` the owner also samples its own lanes at the row's sample point, the same way an observer does: a `1` it released on an open-drain lane but that reads `0` is a mismatch (hard error, or the flag with `soft`). Uses: I2C arbitration (`arb.pasm`: the controller that reads back a 0 while sending a 1 has lost, lets go and halts), clock stretching seen by the controller on its own SCL (`i2c_stretch.pasm`, `i2c_read_ts.pasm`), PS/2 inhibit detection, and catching two engines driving one pad (section 5b). With `rb` = 0 a row behaves exactly as before; `formal/engine.sby` proves that an engine can't be faulted by its own lanes unless `rb` is set, and that with `rb` a released-high lane that reads low is always caught. Cost: about 180 µm² per engine (yosys, slow corner), no extra cycle.
 
 ## 4. Execution semantics (exact, the RTL matches this)
 
@@ -53,7 +55,7 @@ Inputs go through a 2-flop synchronizer. Outputs are registered.
 
 A row runs in three phases:
 
-1. **FETCH**: `fetch_latency` cycles (2 with a synchronous SRAM).
+1. **FETCH**: `fetch_latency` cycles (NENG + 1 = 5 in lab-b: four engines take fixed turns on one SRAM).
 2. **SYNC** (only if `sync_edge != none` and this engine is **not** the timing owner): wait for the edge on `sync_lane`. If the watchdog is on and the row isn't `nowdt`, a wait longer than `wdt` cycles raises `TIMEOUT`.
 3. **EXEC**, lasting D cycles:
    * cycle 0: apply drives. Owner lanes drive; lanes owned by the other party are released. Open-drain lanes drive 0 or release, never drive 1.
@@ -101,11 +103,13 @@ Example sizes: UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write with ACK 21
 ## 5b. lab-b specifics
 
 * Fetch latency is NENG + 1 (5 with the four engines of Dec 17): the engines share one program memory and take fixed turns (turn = cycle mod NENG). Each engine samples its row NENG + 1 cycles after its fetch starts, which always covers one full round, so timing never depends on the other engines.
-* The program memory is one IHP `RM_IHPSG13_1P_256x48` SRAM shared by the engines (256 rows, 40 of 48 bits used), read in fixed turns: fetch latency NENG + 1 (3 with two engines), the same as the earlier flip-flop image, cycle for cycle. Rows are written with command 0x01 only while every engine is stopped.
+* The program memory is one IHP `RM_IHPSG13_1P_256x48` SRAM shared by the engines (256 rows, 41 of 48 bits used), read in fixed turns: fetch latency NENG + 1, the same as the earlier flip-flop image, cycle for cycle. Rows are written only while every engine is stopped: command 0x01 takes 5 bytes per row (bits 40-47 written as 0, so every older program and host script works unchanged), command 0x06 takes 6 bytes per row (all 48 bits, needed for `rb`). The assembler's driver picks 0x06 only when a program uses `rb`.
 * `run` low holds an engine in its reset state and loads `entry`. Register 0x7E starts several engines on the same cycle (bit e = engine e).
 * Four engines: engine e's registers are at e*32 + 0..15 (address bits 6:5 pick the engine). FIFO commands take the engine in address bits 1:0. Pin mode 0 gives even engines `uio[3:0]` and odd engines `uio[7:4]`.
+* **Lane offset (Dec 19).** Register 14 = {lane offset[3:2], pin mode[1:0]}. With offset k, the engine's lane i uses pad lane (i + k) mod 4 of the pad group its pin mode picks, for driving and for reading. So one program image runs on any lanes: `uart.pasm` (written on lane 0) talks on `uio[5]` with offset 1. Offset 0 is exactly the old mapping. It is a 4-way rotate per engine, not a full crossbar.
+* **Two engines on one pad.** Pads are a wired-AND: a pad is driven low if any engine mapped to it pulls low, driven high only if one drives high and none pulls low, and released otherwise. Low wins and two engines never short each other (`formal/top.sby` proves this for every pin mode and offset, together with the input side of the rotation). An engine that drives a 1 which loses to another engine's 0 sees it with `rb` (`test_pad_collision_low_wins_readback`).
 * **Bridge (N17, from lab-c).** Register 0x7C, bit e: every byte engine e stores in its RX FIFO moves into the TX FIFO of engine (e+1) mod 4, one per cycle, while the source has a byte and the sink has room. A host access to either FIFO takes that cycle and the bridge waits.
-* **Edit rule (idea 3).** Registers 0x78 (m), 0x79 (k), 0x7A (r); bit 7 of 0x7C turns it on. A bridged byte `d` with `(d & k) == (m & k)` goes on as `r`; any other byte passes unchanged. 0xFB reads the number of edited bytes (saturates at 255); a write to 0x7C clears it. No added cycle. Interposer set-ups (programs only): UART one way = 2 engines (listener in pin mode 2 -> talker); UART full duplex = all 4 engines (0 -> 1 and 2 -> 3, the second pair on lane 1 with `uart_l1.pasm`); SPI controller -> target = 2 engines (`spi_mosi.pasm` as MON -> `spi_mode0.pasm` as A). The one edit rule applies to every bridged byte.
+* **Edit rule (idea 3).** Registers 0x78 (m), 0x79 (k), 0x7A (r); bit 7 of 0x7C turns it on. A bridged byte `d` with `(d & k) == (m & k)` goes on as `r`; any other byte passes unchanged. 0xFB reads the number of edited bytes (saturates at 255); a write to 0x7C clears it. No added cycle. Interposer set-ups (programs only): UART one way = 2 engines (listener in pin mode 2 -> talker); UART full duplex = all 4 engines (0 -> 1 and 2 -> 3; the second pair runs the same `uart.pasm` with lane offset 1, so `uart_l1.pasm` is no longer needed); SPI controller -> target = 2 engines (`spi_mosi.pasm` as MON -> `spi_mode0.pasm` as A). The one edit rule applies to every bridged byte.
 * **Edge probe (idea 2).** Register 0x77 picks one of the 16 input pins (0-7 `uio_in`, 8-15 `ui_in`); a write also clears the probe. After a 3-flop synchronizer it counts edges (0xF8, saturates) and keeps the shortest gap between two edges in clock cycles (0xF9 low, 0xFA high, 0xFFFF before the second edge). For a UART that gap is one bit time.
 
 ## 6. Multiple engines: pins and SRAM (sketch for phase 2)
@@ -114,17 +118,18 @@ Example sizes: UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write with ACK 21
 * **SRAM.** One program image, shared. Each engine fetches only at row boundaries (one read per row, and rows last many cycles), so a single-port SRAM can serve several engines. **OPEN:** fixed time slots (fetch takes N cycles for every engine: deterministic) versus first-come arbitration (faster, but row timing then depends on what other engines do, which breaks cycle-exact round trips). I recommend fixed slots.
 * **Loopback.** An internal mux that ties engine A's outputs to engine B's inputs gives the on-silicon round-trip self-test (strategy #12).
 
-## 7. Host interface sketch
+## 7. Host interface (as built)
 
-The host (RP2350) talks SPI target on 4 `ui_in`/`uo_out` pins. Proposed register map (byte address, 16-bit space):
+The host (an RP2350 on the TT board) is an SPI controller on `ui_in[0]` SCK, `ui_in[1]` CS_n, `ui_in[2]` MOSI, with MISO on `uo_out[0]` (mode 0). Each transfer is: command byte, address byte, data bytes.
 
-| Address | Contents |
+| Command | Meaning |
 |---|---|
-| 0x0000-0x04FF | program rows (row n at 5n..5n+4, little-endian 40-bit) |
-| 0x1000 + 0x40*e | engine e config: role, P0-P2, od, lsb_first, errvec, entry, wdt, pin map, run/stop |
-| 0x1010 + 0x40*e | engine e TX FIFO (write), RX FIFO (read), FIFO levels |
-| 0x1020 + 0x40*e | engine e status: pc, err_count, valid_count, error latch, halted |
-| 0x2000 | output pad owners, loopback mux, edge-timing probe results |
+| 0x01 | write program rows from row `addr`, 5 bytes per row, little-endian (bits 40-47 = 0) |
+| 0x06 | write program rows from row `addr`, 6 bytes per row (all 48 bits) |
+| 0x02 / 0x03 | write / read registers from `addr` (auto-increment) |
+| 0x04 / 0x05 | push to / pop from engine `addr`'s TX / RX FIFO |
+
+Registers: engine e at 0x20*e: 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask, open-drain mask}, 8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 run, 14 {lane offset[3:2], pin mode[1:0]}, 15 NRZI lane mask. Status at 0x80 + 0x20*e: pc, err_count, valid_count, flags, err_pc, err_tick, {tx_full, run}. Global: 0x77 probe pad, 0x78-0x7A edit rule, 0x7C bridge mask + edit enable, 0x7E run mask, 0xF8-0xFA probe results, 0xFB edit count, 0xFF ID (0xB2). `src/project.v` has the full list.
 
 Writing a program after fabrication is just writing rows: this is the post-fab programmability the rules ask for.
 
@@ -141,19 +146,19 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 * An I2C "setup" row where the other party's value isn't valid yet uses `soft`, so the early sample can't raise a false NACK. **OPEN:** a dedicated "drive, don't check" op would be cleaner, but costs an op encoding (there are only 4).
 * With 4-deep RX FIFOs a sniffer storing both SPI directions needs the host to read every 2 frames.
 
-* **PS/2, a protocol the ISA was not designed for** (`ps2_rx.pasm`, `ps2_tx.pasm`). It first ran from the assembler alone (7a08fad): the device-made clock (listeners sync on CLK edges, and `by=B` hands timing to the device for host-to-device frames), open-drain CLK and DATA, request-to-send and the device's ACK all fit. Odd parity did not: there was no XOR across shifted bits, so host software had to make and check the bit. **Parity rows (Dec 18)** close that gap: each shift register has a parity flop that XORs in every bit it sends (owner) or captures (observer), cleared by an `ldc` row, a load into that register or an error. A row with ctl `parodd` (9) or `pareven` (10) makes every `D` lane carry the parity bit instead: the owner drives it, an observer checks it at the sample instant (a mismatch is an ordinary hard error, or sets the flag with `soft`). A parity row never shifts, so the bit can span several rows. Cost: 2 flops and a few gates per engine (yosys: +790 µm² per engine), no row-width change, no extra cycle. The same rows give UART 8E1/8O1 (`uart_8e1.pasm`). Still missing: a device can't see the host inhibit CLK mid-frame, because lab-b has no readback.
+* **PS/2, a protocol the ISA was not designed for** (`ps2_rx.pasm`, `ps2_tx.pasm`). It first ran from the assembler alone (7a08fad): the device-made clock (listeners sync on CLK edges, and `by=B` hands timing to the device for host-to-device frames), open-drain CLK and DATA, request-to-send and the device's ACK all fit. Odd parity did not: there was no XOR across shifted bits, so host software had to make and check the bit. **Parity rows (Dec 18)** close that gap: each shift register has a parity flop that XORs in every bit it sends (owner) or captures (observer), cleared by an `ldc` row, a load into that register or an error. A row with ctl `parodd` (9) or `pareven` (10) makes every `D` lane carry the parity bit instead: the owner drives it, an observer checks it at the sample instant (a mismatch is an ordinary hard error, or sets the flag with `soft`). A parity row never shifts, so the bit can span several rows. Cost: 2 flops and a few gates per engine (yosys: +790 µm² per engine), no row-width change, no extra cycle. The same rows give UART 8E1/8O1 (`uart_8e1.pasm`). A device that must notice the host inhibiting CLK mid-frame can now do it with `rb` on its CLK rows.
 * **I2C register read** (`i2c_read.pasm`, Dec 18, no RTL change): write-then-read with a repeated START, the target's data bits owned by party B (SR_B), the controller's ACK on every byte but the last and NACK on the last (`st.B jnz c1` picks the path). SCL low is 2 rows of P0 and high 1 row of P1, so the two halves are set apart: P0 = P1 = 45 gives 400 kHz (low 1.67 us, high 0.83 us), P0 = 175 and P1 = 235 give 100 kHz (low 6.0 us, high 4.0 us), both measured in the testbench against the I2C minimums.
-* **Clock stretching, controller side** (`i2c_read_cs.pasm`): an edge wait can't do it, because the controller lets SCL go in one row and the rise reaches its synchronizer while it is still fetching the next row, so the edge is missed. Instead the controller polls the level: a row where SCL belongs to party B with `soft` and `jf` to itself checks SCL every FL+1 cycles until it is high (no watchdog on this wait). The high row then uses `obs=half` for listeners so a late poll can't miss the next fall. An engine *target* can't run these rows and can't stretch (no readback), so engine targets use `i2c_read.pasm`.
+* **Clock stretching, controller side** (`i2c_read_cs.pasm`): an edge wait can't do it, because the controller lets SCL go in one row and the rise reaches its synchronizer while it is still fetching the next row, so the edge is missed. Instead the controller polls the level: a row where SCL belongs to party B with `soft` and `jf` to itself checks SCL every FL+1 cycles until it is high (no watchdog on this wait). The high row then uses `obs=half` for listeners so a late poll can't miss the next fall. **Target side (Dec 19, needs `rb`):** `i2c_read_ts.pasm` lets an engine target hold SCL low itself (a row owned and timed by B) while it loads its next byte; with an empty TX FIFO the load stalls and SCL stays low until the host pushes the byte. The controller's wait rows read back its own SCL with `rb`. Tested at 400 kHz, 100 kHz and random timings with stretches of 2,800 to 3,400 cycles; the plain `i2c_read.pasm` fails the same late-data case.
 * After a bad PS/2 frame, a listener resyncs at `idle` and reads the frame's leftover stop clock as a false start, so one bad frame counts 2 errors; the next frame is clean.
 * Host-to-device PS/2 data changes after the CLK fall, so a constant on a fall row must be checked with `obs=half` (sample half a period after the edge), not right at the edge.
 
 ## 10. Open decisions for Ansh
 
-1. Row width 40 vs 48 (decided by the SRAM macro list).
+1. Row width: decided, 48 (the IHP 256x48 SRAM); 41 bits used.
 2. FIFO depth (4 per direction now).
 3. Fixed-slot vs arbitrated SRAM fetch for several engines.
-4. Clock stretching for I2C. Controller side is done in software (`i2c_read_cs.pasm`, below); a target engine that stretches would still need a readback-style bit.
-5. `readback` bit for drivers (bus-fight detection, I2C arbitration).
+4. Clock stretching for I2C: done on both sides (`i2c_read_cs.pasm`, `i2c_read_ts.pasm`).
+5. `readback` bit: done (row bit 40).
 6. Number of engines (2 to 4 looks affordable).
 7. Whether MON should compare data against expected bytes in hardware, or leave data checking to the host.
 8. The "either" party tag from strategy #1 (see STRATEGIES.md: I propose dropping it).

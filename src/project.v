@@ -14,7 +14,9 @@
  *   uio[3:0] lanes of engines 0 and 2, uio[7:4] lanes of engines 1 and 3 (pin mode 0)
  *   ui_in[7:4] sniff-only lanes (pin mode 2)
  * Host commands (byte 0 = command, byte 1 = address, then data):
- *   0x01 write program rows from row <addr>, 5 bytes per row, little-endian.
+ *   0x01 write program rows from row <addr>, 5 bytes per row, little-endian (row bits
+ *        40-47 written as 0).
+ *   0x06 the same with 6 bytes per row (all 48 bits: bit 40 = readback, 41-47 spare).
  *        The image is one IHP 256x48 SRAM shared by all engines (rows 0-255), so rows
  *        are written only while every engine is stopped; a row write while any
  *        engine runs is ignored.
@@ -22,8 +24,11 @@
  *   0x04 push bytes to engine <addr> TX FIFO
  *   0x05 pop bytes from engine <addr> RX FIFO
  * Registers (engine e at 0x20*e): 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask[3:0], open-drain mask[3:0]},
- *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run, 14 pin mode,
+ *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run,
+ *   14 {lane offset[3:2], pin mode[1:0]} (lane offset k: the engine's lane i uses pad lane
+ *   (i + k) mod 4 of its pad group, both directions),
  *   15 NRZI lane mask[3:0] (N16: D ops on these push-pull lanes are NRZI-coded both ways).
+ *   Engines sharing a pad combine as a wired-AND: low wins, never a short.
  * Global registers: 0x77 probe pad (0-7 uio, 8-15 ui_in; a write also clears the probe),
  *   0x78, 0x79, 0x7A edit rule match byte, compare mask, replacement byte,
  *   0x7C bridge mask (bit e: engine e's received bytes go straight into engine e+1's TX
@@ -100,19 +105,21 @@ module tt_um_watcher_protoemu_b (
     // ---------------- program rows ----------------
     reg [2:0]  bc;
     reg [7:0]  rp;
-    reg [31:0] stage;
+    reg [39:0] stage;
     reg        mem_we;
     reg [7:0]  mem_waddr;
-    reg [39:0] mem_wdata;
+    reg [47:0] mem_wdata;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             bc <= 0; rp <= 0; stage <= 0; mem_we <= 0; mem_waddr <= 0; mem_wdata <= 0;
         end else begin
             mem_we <= 0;
             if (frame_start) begin bc <= 0; rp <= addr; end
-            else if (wr_stb && cmd == 8'h01) begin
-                if (bc == 3'd4) begin
-                    mem_we <= 1; mem_waddr <= rp; mem_wdata <= {wr_data, stage};
+            else if (wr_stb && (cmd == 8'h01 || cmd == 8'h06)) begin
+                // 0x01: 5 bytes per row (bits 40-47 = 0); 0x06: 6 bytes per row
+                if (bc == ((cmd == 8'h06) ? 3'd5 : 3'd4)) begin
+                    mem_we <= 1; mem_waddr <= rp;
+                    mem_wdata <= (cmd == 8'h06) ? {wr_data, stage} : {8'd0, wr_data, stage[31:0]};
                     rp <= rp + 8'd1; bc <= 0;
                 end else begin
                     stage[bc*8 +: 8] <= wr_data; bc <= bc + 3'd1;
@@ -127,7 +134,7 @@ module tt_um_watcher_protoemu_b (
     wire [NENG*16-1:0] p0, p1, p2, wdt;
     wire [NENG*4-1:0]  od, inv, nrzi;
     wire [NENG*8-1:0]  errvec, entry;
-    wire [NENG*2-1:0]  pmode;
+    wire [NENG*2-1:0]  pmode, lsh;
     genvar g;
     generate for (g = 0; g < NENG; g = g + 1) begin : cfgw
         assign role[g*2 +: 2]    = cfg[g*16+0][1:0];
@@ -142,6 +149,7 @@ module tt_um_watcher_protoemu_b (
         assign wdt[g*16 +: 16]   = {cfg[g*16+12], cfg[g*16+11]};
         assign run[g]            = cfg[g*16+13][0];
         assign pmode[g*2 +: 2]   = cfg[g*16+14][1:0];
+        assign lsh[g*2 +: 2]     = cfg[g*16+14][3:2];  // lane offset
         assign nrzi[g*4 +: 4]    = cfg[g*16+15][3:0];  // N16 NRZI data lanes
     end endgenerate
 
@@ -169,14 +177,14 @@ module tt_um_watcher_protoemu_b (
 
     RM_IHPSG13_1P_256x48_c2_bm_bist sram0 (
         .A_CLK(clk), .A_MEN(men_q), .A_WEN(sw), .A_REN(~sw),
-        .A_ADDR(sw ? mem_waddr : prog_addr), .A_DIN({8'd0, mem_wdata}), .A_DLY(1'b1),
+        .A_ADDR(sw ? mem_waddr : prog_addr), .A_DIN(mem_wdata), .A_DLY(1'b1),
         .A_DOUT(sram_dout), .A_BM({48{1'b1}}),
         .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
         .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
 
     protoemu_cluster #(.NENG(NENG), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(2), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(mem_we), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
-        .prog_addr(prog_addr), .prog_data(sram_dout[39:0]),
+        .prog_addr(prog_addr), .prog_data(sram_dout),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
         .edit_clr(edit_clr), .edit_count(edit_count),
         .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
@@ -192,7 +200,18 @@ module tt_um_watcher_protoemu_b (
     // ---------------- pins ----------------
     // pin mode: 0 own uio nibble (engines 0, 2: uio[3:0]; 1, 3: uio[7:4]), 1 engine 0's nibble (shared bus),
     //           2 sniff ui_in[7:4] (never drives), 3 internal loopback bus
-    wire [NENG*4-1:0] pulls = lane_oe & ~lane_val;            // lanes pulling low
+    // lane offset: engine lane i <-> pad lane (i + k) mod 4 of its group, both ways
+    function [3:0] rotl4(input [3:0] v, input [1:0] k);
+        rotl4 = (k == 2'd0) ? v : (k == 2'd1) ? {v[2:0], v[3]} : (k == 2'd2) ? {v[1:0], v[3:2]} : {v[0], v[3:1]};
+    endfunction
+    function [3:0] rotr4(input [3:0] v, input [1:0] k);
+        rotr4 = rotl4(v, 2'd0 - k);
+    endfunction
+    reg [NENG*4-1:0] pulls, oes;                              // per engine, already at pad positions
+    always @* for (e = 0; e < NENG; e = e + 1) begin
+        pulls[e*4 +: 4] = rotl4(lane_oe[e*4 +: 4] & ~lane_val[e*4 +: 4], lsh[e*2 +: 2]);
+        oes[e*4 +: 4]   = rotl4(lane_oe[e*4 +: 4], lsh[e*2 +: 2]);
+    end
     reg  [3:0] pull_n0, pull_n1, pull_lb;
     always @* begin
         pull_n0 = 4'h0; pull_n1 = 4'h0; pull_lb = 4'h0;
@@ -211,19 +230,19 @@ module tt_um_watcher_protoemu_b (
         oe_n0 = 4'h0; oe_n1 = 4'h0;
         for (e = 0; e < NENG; e = e + 1) begin
             if (pmode[e*2 +: 2] == 2'd1 || (pmode[e*2 +: 2] == 2'd0 && e % 2 == 0))
-                oe_n0 = oe_n0 | lane_oe[e*4 +: 4];
+                oe_n0 = oe_n0 | oes[e*4 +: 4];
             if (pmode[e*2 +: 2] == 2'd0 && e % 2 == 1)
-                oe_n1 = oe_n1 | lane_oe[e*4 +: 4];
+                oe_n1 = oe_n1 | oes[e*4 +: 4];
         end
     end
     wire [3:0] lb_level = ~pull_lb;                            // pull-ups on the internal bus
     always @* begin
         for (e = 0; e < NENG; e = e + 1)
             case (pmode[e*2 +: 2])
-                2'd0: lane_in[e*4 +: 4] = (e % 2 == 0) ? uio_in[3:0] : uio_in[7:4];
-                2'd1: lane_in[e*4 +: 4] = uio_in[3:0];
-                2'd2: lane_in[e*4 +: 4] = ui_in[7:4];
-                default: lane_in[e*4 +: 4] = lb_level;
+                2'd0: lane_in[e*4 +: 4] = rotr4((e % 2 == 0) ? uio_in[3:0] : uio_in[7:4], lsh[e*2 +: 2]);
+                2'd1: lane_in[e*4 +: 4] = rotr4(uio_in[3:0], lsh[e*2 +: 2]);
+                2'd2: lane_in[e*4 +: 4] = rotr4(ui_in[7:4], lsh[e*2 +: 2]);
+                default: lane_in[e*4 +: 4] = rotr4(lb_level, lsh[e*2 +: 2]);
             endcase
     end
     assign uio_out = {~pull_n1, ~pull_n0};
@@ -272,7 +291,7 @@ module tt_um_watcher_protoemu_b (
             endcase
     end
 
-    wire _unused = &{ena, ui_in[3], sram_dout[47:40], 1'b0};
+    wire _unused = &{ena, ui_in[3], 1'b0};
 
 `ifdef FORMAL
     // ---------------- formal properties (SymbiYosys, formal/top.sby) ----------------
@@ -283,20 +302,24 @@ module tt_um_watcher_protoemu_b (
     always @* if (f_init) assume (!rst_n);
     reg [NENG-1:0] f_run_q = 0;               // run bits one cycle ago
     always @(posedge clk) f_run_q <= rst_n ? run : {NENG{1'b0}};
-    integer fe, fk;
+    integer fe, fk, fl;
     reg [3:0] f_pull0, f_pull1, f_drv0, f_drv1;
     always @* begin
         f_pull0 = 4'h0; f_pull1 = 4'h0; f_drv0 = 4'h0; f_drv1 = 4'h0;
         for (fe = 0; fe < NENG; fe = fe + 1) begin
             // engines whose lanes reach uio[3:0] (mode 1, or mode 0 for engines 0 and 2)
             // and uio[7:4] (mode 0 for engines 1 and 3); modes 2 and 3 reach no pad
-            if (pmode[fe*2 +: 2] == 2'd1 || (pmode[fe*2 +: 2] == 2'd0 && fe % 2 == 0)) begin
-                f_pull0 = f_pull0 | (lane_oe[fe*4 +: 4] & ~lane_val[fe*4 +: 4]);
-                f_drv0  = f_drv0  |  lane_oe[fe*4 +: 4];
-            end
-            if (pmode[fe*2 +: 2] == 2'd0 && fe % 2 == 1) begin
-                f_pull1 = f_pull1 | (lane_oe[fe*4 +: 4] & ~lane_val[fe*4 +: 4]);
-                f_drv1  = f_drv1  |  lane_oe[fe*4 +: 4];
+            // with lane offset k, pad lane fk carries the engine's lane (fk - k) mod 4
+            for (fk = 0; fk < 4; fk = fk + 1) begin
+                fl = (fk - lsh[fe*2 +: 2]) & 3;
+                if (pmode[fe*2 +: 2] == 2'd1 || (pmode[fe*2 +: 2] == 2'd0 && fe % 2 == 0)) begin
+                    f_pull0[fk] = f_pull0[fk] | (lane_oe[fe*4 + fl] & ~lane_val[fe*4 + fl]);
+                    f_drv0[fk]  = f_drv0[fk]  |  lane_oe[fe*4 + fl];
+                end
+                if (pmode[fe*2 +: 2] == 2'd0 && fe % 2 == 1) begin
+                    f_pull1[fk] = f_pull1[fk] | (lane_oe[fe*4 + fl] & ~lane_val[fe*4 + fl]);
+                    f_drv1[fk]  = f_drv1[fk]  |  lane_oe[fe*4 + fl];
+                end
             end
         end
     end
@@ -315,6 +338,18 @@ module tt_um_watcher_protoemu_b (
             if (uio_oe[fk] && uio_out[fk])         assert (!f_pull0[fk]);
             if (uio_oe[fk + 4] && uio_out[fk + 4]) assert (!f_pull1[fk]);
         end
+        // P9 lane offset: an engine with offset k reads pad lane (i + k) mod 4 on its lane i
+        // (the same rotation as P3 on the output side), in every pin mode
+        for (fe = 0; fe < NENG; fe = fe + 1)
+            for (fk = 0; fk < 4; fk = fk + 1) begin
+                fl = (fk + lsh[fe*2 +: 2]) & 3;
+                case (pmode[fe*2 +: 2])
+                    2'd0: assert (lane_in[fe*4 + fk] == ((fe % 2 == 0) ? uio_in[fl] : uio_in[fl + 4]));
+                    2'd1: assert (lane_in[fe*4 + fk] == uio_in[fl]);
+                    2'd2: assert (lane_in[fe*4 + fk] == ui_in[fl + 4]);
+                    default: assert (lane_in[fe*4 + fk] == lb_level[fl]);
+                endcase
+            end
         // P4 clean reset: out of reset, and whenever no engine was running last cycle,
         // every pad is released
         if (f_run_q == {NENG{1'b0}}) assert (uio_oe == 8'h00);

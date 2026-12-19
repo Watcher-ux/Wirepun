@@ -1,0 +1,36 @@
+# P11 I2C round trip: controller -> target (2 bytes, ACKs) + sniffer on the 4-engine shared-memory cluster
+[tasks]
+bmc
+reach
+
+[options]
+bmc: mode bmc
+bmc: depth 680
+reach: mode bmc
+reach: depth 680
+reach: aigsmt none
+reach: expect fail
+multiclock off
+
+[engines]
+abc bmc3
+
+[script]
+read_verilog -formal protoemu_engine.v protoemu_cluster.v
+bmc: read_verilog -formal fv_i2c.v
+reach: read_verilog -formal -DREACH fv_i2c.v
+prep -top fv_i2c
+async2sync
+memory_map
+opt_clean
+# pc[turn*8 +: 8] is x for turn >= NENG (never happens: formal/cluster.sby proves turn < NENG);
+# abc needs no x, so lower to gates here and tie such bits to 0
+techmap
+opt -fast
+setundef -zero
+
+[files]
+../src/protoemu_engine.v
+../src/protoemu_cluster.v
+fv_i2c.v
+i2c_write.mem

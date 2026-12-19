@@ -6,3 +6,9 @@ top_*/
 roundtrip/
 roundtrip_*/
 cl_*
+spi/
+spi_*/
+i2c/
+i2c_*/
+interposer/
+interposer_*/

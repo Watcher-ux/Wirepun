@@ -17,6 +17,9 @@ example from the OSS CAD Suite). CI runs the same in `.github/workflows/formal.y
 | P7 | **FIFO order.** A byte written to a TX or RX slot stays unchanged until it is popped, writes into a full FIFO change nothing, and a slot is live exactly when it lies between the read and write pointers. Counts never exceed the depth. | `engine.sby` | unbounded |
 | P8 | **Readback only when asked.** With row bit 40 (`rb`) clear, a row whose lanes are all the engine's own (or unused) can never fault it, whatever the pins do: the pre-readback behaviour. With `rb` set, an owned lane released high that reads low is always flagged. | `engine.sby`, engine block | unbounded, any program |
 | P9 | **Lane offset.** With offset k, an engine's lane i reads pad lane (i + k) mod 4 of its pin mode's group (every mode), and P3 above is stated with the same rotation, so the wired-AND rule holds for every offset. | `top.sby`, top block | unbounded |
+| P10 | **SPI round trip, both directions.** The 4-engine cluster runs `spi_mode0.pasm`: engine 0 controller, engine 1 peripheral, engine 2 sniffer, on one bus. For every pair of bytes (controller sends a, peripheral sends b: all 65,536 pairs) and every period P0 = 4 to 6 (SCK 3.3 to 2.7 MHz at 60 MHz), no engine raises an error, the controller stores b, the peripheral stores a and the sniffer's first byte is a. | `spi.sby`, `fv_spi.v` | bounded, 250 cycles (the slowest case finishes at cycle 225) |
+| P11 | **I2C round trip.** `i2c_write.pasm` on open-drain SCL and SDA: engine 0 controller, engine 1 target, engine 2 sniffer. For any address byte x and data byte y and P0 = 4 or 5: START, both bytes, each ACKed by the target, STOP, with no engine raising an error (the controller and the sniffer check every ACK and the framing); the target and the sniffer each store exactly x then y and nothing else; the controller counts one frame. | `i2c.sby`, `fv_i2c.v` | bounded, 680 cycles (slowest case finishes at cycle 623) |
+| P12 | **Interposer round trip (idea 3).** All four engines run the one `uart.pasm` image: engine 0 talks to engine 1 on one line, the bridge passes engine 1's byte through the edit rule to engine 2, which talks to engine 3 on a second line. For every byte d, every edit rule (match, mask, replacement, on or off) and P0 = 4 to 6, no engine raises an error and engine 3 receives exactly the rule's output (the replacement if the rule is on and the byte matches under the mask, else d), with the edit count 1 or 0 to match. | `interposer.sby`, `fv_interposer.v` | bounded, 280 cycles (slowest case finishes at cycle 230) |
 
 Checks that the proofs bite (run by hand, Dec 18): a deliberately false assertion fails in
 each file; the round trip fails when the expected byte is changed; P6 fails with a
@@ -24,6 +27,9 @@ mutated hold register, with a wrong expected row, and with a window one cycle sh
 `roundtrip_reach` is expected to FAIL, which shows the byte does arrive inside the depth.
 Dec 19: P8 fails when an owner is made to check its own lanes without `rb`; P9 fails when
 the input rotation is turned the wrong way.
+P10 and P11 fail when an engine sends bit 6 in place of bit 7; P12 fails when the bridge
+skips the edit rule. Each of P10-P12 has a `reach` task that must FAIL: it shows the bytes
+really arrive inside the depth, in the slowest case.
 
 Assumptions: host registers (role, periods, polarity masks, watchdog) stay constant while
 an engine runs, as the register map intends. The open-drain mask is left free every cycle:

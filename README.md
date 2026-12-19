@@ -60,7 +60,11 @@ no worse (start-bit alignment already limits a frame to 10 bits).
    with zero errors and full frames wins; the probe has to agree. Tests: a UART
    at a bit time the chip isn't told (41, 59, 92 cycles in `make selfcheck`, 47
    in `test_identify_unknown_baud`), and a UART, SPI or I2C stream told apart by
-   three listeners at once (`make selfcheck`).
+   three listeners at once (`make selfcheck`). From the board, one call does all of
+   it: `driver/identify.py` surveys the four sniff pads with the probe, runs UART
+   8N1/8E1, SPI and I2C guesses on all four engines at once and names the winner
+   with its rate, lines and first bytes. `test_identify_{uart,spi,i2c}_through_host_pins`
+   run it through the host pins only against a device the chip is told nothing about.
 3. **The interposer that tampers with traffic in flight.** The engine-to-engine
    bridge (register 0x7C, ported from lab-c) plus one edit rule: a bridged byte
    `d` with `(d & k) == (m & k)` leaves as `r` (registers 0x78 m, 0x79 k, 0x7A r,
@@ -95,7 +99,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
 | B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18-19): UART, SPI (both directions) and I2C round trips, an interposer round trip through the edit rule, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order, readback, lane offset; CI `formal` job | 8 |
 | C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
-| C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud` | 4 |
+| C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud`; one-call `driver/identify.py` (probe survey + 4 guesses at once) tested through the host pins on UART, SPI and I2C | 4 |
 | C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); bit stuffing and CRC not yet | 3 |
 | C4 A protocol never designed for | `stream.pasm` (continuous NRZ stream) | 2 |
 | C5 Interposer (maybe) | idea 3: edit rule on the bridge in `src/protoemu_cluster.v`; UART one way and full duplex, SPI controller -> target (Dec 19, programs only); `make selfcheck`, `test_interposer_edit_rule`, `test_interposer_full_duplex_uart`, `test_interposer_spi_one_way` | 4 |
@@ -117,6 +121,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write and register read (+ clock stretching), NRZ stream, USB NRZI, PS/2 rx/tx |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
 | `driver/protoemu.py`, `driver/programs.py`, `driver/examples/uart_demo.py` | MicroPython driver for the demo board's RP2350, the programs it loads, and a UART example (see below) |
+| `driver/identify.py`, `driver/examples/identify_demo.py` | idea 2 from the board: what is on `ui_in[4..7]`? (see below) |
 | `driver/pasm_mp.py` | the assembler again, for the board: `.pasm` text to rows on the RP2350, identical output to `asm/pasm.py` |
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 | `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |
@@ -208,6 +213,44 @@ and status register 8 gives its level, so `read_all()` empties it in two SPI tra
 burst of up to 16 bytes arrives safely at any baud. How fast a long continuous stream can be
 read depends on how fast MicroPython bit-bangs SPI, which needs a board to measure; the demo
 uses 9600 baud on the pins as a safe default.
+
+### Identify an unknown signal
+
+```
+# also copy driver/identify.py and driver/examples/identify_demo.py
+>>> import identify_demo
+>>> identify_demo.main()      # wire the unknown lines to ui_in[4..7] first
+# the report looks like this (a 115200-baud UART on ui_in[4]):
+ui_in[4]: 34 edges, shortest gap 520 clocks
+...
+UART 8N1, about 115200 baud (measured 115385); line on ui_in[4]
+23 clean frames, 0 errors; first bytes: 49 b7 a7 3c e1 8e 9c a2
+confidence: high
+```
+
+`identify(pe, clock_hz, sleep_us)` works in three steps, and the chip does the listening:
+
+1. **Survey.** The edge probe watches each sniff pad in turn. Pads with edges are the active
+   lines; the shortest gap is the bit time (UART) or half the clock period (SPI SCK, I2C SCL).
+2. **Listen.** Up to four guesses run at once, one per engine, as passive listeners (role MON,
+   pin mode 2, never drive): UART 8N1 and 8E1 at the measured bit time on each active pad,
+   SPI mode 0 (CS, SCK, MOSI on three pads in a row), I2C (SCL, SDA on two pads in a row).
+   They run copies of the normal programs without RX stores, so they only count frames and
+   errors and a slow host can't make a FIFO overflow. More guesses than engines run in rounds.
+3. **Decide.** A guess is clean when it has 8 frames and no error after settling (one late
+   resync error is forgiven once). The clean guess that explains the most active lines wins
+   (a UART listener on an SPI CS line can decode clean 0xFF bytes, but SPI explains CS and
+   SCK), then the most frames. The winner runs once more with stores to capture its first
+   bytes. Confidence is high when no other protocol was clean, medium when a guess with
+   fewer lines was (UART on an I2C SCL line), low with few frames or a tie.
+
+Limits: SPI mode 0 with one byte per CS frame, I2C two-byte writes, UART 8N1/8E1 only, and
+the lines in the pad order above. The probe needs a few frames during its survey time
+(`survey_us`, 20 ms by default). After switching the probe to another pad, the driver
+clears it a second time, because the change from the old pad's level can count as an edge.
+Tested through the host pins in cocotb (UART, SPI and I2C, each named correctly with high or
+medium confidence, and the captured bytes match what the device sent); the driver code also
+runs in MicroPython (WebAssembly build). Not tested on a board yet.
 
 ## AI use
 

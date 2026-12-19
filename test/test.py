@@ -20,6 +20,8 @@ import programs as drv_programs  # noqa: E402
 import export_programs  # noqa: E402
 import uart_demo  # noqa: E402
 import pasm_mp  # noqa: E402  the board's own assembler
+import identify  # noqa: E402  idea 2 helper: what is on the sniff pads?
+import identify_demo  # noqa: E402
 try:
     from cocotb import bridge, resume
 except ImportError:                      # cocotb 2.1 keeps them in cocotb._bridge
@@ -855,3 +857,135 @@ async def test_fifo_16_deep_with_levels(dut):
     assert got == data, got
     assert n == 3, n                                  # level, pop 16, level = 0
 
+
+# ---------------- identify an unknown signal through the host pins (driver/identify.py) -------
+# A device the chip is told nothing about drives ui_in[4..7] (the sniff pads) in a loop; the
+# driver's identify() runs on the host pins only: edge probe survey, then guesses on all four
+# engines as passive listeners, then it reads the on-chip counters and picks.
+def _set_pad(dut, h, bit, v):
+    h.ui = (h.ui & ~(1 << bit)) | (int(v) << bit)
+    dut.ui_in.value = h.ui
+
+
+async def _dev_uart(dut, h, stop, sent, bit=60):
+    rng = __import__("random").Random(11)
+    while not stop[0]:
+        b = rng.randrange(256)
+        sent.append(b)
+        for v in [0] + [(b >> i) & 1 for i in range(8)] + [1, 1]:
+            _set_pad(dut, h, 4, v)
+            await ClockCycles(dut.clk, bit)
+        await ClockCycles(dut.clk, rng.randrange(3) * bit)
+
+
+async def _dev_spi(dut, h, stop, sent, half=20):
+    """SPI mode 0 controller: CS ui_in[4], SCK ui_in[5], MOSI ui_in[6]; 1 byte per CS frame,
+    MSB first, MOSI changes while SCK is low, sampled on the rise."""
+    rng = __import__("random").Random(12)
+    _set_pad(dut, h, 4, 1)
+    while not stop[0]:
+        b = rng.randrange(256)
+        sent.append(b)
+        _set_pad(dut, h, 4, 0)
+        await ClockCycles(dut.clk, half)
+        for i in range(7, -1, -1):
+            _set_pad(dut, h, 6, (b >> i) & 1)
+            await ClockCycles(dut.clk, half)
+            _set_pad(dut, h, 5, 1)
+            await ClockCycles(dut.clk, half)
+            _set_pad(dut, h, 5, 0)
+        await ClockCycles(dut.clk, half)
+        _set_pad(dut, h, 4, 1)
+        await ClockCycles(dut.clk, 6 * half)
+
+
+async def _dev_i2c(dut, h, stop, sent, q=20):
+    """I2C bus as seen on the wires (controller + an ACKing target): SCL ui_in[4],
+    SDA ui_in[5]; START, address+W, ACK, one data byte, ACK, STOP. q = quarter period."""
+    rng = __import__("random").Random(13)
+    _set_pad(dut, h, 4, 1)
+    _set_pad(dut, h, 5, 1)
+    while not stop[0]:
+        _set_pad(dut, h, 5, 0)                          # START: SDA falls, SCL high
+        await ClockCycles(dut.clk, 2 * q)
+        _set_pad(dut, h, 4, 0)
+        tx = (rng.randrange(128) << 1, rng.randrange(256))
+        sent.extend(tx)
+        for b in tx:
+            for v in [(b >> i) & 1 for i in range(7, -1, -1)] + [0]:   # 8 bits + ACK low
+                await ClockCycles(dut.clk, q)
+                _set_pad(dut, h, 5, v)
+                await ClockCycles(dut.clk, q)
+                _set_pad(dut, h, 4, 1)
+                await ClockCycles(dut.clk, 2 * q)
+                _set_pad(dut, h, 4, 0)
+        await ClockCycles(dut.clk, q)
+        _set_pad(dut, h, 5, 0)                          # STOP: SDA rises with SCL high
+        await ClockCycles(dut.clk, q)
+        _set_pad(dut, h, 4, 1)
+        await ClockCycles(dut.clk, 2 * q)
+        _set_pad(dut, h, 5, 1)
+        await ClockCycles(dut.clk, 8 * q)
+
+
+async def _identify_with(dut, dev):
+    h = await setup(dut)
+    pins = SimPins(dut, h)
+    stop, sent = [False], []
+    cocotb.start_soon(dev(dut, h, stop, sent))
+
+    def body():
+        pe = drv.ProtoEmu(pins)
+        pe.check_id()
+        rep = identify_demo.run(pe, SIM_HZ, pins.sleep_us, survey_us=40)   # the board example
+        return rep, identify.format_report(rep)
+    rep, text = await bridge(body)()
+    stop[0] = True
+    for line in text.split("\n"):
+        dut._log.info(line)
+    w = rep["winner"]
+    if w and w["bytes"]:                      # the captured bytes are bytes the device sent
+        n = len(w["bytes"])
+        assert any(sent[i:i + n] == w["bytes"] for i in range(len(sent))), (w["bytes"], sent)
+    return rep
+
+
+@cocotb.test()
+async def test_identify_uart_through_host_pins(dut):
+    """identify() on a UART at 60 clocks per bit (1.67 Mbaud at the 100 MHz sim clock) on
+    ui_in[4]: the probe measures the bit time, the 8N1 listener is the only clean guess
+    (8E1 sees parity errors), and the report names UART 8N1 on ui_in[4]."""
+    rep = await _identify_with(dut, _dev_uart)
+    w = rep["winner"]
+    assert rep["active"] == [0], rep["active"]
+    assert w and w["protocol"] == "UART" and w["framing"] == "8N1", w
+    assert w["lines"] == {"line": "ui_in[4]"}, w
+    assert abs(w["rate"]["measured"] - SIM_HZ // 60) <= SIM_HZ // 60 // 20, w["rate"]
+    assert rep["confidence"] == "high", rep["confidence"]
+
+
+@cocotb.test()
+async def test_identify_spi_through_host_pins(dut):
+    """identify() on SPI mode 0 (CS ui_in[4], SCK ui_in[5], MOSI ui_in[6], SCK 2.5 MHz at
+    the sim clock): SPI wins over a UART guess on the CS line, because it explains every
+    active line; the bytes it captured are the ones the device sent."""
+    rep = await _identify_with(dut, _dev_spi)
+    w = rep["winner"]
+    assert w and w["protocol"] == "SPI", (w, rep["results"])
+    assert w["lines"] == {"cs": "ui_in[4]", "sck": "ui_in[5]", "mosi": "ui_in[6]"}, w
+    assert w["errors"] == 0 and w["frames"] >= 8, w
+    assert abs(w["rate"]["value"] - SIM_HZ // 40) <= SIM_HZ // 40 // 20, w["rate"]
+    assert rep["confidence"] in ("high", "medium"), rep["confidence"]
+
+
+@cocotb.test()
+async def test_identify_i2c_through_host_pins(dut):
+    """identify() on an I2C bus (SCL ui_in[4], SDA ui_in[5]) carrying two-byte writes:
+    the I2C listener is clean and every other guess (SPI on the same lines, UART on
+    either line) is not."""
+    rep = await _identify_with(dut, _dev_i2c)
+    w = rep["winner"]
+    assert w and w["protocol"] == "I2C", (w, rep["results"])
+    assert w["lines"] == {"scl": "ui_in[4]", "sda": "ui_in[5]"}, w
+    assert w["errors"] == 0 and w["frames"] >= 8, w
+    assert rep["confidence"] in ("high", "medium"), rep["confidence"]

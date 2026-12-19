@@ -31,6 +31,9 @@ registers with 0x02, push data with 0x04, read data with 0x05, read status with
 trip between the two engines, SPI full duplex, and UART plus SPI at the same
 time on the pins.
 
+On the demo board, `driver/protoemu.py` (MicroPython, for the RP2350) does all of this;
+`driver/examples/uart_demo.py` runs a UART loopback and a UART on the uio pads.
+
 ## External hardware
 
 Logic analyser on the uio pads. For I2C, pull-ups on the uio pins used.

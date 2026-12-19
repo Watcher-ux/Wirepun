@@ -12,8 +12,17 @@ from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path[:0] = [os.path.join(ROOT, "asm")]
+sys.path[:0] = [os.path.join(ROOT, "asm"), os.path.join(ROOT, "driver"),
+                os.path.join(ROOT, "driver", "examples")]
 import pasm  # noqa: E402
+import protoemu as drv  # noqa: E402  the board's MicroPython driver, run here unchanged
+import programs as drv_programs  # noqa: E402
+import export_programs  # noqa: E402
+import uart_demo  # noqa: E402
+try:
+    from cocotb import bridge, resume
+except ImportError:                      # cocotb 2.1 keeps them in cocotb._bridge
+    from cocotb._bridge import bridge, resume
 
 PROG = os.path.join(ROOT, "asm", "programs")
 HALF = 8  # SCK half period in clk cycles (SCK = clk/16)
@@ -563,3 +572,133 @@ async def test_pad_collision_low_wins_readback(dut):
     assert await h.pop(1, 1) == [0x59]
     assert all(p & 1 for p in pads), "uio[0] should never be pulled"
     assert any(not (p & 2) for p in pads)
+
+
+# ---------------- the RP2350 driver (driver/protoemu.py) against the RTL ----------------
+# The driver is plain blocking code, as on the board. It runs in a cocotb bridge thread;
+# SimPins is its pin object, so every SCK/CS/MOSI change and MISO read it makes goes to the
+# chip's real pins in simulation. Simulated clock: 100 MHz (1 us = 100 cycles).
+SIM_HZ = 100_000_000
+
+
+@resume
+async def _set_ui(dut, v):
+    dut.ui_in.value = v
+
+
+@resume
+async def _get_uo(dut):
+    return str(dut.uo_out.value)
+
+
+@resume
+async def _cycles(dut, n):
+    await ClockCycles(dut.clk, n)
+
+
+class SimPins:
+    def __init__(self, dut, h):
+        self.dut, self.h = dut, h
+
+    def set(self, sck=None, cs=None, mosi=None):
+        for bit, v in ((0, sck), (1, cs), (2, mosi)):
+            if v is not None:
+                self.h.ui = (self.h.ui & ~(1 << bit)) | (int(v) << bit)
+        _set_ui(self.dut, self.h.ui)
+
+    def miso(self):
+        v = _get_uo(self.dut)                    # uo_out as text, bit 0 last
+        if v[-1] not in "01":
+            raise AssertionError("MISO is %r (uo_out = %s)" % (v[-1], v))
+        return int(v[-1])
+
+    def wait(self):
+        _cycles(self.dut, HALF)
+
+    def sleep_us(self, us):
+        _cycles(self.dut, max(1, int(us * SIM_HZ / 1_000_000)))
+
+
+@cocotb.test()
+async def test_driver_programs_export_and_relocation(dut):
+    """driver/programs.py matches the assembler's output (re-run driver/export_programs.py
+    after editing a .pasm), and the driver's relocation equals assembling at that row."""
+    with open(os.path.join(ROOT, "driver", "programs.py")) as f:
+        assert f.read() == export_programs.render(), "driver/programs.py is stale"
+    for name, p in drv_programs.PROGRAMS.items():
+        for base in (8, 100):
+            if base + len(p["rows"]) > 256:
+                continue
+            want = load(name + ".pasm", base).rows
+            assert drv.relocate(p["rows"], base) == want, (name, base)
+    assert drv.period_for_baud(60_000_000, 115200) == 516
+
+
+@cocotb.test()
+async def test_driver_uart_loopback_example(dut):
+    """driver/examples/uart_demo.py loopback() unchanged: the driver checks the chip ID, loads
+    uart from programs.py with command 0x01, configures engines 0/1/2 (A, B, MON, pin mode 3),
+    starts them with the run mask and moves 8 bytes through the push/pop FIFOs."""
+    h = await setup(dut)
+    pins = SimPins(dut, h)
+
+    def body():
+        pe = drv.ProtoEmu(pins)
+        return uart_demo.loopback(pe, SIM_HZ, pins.sleep_us, baud=2_500_000, data=b"protoemu")
+    got, mon, st = await bridge(body)()
+    assert bytes(got) == b"protoemu", bytes(got)
+    assert bytes(mon) == b"protoemu", bytes(mon)
+    assert all(s["err_count"] == 0 for s in st), st
+    assert st[1]["valid"] == 8 and st[2]["valid"] == 8, st
+
+
+@cocotb.test()
+async def test_driver_uart_pins_and_readback(dut):
+    """uart_pins(): engine 3 sends on uio[5] through the lane offset (decoded from the pad),
+    engine 0 receives what the testbench sends on uio[0]. Then the driver loads arb.pasm,
+    which uses readback, so write_rows must pick command 0x06, and runs the pad collision."""
+    h = await setup(dut)
+    pins = SimPins(dut, h)
+    bit = 40
+    trace = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            trace.append((int(dut.uio_in.value) >> 5) & 1)
+
+    async def device_tx():                 # outside device: answers once TX starts
+        while not trace or trace[-1] == 1:
+            await RisingEdge(dut.clk)
+        for b in b"OK!":
+            for v in [0] + [(b >> i) & 1 for i in range(8)] + [1, 1]:
+                dut.uio_ext_low.value = 0 if v else 1
+                await ClockCycles(dut.clk, bit)
+        dut.uio_ext_low.value = 0
+    cocotb.start_soon(sample())
+    cocotb.start_soon(device_tx())
+
+    def body():
+        pe = drv.ProtoEmu(pins)
+        got, s0, s3 = uart_demo.uart_pins(pe, SIM_HZ, pins.sleep_us, baud=2_500_000,
+                                          send=b"\x55\xa3hi", rx_wait_us=60)
+        pe.stop_all()
+        n = pe.write_rows(0, drv.relocate(drv_programs.PROGRAMS["arb"]["rows"], 0))
+        arb = drv_programs.PROGRAMS["arb"]
+        pe.setup_engine(1, arb, 0, "B", 8, pin_mode=drv.PIN_SHARED, lane_offset=1, run=False)
+        pe.setup_engine(0, arb, 0, "A", 8, pin_mode=drv.PIN_OWN, lane_offset=1, run=False)
+        pe.setup_engine(2, arb, 0, "A", 8, pin_mode=drv.PIN_OWN, lane_offset=1, run=False)
+        pe.push(0, [0x5A])
+        pe.push(2, [0x59])
+        pe.start(0b0111)
+        pins.sleep_us(5)
+        st = [pe.status(e) for e in range(3)]
+        return got, s0, s3, n, st, pe.read_all(1)
+    got, s0, s3, n, st, won = await bridge(body)()
+    assert decode_uart(trace, bit)[:4] == [0x55, 0xA3, 0x68, 0x69], decode_uart(trace, bit)
+    assert bytes(got) == b"OK!", bytes(got)
+    assert s0["err_count"] == 0 and s3["err_count"] == 0, (s0, s3)
+    assert n == 6
+    assert all(s["err_count"] == 0 for s in st), st
+    assert st[0]["halted"] and st[0]["valid"] == 0 and st[2]["valid"] == 1, st
+    assert won == [0x59], won

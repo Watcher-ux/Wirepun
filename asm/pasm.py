@@ -52,7 +52,7 @@ class Program:
     role_errvec: dict = field(default_factory=dict)   # e.g. {"A": row}
 
     def hex(self):
-        return "\n".join(f"{i:02x}: {w:010x}  ; {s}" for i, (w, s) in
+        return "\n".join(f"{i:02x}: {w:012x}  ; {s}" for i, (w, s) in
                          enumerate(zip(self.rows, self.source)))
 
 

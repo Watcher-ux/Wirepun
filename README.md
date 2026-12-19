@@ -88,7 +88,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | B1 ISA spec | `ISA.md` (48-bit rows with readback, role tags, `obs=track`, lane offset) | 2, 7 |
 | B2 Listen semantics | engine roles; `obs=track` re-centres listeners on every edge (N14) | 2 |
 | B3 Reference model | replaced by the Verilog testbench (`test/tb_selfcheck.v`) | 8 |
-| B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py` | 7 |
+| B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py`; board side: `driver/protoemu.py` (RP2350 MicroPython driver, Dec 19), checked against the RTL in `test/test.py` | 7 |
 | B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (fixed turns), one shared IHP `RM_IHPSG13_1P_256x48` SRAM in `src/project.v` (`src/sram_bb.v`, power step from the Tiny Tapeout CMOS5L SRAM example), `src/protoemu_spi.v` loader, pin modes | 2, 6 |
 | D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
 | B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, I2C register read (`i2c_read`: repeated START, controller ACK/NACK; 100 kHz and 400 kHz measured in the testbench; `i2c_read_cs` waits out clock stretching), NRZ stream in `asm/programs/`; PS/2 both directions (`ps2_rx`, `ps2_tx`: device-made clock, 11-bit frames, request-to-send and ACK) written in the assembler only, no RTL change, odd parity made and checked on chip by parity rows (`parodd`/`pareven`, Dec 18), which also give UART 8E1/8O1 (`uart_8e1`) | 1, 5, 7 |
@@ -116,6 +116,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
 | `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write and register read (+ clock stretching), NRZ stream, USB NRZI, PS/2 rx/tx |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
+| `driver/protoemu.py`, `driver/programs.py`, `driver/examples/uart_demo.py` | MicroPython driver for the demo board's RP2350, the programs it loads, and a UART example (see below) |
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 | `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |
 
@@ -161,8 +162,40 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 cd test && make selfcheck            # pure Verilog, self-checking (Icarus)
 cd test && make                      # template cocotb tests, through the pins
 python3 asm/gen_mem.py               # after editing a program
+python3 driver/export_programs.py    # ... and for the board driver
 sh synth/synth.sh                    # area
 ```
+
+## Driving it from the demo board (RP2350)
+
+`driver/protoemu.py` is a MicroPython driver for the RP2350 on the Tiny Tapeout demo board
+(TT SDK firmware). It bit-bangs the host SPI on `ui_in[0..2]` / `uo_out[0]` and covers the
+whole host interface: `load()` writes a program (command 0x01, or 0x06 when a row uses
+readback) and moves its jump targets to any start row; `setup_engine()` sets role, periods,
+open-drain mask, error row, pin mode and lane offset; `start()` starts several engines on one
+clock; `push()` / `pop()` / `read_all()` move bytes; `status()` decodes pc, counts and the error
+latch; `bridge()`, `edit_rule()` and `probe()` cover the interposer and the edge probe. The
+board has no assembler, so `driver/programs.py` holds every program in `asm/programs`,
+assembled (regenerate it with `python3 driver/export_programs.py`).
+
+```
+# copy driver/protoemu.py, driver/programs.py, driver/examples/uart_demo.py to the board
+>>> import uart_demo
+>>> uart_demo.main()          # project select, clock, reset, then the two demos
+```
+
+`uart_demo.loopback()` sends bytes from engine 0 to engine 1 on the internal bus with a
+MON checking, no wiring. `uart_demo.uart_pins()` is a real UART: TX on `uio[5]` (engine 3,
+lane offset 1), RX on `uio[0]` (engine 0); connect a 3.3 V USB-serial adapter. A UART bit
+lasts P0 + 5 clocks, so `period_for_baud(clock_hz, baud)` gives P0 (516 for 115200 at 60 MHz).
+
+Tested: `test/test.py` runs the same driver and example code, unchanged, against the RTL (and
+the gate-level netlist in CI), with a pin object that drives the simulated pins, so every SPI
+bit the driver sends is checked by the real host logic. Not tested yet (needs a board): the
+TT SDK calls in `TTPins` and `main()` (project select, PWM clock, reset), real pin timing, and
+the USB-serial wiring. The RX FIFO holds 4 bytes and bit-banged MicroPython likely needs around a millisecond per
+status read (an estimate, not measured), so long incoming UART bursts need a low baud rate
+(the demo uses 9600 on the pins).
 
 ## AI use
 

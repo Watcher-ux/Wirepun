@@ -353,3 +353,123 @@ async def test_identify_unknown_baud(dut):
             clean.append(e)
     assert clean == [2], clean
     assert await h.pop(2, len(data)) == data
+
+
+@cocotb.test()
+async def test_interposer_full_duplex_uart(dut):
+    """Idea 3 both ways at once, on the real pins and with no hardware change: device X
+    sends on pad ui_in[4] and listens on uio[5]; device Y sends on ui_in[5] and listens on
+    uio[4]. X -> Y: engine 0 (pin mode 2, uart.pasm, lane 0) -> bridge bit 0 -> engine 1
+    (own nibble, lane 0 = uio[4]). Y -> X: engine 2 (pin mode 2, uart_l1.pasm, lane 1 =
+    ui_in[5]) -> bridge bit 2 -> engine 3 (own nibble, lane 1 = uio[5]). One shared image
+    (uart at row 0, uart_l1 at row 8), one edit rule ('A' -> 'Z') for both directions."""
+    h = await setup(dut)
+    uart, uart1 = load("uart.pasm", 0), load("uart_l1.pasm", 8)
+    await h.write_rows(0, uart.rows)
+    await h.write_rows(8, uart1.rows)
+    await h.write_regs(0x78, [0x41, 0xFF, 0x5A])
+    await h.write_regs(0x7C, [0x85])
+    h.ui |= (1 << 4) | (1 << 5)
+    dut.ui_in.value = h.ui
+    tx, ty = [], []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            v = int(dut.uio_in.value)
+            ty.append((v >> 4) & 1)          # what Y hears
+            tx.append((v >> 5) & 1)          # what X hears
+    cocotb.start_soon(sample())
+    bit = 30 + FL
+    await start_program(h, 1, uart, 0, "A", 30, pmode=0)
+    await start_program(h, 3, uart1, 8, "A", 30, pmode=0)
+    await start_program(h, 0, uart, 0, "B", 30, pmode=2)
+    await start_program(h, 2, uart1, 8, "B", 30, pmode=2)
+    await ClockCycles(dut.clk, 60)
+    dx = [0x41, 0x10, 0x7F, 0x41]
+    dy = [0x00, 0x41, 0xC3, 0x5A]
+    sx = cocotb.start_soon(send_uart_pad(dut, h, 4, dx, bit))
+    await ClockCycles(dut.clk, 23)
+    sy = cocotb.start_soon(send_uart_pad(dut, h, 5, dy, bit))
+    await sx
+    await sy
+    await ClockCycles(dut.clk, 12 * bit + 200)
+    for e in range(4):
+        st = await h.status(e)
+        assert st["err_count"] == 0, (e, st)
+    fix = lambda d: [0x5A if b == 0x41 else b for b in d]   # noqa: E731
+    assert decode_uart(ty, bit) == fix(dx), decode_uart(ty, bit)
+    assert decode_uart(tx, bit) == fix(dy), decode_uart(tx, bit)
+    assert await h.read_regs(0xFB, 1) == [3]          # edit count, both directions
+
+
+async def spi_ctrl_pads(dut, h, data, half, cs=4, sck=5, mosi=6):
+    """SPI mode 0 controller bit-banged on ui_in pads (an outside device X)."""
+    def setb(bit, v):
+        h.ui = (h.ui & ~(1 << bit)) | (int(v) << bit)
+        dut.ui_in.value = h.ui
+    for b in data:
+        setb(cs, 0)
+        await ClockCycles(dut.clk, half)
+        for i in range(7, -1, -1):
+            setb(mosi, (b >> i) & 1)
+            await ClockCycles(dut.clk, half)
+            setb(sck, 1)
+            await ClockCycles(dut.clk, half)
+            setb(sck, 0)
+        await ClockCycles(dut.clk, half)
+        setb(cs, 1)
+        await ClockCycles(dut.clk, 3 * half)
+
+
+def decode_spi0(trace):
+    """MOSI bytes from samples of (cs, sck, mosi), SPI mode 0, one byte per CS frame."""
+    out, cur, n, prev = [], 0, 0, (1, 0, 0)
+    for cs, sck, mosi in trace:
+        if prev[0] == 1 and cs == 0:
+            cur, n = 0, 0
+        if cs == 0 and prev[1] == 0 and sck == 1:
+            cur, n = (cur << 1) | mosi, n + 1
+        if prev[0] == 0 and cs == 1 and n == 8:
+            out.append(cur)
+        prev = (cs, sck, mosi)
+    return out
+
+
+@cocotb.test()
+async def test_interposer_spi_one_way(dut):
+    """Idea 3 for SPI, controller to target: controller X drives CS, SCK, MOSI on pads
+    ui_in[4:6]. Engine 0 (MON, pin mode 2, spi_mosi.pasm) takes each MOSI byte, the bridge
+    applies the edit rule (any 0x3? -> '#'), engine 1 (controller, spi_mode0.pasm, own
+    nibble) sends the byte on to target Y on uio[4:7]. MISO can't go back in the same
+    frame (SPI shifts both ways on the same clocks), so X gets no reply; engine 1 keeps
+    Y's MISO bytes in its RX FIFO for the host."""
+    h = await setup(dut)
+    rx, sp = load("spi_mosi.pasm", 0), load("spi_mode0.pasm", 8)
+    await h.write_rows(0, rx.rows)
+    await h.write_rows(8, sp.rows)
+    await h.write_regs(0x78, [0x30, 0xF0, 0x23])
+    await h.write_regs(0x7C, [0x81])
+    h.ui = (h.ui & ~0x70) | (1 << 4)                  # X idle: CS high, SCK low
+    dut.ui_in.value = h.ui
+    ty = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            v = int(dut.uio_in.value)
+            ty.append(((v >> 4) & 1, (v >> 5) & 1, (v >> 6) & 1))
+    cocotb.start_soon(sample())
+    await start_program(h, 1, sp, 8, "A", 9, pmode=0)
+    await start_program(h, 0, rx, 0, "MON", 9, pmode=2)
+    await ClockCycles(dut.clk, 40)
+    data = [0x31, 0xA5, 0x3F, 0x00]
+    await spi_ctrl_pads(dut, h, data, 20)
+    await ClockCycles(dut.clk, 600)
+    st0, st1 = await h.status(0), await h.status(1)
+    assert st0["err_count"] == 0 and st1["err_count"] == 0, (st0, st1)
+    assert st0["valid"] == 4, st0
+    exp = [0x23 if (b & 0xF0) == 0x30 else b for b in data]
+    assert decode_spi0(ty) == exp, decode_spi0(ty)
+    assert await h.read_regs(0xFB, 1) == [2]
+    assert await h.pop(1, 4) == [0xFF] * 4            # Y's MISO (pad idle high here)

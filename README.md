@@ -66,6 +66,16 @@ no worse (start-bit alignment already limits a frame to 10 bits).
    bit 7 of 0x7C on; 0xFB counts edits). Tests: 'A' becomes 'Z' between a UART
    in and a UART out, and a masked rule (any 0x3? becomes '#'), checked byte by
    byte (`make selfcheck`, `test_interposer_edit_rule` decodes the output pin).
+   Dec 19, from programs only (no hardware change): UART both directions at once
+   (bridges 0 -> 1 and 2 -> 3, all four engines; `uart_l1.pasm` puts the second pair on
+   lane 1 so both pairs share the pads; `test_interposer_full_duplex_uart` and the
+   selfcheck duplex test), and SPI controller -> target (`spi_mosi.pasm` listener ->
+   bridge -> `spi_mode0.pasm` controller; `test_interposer_spi_one_way`). Limits: one
+   edit rule for every bridge; whole-byte match/mask/replace; each byte goes out one
+   frame later; a bridge only feeds the next engine (e -> e+1); SPI only controller to
+   target (MISO can't return in the same frame); no I2C (the ACK and clock stretching
+   would have to cross the chip inside one bit). With the bridge mask at 0 every engine
+   behaves exactly as without it.
 
 ## Plan mapping (protoemu plan.mmd and CHECKLIST.md)
 
@@ -86,7 +96,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud` | 4 |
 | C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); bit stuffing and CRC not yet | 3 |
 | C4 A protocol never designed for | `stream.pasm` (continuous NRZ stream) | 2 |
-| C5 Interposer (maybe) | idea 3: edit rule on the bridge in `src/protoemu_cluster.v`; `make selfcheck` and `test_interposer_edit_rule` | 4 |
+| C5 Interposer (maybe) | idea 3: edit rule on the bridge in `src/protoemu_cluster.v`; UART one way and full duplex, SPI controller -> target (Dec 19, programs only); `make selfcheck`, `test_interposer_edit_rule`, `test_interposer_full_duplex_uart`, `test_interposer_spi_one_way` | 4 |
 | E1/E3 Docs, GDS, precheck, GL | `ISA.md`, `docs/info.md`, gds workflow | 6, 9 |
 
 ## What's in the repo

@@ -512,6 +512,29 @@ module tb_selfcheck;
         end
     endtask
 
+    // UART on any bus lane, reentrant (automatic) so several lines run at once with fork/join
+    task automatic uart_tx_l(input integer ln, input [7:0] bv, input integer bitlen);
+        integer t;
+        begin
+            ext_pull[ln] = 1; repeat (bitlen) @(negedge clk);
+            for (t = 0; t < 8; t = t + 1) begin ext_pull[ln] = ~bv[t]; repeat (bitlen) @(negedge clk); end
+            ext_pull[ln] = 0; repeat (2 * bitlen) @(negedge clk);                   // stop + idle
+        end
+    endtask
+    task automatic uart_rx_l(input integer ln, input integer bitlen, output [7:0] bv, output ok);
+        integer t;
+        begin
+            ok = 1;
+            while (bus[ln] !== 1'b0) @(negedge clk);
+            repeat (bitlen / 2) @(negedge clk);
+            if (bus[ln] !== 1'b0) ok = 0;
+            for (t = 0; t < 8; t = t + 1) begin repeat (bitlen) @(negedge clk); bv[t] = bus[ln]; end
+            repeat (bitlen) @(negedge clk);
+            if (bus[ln] !== 1'b1) ok = 0;
+        end
+    endtask
+    reg [7:0] dx_q [0:15], dy_q [0:15];
+
     task lemma(input [15:0] P, input rb, output integer fails);
         integer c, o, q;
         reg [7:0] ops, pre_ops;
@@ -1015,6 +1038,53 @@ module tb_selfcheck;
             end
         end
         $display("ok  idea 3: interposer: engine 0 listens, the bridge edits ('A'->'Z', then 0x3? -> '#' by mask), engine 1 re-sends, engine 2 checks; 12 bytes x 2, edit count right");
+        bridge = 0; edit_en = 0; lshp = 0;
+
+        // idea 3, both directions at once (full-duplex interposer), no hardware change:
+        // X -> Y: engine 0 listens on bus lane 0, bridge bit 0, engine 1 re-sends on lane 1.
+        // Y -> X: engine 2 listens on lane 2, bridge bit 2, engine 3 re-sends on lane 3.
+        // One edit rule ('A' -> 'Z') applies to both directions. All four engines are used.
+        load("programs/uart.mem", UART_ROWS, UART_OD, UART_LSB, UART_EV_A, UART_EV_B, UART_EV_M, 16'd30);
+        role[0] = 2'd1; role[1] = 2'd0; role[2] = 2'd1; role[3] = 2'd0;
+        ev[0] = UART_EV_B; ev[1] = UART_EV_A; ev[2] = UART_EV_B; ev[3] = UART_EV_A;
+        run_mask = 4'b1111; lshp = {3'd3, 3'd2, 3'd1, 3'd0};
+        write_image(256);
+        bridge = 4'b0101; edit_en = 1; edit_m = 8'h41; edit_k = 8'hFF; edit_r = 8'h5A;
+        run = 1;
+        repeat (60) @(negedge clk);
+        nedit = 0;
+        for (j = 0; j < 10; j = j + 1) begin
+            dx_q[j] = (j % 3 == 0) ? 8'h41 : $random(seed);
+            dy_q[j] = (j % 4 == 1) ? 8'h41 : $random(seed);
+            if (dx_q[j] == 8'h41) nedit = nedit + 1;
+            if (dy_q[j] == 8'h41) nedit = nedit + 1;
+        end
+        fork
+            begin : dxs integer q; for (q = 0; q < 10; q = q + 1) uart_tx_l(0, dx_q[q], 30 + FL); end
+            begin : dys integer q; repeat (17) @(negedge clk); for (q = 0; q < 10; q = q + 1) uart_tx_l(2, dy_q[q], 30 + FL); end
+            begin : dxr integer q; reg [7:0] got; reg ok;
+                for (q = 0; q < 10; q = q + 1) begin
+                    uart_rx_l(1, 30 + FL, got, ok);
+                    if (!ok || got !== ((dx_q[q] == 8'h41) ? 8'h5A : dx_q[q])) begin
+                        $display("FAIL idea 3 duplex X->Y byte %0d: got %02h ok %b, sent %02h", q, got, ok, dx_q[q]); $fatal(1);
+                    end
+                end
+            end
+            begin : dyr integer q; reg [7:0] got; reg ok;
+                for (q = 0; q < 10; q = q + 1) begin
+                    uart_rx_l(3, 30 + FL, got, ok);
+                    if (!ok || got !== ((dy_q[q] == 8'h41) ? 8'h5A : dy_q[q])) begin
+                        $display("FAIL idea 3 duplex Y->X byte %0d: got %02h ok %b, sent %02h", q, got, ok, dy_q[q]); $fatal(1);
+                    end
+                end
+            end
+        join
+        repeat (100) @(negedge clk);
+        for (j = 0; j < 4; j = j + 1)
+            if (errc(j) != 0) begin $display("FAIL idea 3 duplex: engine %0d err_count %0d", j, errc(j)); $fatal(1); end
+        if (contention != 0) fail("idea 3 duplex: bus contention");
+        if (edit_cnt != nedit) begin $display("FAIL idea 3 duplex: edit count %0d, expected %0d", edit_cnt, nedit); $fatal(1); end
+        $display("ok  idea 3: full-duplex interposer: X->Y via engines 0->1 and Y->X via 2->3 at the same time, 10 bytes each way, 'A'->'Z' both ways, edit count %0d", edit_cnt);
         bridge = 0; edit_en = 0; lshp = 0;
 
         // ================= idea 2: several listeners identify an unknown signal =================

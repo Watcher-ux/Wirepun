@@ -117,6 +117,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write and register read (+ clock stretching), NRZ stream, USB NRZI, PS/2 rx/tx |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
 | `driver/protoemu.py`, `driver/programs.py`, `driver/examples/uart_demo.py` | MicroPython driver for the demo board's RP2350, the programs it loads, and a UART example (see below) |
+| `driver/pasm_mp.py` | the assembler again, for the board: `.pasm` text to rows on the RP2350, identical output to `asm/pasm.py` |
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 | `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |
 
@@ -177,6 +178,15 @@ clock; `push()` / `pop()` / `read_all()` move bytes; `status()` decodes pc, coun
 latch; `bridge()`, `edit_rule()` and `probe()` cover the interposer and the edge probe. The
 board has no assembler, so `driver/programs.py` holds every program in `asm/programs`,
 assembled (regenerate it with `python3 driver/export_programs.py`).
+To write or change a program on the board itself, copy `driver/pasm_mp.py` too: it is the
+same assembler, rewritten for MicroPython, and gives the same rows as `asm/pasm.py`
+(`test_onboard_assembler_matches_pasm` checks every program plus 2,000 random ones):
+
+```
+>>> import pasm_mp
+>>> prog = pasm_mp.assemble_file("my_protocol.pasm")   # or pasm_mp.assemble(text)
+>>> pe.load(prog, 0); pe.setup_engine(0, prog, 0, "A", 516)
+```
 
 ```
 # copy driver/protoemu.py, driver/programs.py, driver/examples/uart_demo.py to the board

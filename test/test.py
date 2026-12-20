@@ -1382,3 +1382,86 @@ async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
         else:
             while not (await h.status(1))["rx_empty"]:
                 await h.pop(1, 1)
+
+
+# ---------------- 8-engine test branch: two 4-engine blocks, one SRAM each ----------------
+
+async def _bank(h, b):
+    await h.write_regs(0x7B, [b])
+
+
+@cocotb.test()
+async def test_eight_engines_two_memories(dut):
+    """Two unchanged 4-engine blocks with one program memory each. The row-write mask
+    (0x7F) puts uart.pasm in memory 0 only and spi_mode0.pasm in memory 1 only, both at
+    row 0. Block 0 runs a UART round trip on the loopback bus (engines 0 A, 1 B, 2 MON);
+    at the same time block 1 runs SPI full duplex on the shared uio[3:0] bus (engines 4
+    controller, 5 peripheral, 6 sniffer), reached through the bank register (0x7B). Each
+    block only works if it fetches its own memory."""
+    h = await setup(dut)
+    assert await h.read_regs(0xFC, 4) == [16, 5, 8, 0xB2]    # FIFO depth, FL, engine count, ID
+    assert await h.read_regs(0x7F, 1) == [3]                 # row writes go to both by default
+    uart, spi = load("uart.pasm", 0), load("spi_mode0.pasm", 0)
+    await h.write_regs(0x7F, [1])
+    await h.write_rows(0, uart.rows)
+    await h.write_regs(0x7F, [2])
+    await h.write_rows(0, spi.rows)
+    for e, role in ((1, "B"), (2, "MON"), (0, "A")):
+        await config_program(h, e, uart, 0, role, 30, pmode=3)
+    await _bank(h, 1)
+    assert await h.read_regs(0x7B, 1) == [1]
+    for k, role in ((1, "B"), (2, "MON"), (0, "A")):          # engines 5, 6, 4
+        await config_program(h, k, spi, 0, role, 6, pmode=1)
+    assert (await h.read_regs(0x20, 1)) == [ROLE["B"]]       # engine 5's role register
+    await _bank(h, 0)
+    assert (await h.read_regs(0x20, 1)) == [ROLE["B"]]       # engine 1's (UART B)
+    udata = [0x55, 0xA3, 0x00, 0x7E]
+    await h.push(0, udata)
+    await h.push(5, [0x11, 0xEE])
+    await h.push(4, [0x5A, 0xC3])
+    await h.write_regs(0x7E, [0b0111_0111])                  # all six on one clock
+    await ClockCycles(dut.clk, 12 * 35 * len(udata) + 400)
+    for e in (1, 2):
+        st = await h.status(e)
+        assert st["err_count"] == 0 and st["valid"] == len(udata), (e, st)
+        assert await h.pop(e, len(udata)) == udata, e
+    await _bank(h, 1)
+    for k in (0, 1, 2):
+        st = await h.status(k)
+        assert st["err_count"] == 0, (4 + k, st)
+    await _bank(h, 0)
+    assert await h.pop(5, 2) == [0x5A, 0xC3]
+    assert await h.pop(4, 2) == [0x11, 0xEE]
+    assert (await h.pop(6, 1))[0] in (0x5A, 0x11)             # sniffer stored the first frame
+
+
+@cocotb.test()
+async def test_eight_engines_driver_and_identify_8_guesses(dut):
+    """The MicroPython driver on the 8-engine chip: it reads the engine count (0xFE),
+    reaches engines 4-7 through the bank register, loads one image into both memories,
+    and runs a UART talker in block 0 with seven listeners at seven different baud
+    guesses spread over both blocks: only the listener at the right bit time is clean."""
+    h = await setup(dut)
+    pins = SimPins(dut, h)
+    true_p = 40
+    guesses = [16, 24, 32, 40, 52, 64, 80]                    # engines 1-7
+    data = [0x41, 0x5A, 0x96, 0x0F, 0xC3, 0x3C]
+
+    def body():
+        pe = drv.ProtoEmu(pins)
+        n = pe.neng
+        prog = drv_programs.PROGRAMS["uart"]
+        pe.load(prog, 0)                                      # both memories
+        for e, p in zip(range(1, 8), guesses):
+            pe.setup_engine(e, prog, 0, "MON", p, pin_mode=drv.PIN_LOOPBACK, run=False)
+        pe.setup_engine(0, prog, 0, "A", true_p, pin_mode=drv.PIN_LOOPBACK, run=False)
+        pe.push(0, data)
+        pe.start(0xFF)
+        pins.sleep_us(len(data) * 11 * (true_p + FL) * 1_000_000 // SIM_HZ + 20)
+        st = [pe.status(e) for e in range(1, 8)]
+        return n, st, pe.read_all(4)
+    n, st, got = await bridge(body)()
+    assert n == 8
+    clean = [p for p, s in zip(guesses, st) if s["err_count"] == 0 and s["valid"] == len(data)]
+    assert clean == [true_p], (clean, st)
+    assert got == data, got                                   # engine 4 = the guess of 40

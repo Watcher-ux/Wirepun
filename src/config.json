@@ -42,14 +42,16 @@
     "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
   },
 
-  "//": "lab-b: ONE 256x48 SRAM (sram0) holds the program image shared by both engines (fixed turns).",
+  "//": "lab-b 8-engine test branch: two 256x48 SRAMs, sram0 shared by engines 0-3 and sram1 by engines 4-7 (fixed turns each).",
+  "//": "sram1 sits 56 x 11.24 = 14 x 44.96 um to the right of sram0, so its power columns line up with the stripes too.",
   "//": "Macro views straight from the PDK (sg13cmos5l_sram is a link to sg13g2_sram).",
   "//": "The instance sits at the bottom left, flipped (FS) so that its pins (on its bottom edge) face up",
   "//": "towards the logic. x = 3.36 puts the macro's power columns right under the PDN stripes (defined by PDN_V* below).",
   "MACROS": {
     "RM_IHPSG13_1P_256x48_c2_bm_bist": {
       "instances": {
-        "sram0": { "location": [3.36, 3.78], "orientation": "FS" }
+        "sram0": { "location": [3.36, 3.78], "orientation": "FS" },
+        "sram1": { "location": [632.80, 3.78], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x48_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x48_c2_bm_bist.lef"],
@@ -64,7 +66,9 @@
   "//": "The SRAM has two supply rails (VDD!, VDDARRAY!) and one ground rail (VSS!).",
   "PDN_MACRO_CONNECTIONS": [
     "sram0 VPWR VGND VDD! VSS!",
-    "sram0 VPWR VGND VDDARRAY! VSS!"
+    "sram0 VPWR VGND VDDARRAY! VSS!",
+    "sram1 VPWR VGND VDD! VSS!",
+    "sram1 VPWR VGND VDDARRAY! VSS!"
   ],
 
   "//": "PDN: Skip connecting the SRAM by pdngen; it is powered by ExtendPowerStripes instead.",

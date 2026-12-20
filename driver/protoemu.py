@@ -31,8 +31,8 @@ PIN_OWN = 0        # engines 0, 2: uio[3:0]; engines 1, 3: uio[7:4]
 PIN_SHARED = 1     # uio[3:0] (engine 0's nibble), any engine
 PIN_SNIFF = 2      # ui_in[7:4], listen only
 PIN_LOOPBACK = 3   # internal bus, also visible on uo_out[7:4]
-NENG = 4
-FL = NENG + 1      # row fetch cycles: a row of period P lasts P + FL clocks
+NENG = 4           # engines on the main lab-b chip (the 8-engine test chip reads 8 at 0xFE)
+FL = 5             # row fetch cycles: a row of period P lasts P + FL clocks (5 on both chips)
 CHIP_ID = 0xB2
 
 # ctl codes whose target field is a row address (relocated by load()); ldc is an immediate
@@ -47,7 +47,29 @@ class ProtoEmu:
     def __init__(self, pins):
         self.pins = pins
         self._depth = None
+        self._neng = None
+        self.bank = 0             # engine bank last written to 0x7B (8-engine chip)
+        self._msel = 3            # program memories a row write goes to (0x7F, reset 3)
         pins.set(sck=0, cs=1, mosi=0)
+
+    @property
+    def neng(self):
+        """Number of engines: 0xFE on the 8-engine test chip; 4 on a chip that reads 0 there."""
+        if self._neng is None:
+            self._neng = self.read_regs(0xFE, 1)[0] or NENG
+        return self._neng
+
+    def _eng_addr(self, eng, base):
+        """Address of engine eng's registers (base 0x00) or status (base 0x80). Engines 4-7
+        (8-engine chip) are reached through the bank register 0x7B, written only when the
+        bank changes, so a 4-engine chip never sees it."""
+        if eng < 0 or eng > 7:
+            raise ProtoEmuError("engine out of range")
+        b = eng >> 2
+        if b != self.bank:
+            self.write_regs(0x7B, [b])
+            self.bank = b
+        return base + 0x20 * (eng & 3)
 
     @property
     def fifo_depth(self):
@@ -123,27 +145,28 @@ class ProtoEmu:
     def config(self, eng, role, p0, p1=1, p2=1, od=0, inv=0, lsb_first=0, errvec=0, entry=0,
                wdt=0, pin_mode=PIN_OWN, lane_offset=0, nrzi=0):
         """Write engine eng's 16 registers. This also stops the engine (register 13 = 0).
-        lane_offset k: lane i uses pad (i + k) mod 4 of the pin mode's group."""
+        lane_offset k: lane i uses pad (i + k) mod 4 of the pin mode's group.
+        nrzi: register 15, bits 3:0 NRZI lanes, bit 4 USB bit stuffing, bit 5 CRC16."""
         if isinstance(role, str):
             role = ROLES[role]
         regs = [role, p0 & 0xFF, p0 >> 8, p1 & 0xFF, p1 >> 8, p2 & 0xFF, p2 >> 8,
                 ((inv & 0xF) << 4) | (od & 0xF), lsb_first & 1, errvec, entry,
-                wdt & 0xFF, wdt >> 8, 0, (pin_mode & 3) | ((lane_offset & 3) << 2), nrzi & 0xF]
-        self.write_regs(0x20 * eng, regs)
+                wdt & 0xFF, wdt >> 8, 0, (pin_mode & 3) | ((lane_offset & 3) << 2), nrzi & 0x3F]
+        self.write_regs(self._eng_addr(eng, 0x00), regs)
 
     def run(self, eng, on=True):
-        self.write_regs(0x20 * eng + 13, [1 if on else 0])
+        self.write_regs(self._eng_addr(eng, 0x00) + 13, [1 if on else 0])
 
     def start(self, mask):
         """Start every engine whose bit is set in mask on the same clock (register 0x7E)."""
-        self.write_regs(0x7E, [mask & 0xF])
+        self.write_regs(0x7E, [mask & 0xFF])
 
     def stop_all(self):
-        for e in range(NENG):
+        for e in range(self.neng):
             self.run(e, False)
 
     def status(self, eng):
-        s = self.read_regs(0x80 + 0x20 * eng, 10)
+        s = self.read_regs(self._eng_addr(eng, 0x80), 10)
         return {"pc": s[0], "err_count": s[1], "valid": s[2],
                 "err_latched": s[3] >> 7, "err_code": (s[3] >> 5) & 3, "err_lane": (s[3] >> 2) & 7,
                 "halted": (s[3] >> 1) & 1, "rx_empty": s[3] & 1, "err_pc": s[4],
@@ -152,7 +175,7 @@ class ProtoEmu:
 
     def rx_level(self, eng):
         """Bytes waiting in engine eng's RX FIFO (one register read)."""
-        return self.read_regs(0x80 + 0x20 * eng + 8, 1)[0]
+        return self.read_regs(self._eng_addr(eng, 0x80) + 8, 1)[0]
 
     def read_all(self, eng, limit=256):
         """Pop every byte the RX FIFO holds: one level read, then one transfer for all of
@@ -173,16 +196,19 @@ class ProtoEmu:
         """Push data, waiting for room in the TX FIFO (by its level) between pushes."""
         data = list(data)
         while data:
-            room = self.fifo_depth - self.read_regs(0x80 + 0x20 * eng + 9, 1)[0]
+            room = self.fifo_depth - self.read_regs(self._eng_addr(eng, 0x80) + 9, 1)[0]
             if room > 0:
                 self.push(eng, data[:room])
                 data = data[room:]
 
     # ---------------- bridge, edit rule, probe ----------------
     def bridge(self, mask, edit=False):
-        """Bit e: bytes engine e receives go straight to engine (e+1) mod 4's TX FIFO.
-        edit=True applies the edit rule to them. Also clears the edit count."""
+        """Bit e: bytes engine e receives go straight to the next engine's TX FIFO, inside
+        its block of 4 ((e+1) mod 4; on the 8-engine chip bits 4-7 do the same in engines
+        4-7 through register 0x7D). edit=True applies the edit rule. Clears the edit count."""
         self.write_regs(0x7C, [(mask & 0xF) | (0x80 if edit else 0)])
+        if mask >> 4:
+            self.write_regs(0x7D, [(mask >> 4) & 0xF])
 
     def edit_rule(self, match, mask, replace):
         """A bridged byte d with (d & mask) == (match & mask) goes on as `replace`."""
@@ -201,9 +227,14 @@ class ProtoEmu:
         return {"edges": r[0], "shortest_gap": None if gap == 0xFFFF else gap}
 
     # ---------------- programs ----------------
-    def load(self, prog, base=0):
+    def load(self, prog, base=0, mem=None):
         """Write an assembled program (an entry of programs.PROGRAMS) at row `base`.
-        Jump targets are moved by `base`; counter immediates are not."""
+        Jump targets are moved by `base`; counter immediates are not. On the 8-engine chip
+        mem picks the program memory: 0 (engines 0-3), 1 (engines 4-7) or None (both)."""
+        msel = 3 if mem is None else 1 << mem
+        if msel != self._msel:
+            self.write_regs(0x7F, [msel])
+            self._msel = msel
         self.write_rows(base, relocate(prog["rows"], base))
         return base
 

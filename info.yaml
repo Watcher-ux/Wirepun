@@ -3,7 +3,7 @@ project:
   title:        "protoemu lab-b: shared-image protocol engines with edge tracking"
   author:       "Ansh Choubey"
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Two programmable protocol engines (talk, listen or check from one program) sharing one program image in an IHP 256x48 SRAM"
+  description:  "Four programmable protocol engines (talk, listen or check from one program) sharing one program image in an IHP 256x48 SRAM"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000 # Clock frequency in Hz (matches CLOCK_PERIOD 16.667 ns in src/config.json)
 
@@ -41,21 +41,21 @@ pinout:
   uo[0]: "MISO (host SPI)"
   uo[1]: "engine 0 error"
   uo[2]: "engine 1 error"
-  uo[3]: "halted"
+  uo[3]: "any engine halted"
   uo[4]: "loopback lane 0"
   uo[5]: "loopback lane 1"
   uo[6]: "loopback lane 2"
   uo[7]: "loopback lane 3"
 
   # Bidirectional pins
-  uio[0]: "engine 0 lane 0"
-  uio[1]: "engine 0 lane 1"
-  uio[2]: "engine 0 lane 2"
-  uio[3]: "engine 0 lane 3"
-  uio[4]: "engine 1 lane 0"
-  uio[5]: "engine 1 lane 1"
-  uio[6]: "engine 1 lane 2"
-  uio[7]: "engine 1 lane 3"
+  uio[0]: "even engines lane 0 (pin mode 0)"
+  uio[1]: "even engines lane 1"
+  uio[2]: "even engines lane 2"
+  uio[3]: "even engines lane 3"
+  uio[4]: "odd engines lane 0 (pin mode 0)"
+  uio[5]: "odd engines lane 1"
+  uio[6]: "odd engines lane 2"
+  uio[7]: "odd engines lane 3"
 
 # Do not change!
 yaml_version: 6

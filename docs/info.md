@@ -11,7 +11,7 @@ instant, so one program is a talker, a listener or a passive checker without
 changes.
 
 This is lab-b, one of two variants. It has four engines that share **one**
-program image (256 rows of 48 bits in one IHP SRAM macro; bit 40 is a readback bit). The memory serves the
+program image (256 rows of 48 bits in one IHP SRAM macro; bit 40 is a readback bit, bits 41-45 drive the USB helpers). The memory serves the
 engines in fixed turns, so every row fetch takes exactly 5 cycles whatever the
 other engines do. Listener rows can use `obs=track`: the engine re-centres its
 bit timing on every edge of the watched lane, so it stays locked to a sender
@@ -19,20 +19,23 @@ whose clock differs from its own (strategy N14).
 
 Ansh's three ideas are all in: programs that run both ways, several listeners
 at once with an edge probe that measures an unknown bit time, and an
-interposer that edits bytes as they cross the engine-to-engine bridge.
+interposer that edits bytes as they cross the engine-to-engine bridge. Each
+engine can also do USB low-speed bit stuffing and CRC5/CRC16 itself (send and
+listen; not a full USB device).
 
 ## How to test
 
 Talk to the chip over SPI mode 0 on `ui_in[0..2]` (SCK, CS_n, MOSI) and
 `uo_out[0]` (MISO), SCK at most clk/8. Write program rows with command 0x01
-(5 bytes a row) or 0x06 (6 bytes a row, for programs that use readback),
+(5 bytes a row) or 0x06 (6 bytes a row, for programs that use readback or the USB bits),
 registers with 0x02, push data with 0x04, read data with 0x05, read status with
 0x03. `test/test.py` does all of this from the assembler's output: a UART round
 trip between the two engines, SPI full duplex, and UART plus SPI at the same
 time on the pins.
 
 On the demo board, `driver/protoemu.py` (MicroPython, for the RP2350) does all of this;
-`driver/examples/uart_demo.py` runs a UART loopback and a UART on the uio pads.
+`driver/examples/uart_demo.py` runs a UART loopback and a UART on the uio pads, and
+`driver/examples/identify_demo.py` names an unknown UART, SPI or I2C signal on `ui_in[4..7]`.
 
 ## External hardware
 

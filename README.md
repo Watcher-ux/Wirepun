@@ -20,9 +20,9 @@ the same rows are a transmitter, a receiver and a protocol checker. See
 
 | | lab-b (this repo) | lab-c |
 |---|---|---|
-| Row width | 48-bit SRAM word: 40 bits + readback bit (Dec 19), 4 lanes | 48 bits, 6 lanes + readback bit |
+| Row width | 48-bit SRAM word: 40 bits + readback bit (Dec 19) + 5 USB bits (Dec 20), 4 lanes | 48 bits, 6 lanes + readback bit |
 | Engines | 4 | 4 |
-| Program memory | **one shared image**: one IHP 256x48 SRAM (41 bits used), fixed turns | one IHP 256x48 SRAM per engine |
+| Program memory | **one shared image**: one IHP 256x48 SRAM (46 bits used), fixed turns | one IHP 256x48 SRAM per engine |
 | Fetch | fixed turns, always NENG + 1 = 5 cycles per row with 4 engines | private port, always 2 cycles |
 | Listener timing | **`obs=track`: re-centre on every edge (N14)** | same (ported to lab-c Dec 17) |
 | Lane polarity | **per-lane polarity bit (N15): CPOL, inverted UART, active-high selects without new programs** | same (N15 in both) |
@@ -92,13 +92,13 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 |---|---|---|
 | B1 ISA spec | `ISA.md` (48-bit rows with readback, role tags, `obs=track`, lane offset) | 2, 7 |
 | B2 Listen semantics | engine roles; `obs=track` re-centres listeners on every edge (N14) | 2 |
-| B3 Reference model | replaced by the Verilog testbench (`test/tb_selfcheck.v`) | 8 |
+| B3 Reference model | replaced by the Verilog testbench (`test/tb_selfcheck.v`); since Dec 20 also `test/isa_ref.py`, a checker written from `ISA.md` alone and compared cycle by cycle with the chip on random programs (not part of the chip) | 8 |
 | B4 Assembler / toolchain | `asm/pasm.py`, `asm/isa.py`, `asm/gen_mem.py`; board side: `driver/protoemu.py` (RP2350 MicroPython driver, Dec 19), checked against the RTL in `test/test.py` | 7 |
 | B5 Engine RTL | `src/protoemu_engine.v`, `src/protoemu_cluster.v` (fixed turns), one shared IHP `RM_IHPSG13_1P_256x48` SRAM in `src/project.v` (`src/sram_bb.v`, power step from the Tiny Tapeout CMOS5L SRAM example), `src/protoemu_spi.v` loader, pin modes | 2, 6 |
 | D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
 | B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, I2C register read (`i2c_read`: repeated START, controller ACK/NACK; 100 kHz and 400 kHz measured in the testbench; `i2c_read_cs` waits out clock stretching), NRZ stream in `asm/programs/`; PS/2 both directions (`ps2_rx`, `ps2_tx`: device-made clock, 11-bit frames, request-to-send and ACK) written in the assembler only, no RTL change, odd parity made and checked on chip by parity rows (`parodd`/`pareven`, Dec 18), which also give UART 8E1/8O1 (`uart_8e1`) | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
-| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18-19): UART, SPI (both directions) and I2C round trips, an interposer round trip through the edit rule, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order, readback, lane offset; CI `formal` job | 8 |
+| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18-19): UART, SPI (both directions) and I2C round trips, an interposer round trip through the edit rule, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order, readback, lane offset, USB bit stuffing (P13, Dec 20); CI `formal` job | 8 |
 | C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
 | C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud`; one-call `driver/identify.py` (probe survey + 4 guesses at once) tested through the host pins on UART, SPI and I2C | 4 |
 | C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); since Dec 20 bit stuffing and CRC5/CRC16 in the engine too (register 15 bits 4-5, row bits 41-45, `asm/programs/usb_ls.pasm`, `test_usb_ls_*`, selfcheck, formal P13; ISA.md 3b) | 3 |
@@ -117,7 +117,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `src/protoemu_cluster.v` | NENG = 4 engines + one shared program memory, fixed turns; bridge and edit rule |
 | `src/protoemu_probe.v` | edge probe: counts edges and the shortest gap between them on one pin |
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
-| `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet) |
+| `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet), USB low speed (engine stuffing + CRC16 vs an independent decoder and reference talker), ideas 2 and 3, PS/2, I2C read and stretching, arbitration, 8E1, the single-row lemmas |
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
 | `test/isa_ref.py` | a checker, not part of the chip: the timing owner modelled from `ISA.md` alone, compared cycle by cycle with the chip on random programs (`RANDOM_PROGRAMS=n`) |
 | `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write and register read (+ clock stretching), NRZ stream, USB NRZI, USB low-speed packet with engine stuffing + CRC16 (`usb_ls`), PS/2 rx/tx |
@@ -128,20 +128,21 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `synth/` | yosys area estimate against the IHP SG13G2 liberty |
 | `ISA.md`, `NOTES.md`, `docs/info.md` | row format and timing; walkthrough and plan mapping; datasheet |
 
-## Numbers (Dec 13 2026, yosys + abc, typical corner, before placement)
+## Numbers
 
-* One engine: 1,675 cells, about 27,300 µm².
-* Whole top before the SRAM (2 engines, 64 x 40 flop image, SPI host, registers): 12,794 cells, about 300,300 µm².
-  With the SRAM (Dec 17): 5,297 cells, about 97,000 µm² of logic plus one 70,850 µm² macro
-  (about 168,000 µm², 14% of the 8x4 core); real placed numbers are in the gds run summary.
-* Four engines and ideas 1-3 (Dec 17): 10,504 cells, about 189,300 µm² of logic plus one
-  70,850 µm² macro (about 260,200 µm², 22% of the 8x4 core); one engine about 28,600 µm².
-* 8x4 tiles are about 1,000,000 µm², so this is about 30% before placement and routing.
+* Placed and routed (gds workflow, 8x4 tiles, 60 MHz, `CLOCK_PERIOD` 16.667 ns): 39.8%
+  utilization with the USB helpers (Dec 20, ff3ef16), 37.7% before them with 16-byte FIFOs;
+  no setup or hold violations in any corner.
+* One engine (yosys, slow corner, before placement, Dec 20): about 50,600 µm², of which the
+  USB helpers are about 3,400 µm². The SRAM macro is 70,850 µm². 8x4 tiles are about
+  1,000,000 µm².
+* History: Dec 13, 2 engines and a flop image, about 300,300 µm²; Dec 17, the SRAM and four
+  engines, 29.2% placed; Dec 19, 30.3%; Dec 20, 16-byte FIFOs, 37.7%; USB helpers, 39.8%.
 
 ## Status and open decisions
 
-* **Program memory (Dec 17): one IHP `RM_IHPSG13_1P_256x48_c2_bm_bist` SRAM shared by both
-  engines** (256 rows, 40 of 48 bits used, 70,850 µm²), hooked up the way the Tiny Tapeout
+* **Program memory (Dec 17): one IHP `RM_IHPSG13_1P_256x48_c2_bm_bist` SRAM shared by the
+  engines** (256 rows, 46 of 48 bits used since Dec 20, 70,850 µm²), hooked up the way the Tiny Tapeout
   example `TinyTapeout/ttihp-cmos5l-sram-example` does it: `src/sram_bb.v` black box, `MACROS`
   and `PDN_MACRO_CONNECTIONS` in `src/config.json`, `src/pdn_cfg.tcl`, and the
   `Project.ExtendPowerStripes` step (`librelane_plugin_sram_pdn.py`, `odb_stripes.py`).
@@ -150,15 +151,15 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
   that cycle and from a small hold register after it, so a row fetch takes NENG + 1 cycles,
   the same as the flop version: 3 with two engines, 5 with the four engines of Dec 17. The per-cycle work inside a row (drive or
   compare on every lane, shifts, counters, FIFO moves) never touches the memory, so it runs
-  at the full 60 MHz. Rows are written only while both engines are stopped; a row write while
-  either runs is ignored.
+  at the full 60 MHz. Rows are written only while every engine is stopped; a row write while
+  any runs is ignored.
 * `test/tb_selfcheck.v` runs the old flip-flop build as a twin in lockstep and compares every
-  output on every clock edge of every test (about 400,000 running cycles, 3 engines): the SRAM
-  build behaves identically, cycle for cycle.
+  output on every clock edge of every test (about 1.39 million running cycles, 4 engines, Dec 20):
+  the SRAM build behaves identically, cycle for cycle.
 * Clock: 60 MHz (`CLOCK_PERIOD` 16.667 ns), the board's clock.
-* Formal proofs (Dec 18): `formal/README.md`. Seven properties, all passing; six are
-  unbounded (k-induction), the UART round trip is bounded to one full frame for every
-  byte value and bit times of 9 to 13 cycles. Finding, fixed: if the host changed a lane's
+* Formal proofs (Dec 18-20): `formal/README.md`. Thirteen properties, all passing; nine are
+  unbounded (k-induction); the UART, SPI, I2C and interposer round trips are bounded to one
+  full transaction for every byte value at short bit times (P0 4 to 8). Finding, fixed: if the host changed a lane's
   open-drain bit while that lane was driven high, it stayed driven high until the lane's
   next drive. A one-gate fix on the drive enable closes it; the proof now leaves the
   open-drain mask free every cycle.

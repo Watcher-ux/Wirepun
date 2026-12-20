@@ -20,6 +20,7 @@ example from the OSS CAD Suite). CI runs the same in `.github/workflows/formal.y
 | P10 | **SPI round trip, both directions.** The 4-engine cluster runs `spi_mode0.pasm`: engine 0 controller, engine 1 peripheral, engine 2 sniffer, on one bus. For every pair of bytes (controller sends a, peripheral sends b: all 65,536 pairs) and every period P0 = 4 to 6 (SCK 3.3 to 2.7 MHz at 60 MHz), no engine raises an error, the controller stores b, the peripheral stores a and the sniffer's first byte is a. | `spi.sby`, `fv_spi.v` | bounded, 250 cycles (the slowest case finishes at cycle 225) |
 | P11 | **I2C round trip.** `i2c_write.pasm` on open-drain SCL and SDA: engine 0 controller, engine 1 target, engine 2 sniffer. For any address byte x and data byte y and P0 = 4 or 5: START, both bytes, each ACKed by the target, STOP, with no engine raising an error (the controller and the sniffer check every ACK and the framing); the target and the sniffer each store exactly x then y and nothing else; the controller counts one frame. | `i2c.sby`, `fv_i2c.v` | bounded, 680 cycles (slowest case finishes at cycle 623) |
 | P12 | **Interposer round trip (idea 3).** All four engines run the one `uart.pasm` image: engine 0 talks to engine 1 on one line, the bridge passes engine 1's byte through the edit rule to engine 2, which talks to engine 3 on a second line. For every byte d, every edit rule (match, mask, replacement, on or off) and P0 = 4 to 6, no engine raises an error and engine 3 receives exactly the rule's output (the replacement if the rule is on and the byte matches under the mask, else d), with the edit count 1 or 0 to match. | `interposer.sby`, `fv_interposer.v` | bounded, 280 cycles (slowest case finishes at cycle 230) |
+| P13 | **USB bit stuffing (Dec 20).** With stuffing on (register 15 bit 4), the engine's count of data 1s never passes six; in a stuff slot the owner drives a transition on every NRZI lane of the row; a stuff slot moves no FIFO byte. | `engine.sby`, engine block | unbounded, any program |
 
 Checks that the proofs bite (run by hand, Dec 18): a deliberately false assertion fails in
 each file; the round trip fails when the expected byte is changed; P6 fails with a
@@ -30,6 +31,13 @@ the input rotation is turned the wrong way.
 P10 and P11 fail when an engine sends bit 6 in place of bit 7; P12 fails when the bridge
 skips the edit rule. Each of P10-P12 has a `reach` task that must FAIL: it shows the bytes
 really arrive inside the depth, in the slowest case.
+
+Dec 20: P7 found two real bugs in the first USB version: a row with a hard CRC error, and a
+row whose extra `sta` store overflowed the RX FIFO while it also loaded a byte, changed the
+FIFO counts without moving the pointers. A hard CRC error, an overflow and a stuff slot now
+cancel the row's FIFO operations, and P7 passes. P8 now leaves out NRZI lanes in a stuff
+slot (the lane carries the stuffed transition there, not its constant). A cover for a stuff
+slot is past the cover depth (six bit rows first); `test_usb_ls_*` and the selfcheck reach it.
 
 Assumptions: host registers (role, periods, polarity masks, watchdog) stay constant while
 an engine runs, as the register map intends. The open-drain mask is left free every cycle:

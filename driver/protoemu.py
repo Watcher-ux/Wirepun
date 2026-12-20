@@ -123,12 +123,13 @@ class ProtoEmu:
     def config(self, eng, role, p0, p1=1, p2=1, od=0, inv=0, lsb_first=0, errvec=0, entry=0,
                wdt=0, pin_mode=PIN_OWN, lane_offset=0, nrzi=0):
         """Write engine eng's 16 registers. This also stops the engine (register 13 = 0).
-        lane_offset k: lane i uses pad (i + k) mod 4 of the pin mode's group."""
+        lane_offset k: lane i uses pad (i + k) mod 4 of the pin mode's group.
+        nrzi: register 15, bits 3:0 NRZI lanes, bit 4 USB bit stuffing, bit 5 CRC16."""
         if isinstance(role, str):
             role = ROLES[role]
         regs = [role, p0 & 0xFF, p0 >> 8, p1 & 0xFF, p1 >> 8, p2 & 0xFF, p2 >> 8,
                 ((inv & 0xF) << 4) | (od & 0xF), lsb_first & 1, errvec, entry,
-                wdt & 0xFF, wdt >> 8, 0, (pin_mode & 3) | ((lane_offset & 3) << 2), nrzi & 0xF]
+                wdt & 0xFF, wdt >> 8, 0, (pin_mode & 3) | ((lane_offset & 3) << 2), nrzi & 0x3F]
         self.write_regs(0x20 * eng, regs)
 
     def run(self, eng, on=True):

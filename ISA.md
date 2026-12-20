@@ -1,4 +1,4 @@
-# protoemu ISA, lab-b (v0.2: readback bit and lane offset)
+# protoemu ISA, lab-b (v0.3: readback bit, lane offset, USB helpers)
 
 Status: draft. The RTL (`src/protoemu_engine.v`) is the definition; `test/tb_selfcheck.v` checks it. Decisions that are yours are marked **OPEN**.
 
@@ -12,7 +12,7 @@ A program describes a protocol between two parties, **A** and **B**. Every lane 
 |---|---|---|
 | Lanes | 4 logical (L0-L3) | per engine: pin mode picks the pad group, lane offset rotates lanes over its 4 pads (section 5b) |
 | PC | 8 bits | 256 rows |
-| Row register | 48 bits (41 used) | current row, held for the whole row |
+| Row register | 48 bits (46 used) | current row, held for the whole row |
 | Timer / wait counter | 16 bits | row duration and watchdog |
 | Period registers | P0, P1, P2: 16 bits each; P3 fixed at 1 | per engine, not per program (strategy #6) |
 | Shift registers | SR_A, SR_B: 8 bits each | data belongs to the party that drives it |
@@ -21,7 +21,8 @@ A program describes a protocol between two parties, **A** and **B**. Every lane 
 | FIFOs | TX and RX, 16 x 8 bits each (flip-flops) | host side; depth is one parameter, `FIFO_AW` in `src/project.v` (depth = 2^FIFO_AW); levels readable |
 | Score counters | err_count, valid_count: 8 bits, saturating | strategy #7 |
 | Error latch | code(2), pc(8), tick(16), lane(3) | first error since clear (strategy #2) |
-| Config | role(2), od(4), inv(4), nrzi(4), lsb_first, errvec(8), entry(8), wdt(16) | host registers; `inv` = lane polarity (N15), `nrzi` = NRZI data lanes (N16) |
+| Config | role(2), od(4), inv(4), nrzi(4), usb(2), lsb_first, errvec(8), entry(8), wdt(16) | host registers; `inv` = lane polarity (N15), `nrzi` = NRZI data lanes (N16), `usb` = bit stuffing + CRC16 (section 3b) |
+| USB state | 1s counter (3), CRC (16), last observed bit | section 3b; reset by `run` low |
 
 Why two shift registers: in SPI both parties shift at the same time, and a sniffer wants both directions. Rule: a D lane owned by A always uses SR_A. In role A, SR_A shifts out and SR_B captures; in role B the reverse; in MON both capture. No direction bits are needed in the row.
 
@@ -63,7 +64,7 @@ Host register 15 bit 4 turns on bit stuffing and bit 5 picks CRC16 (else CRC5), 
 * **sta.** A store of SR_A that is not a FIFO op, so one row can load the sender's next byte (`ld.A`) and store the listener's finished byte at the same time; no gap between bytes.
 * **A hard CRC error, an RX overflow from `sta`, or a stuff slot cancel the row's FIFO operations** (no load, no store), so FIFO counts and pointers stay consistent (`formal/engine.sby` P7 found both cases on Dec 20; property P13 proves the stuffing rule: the 1s count never passes six and a stuff slot always drives a transition and moves no FIFO byte).
 
-Tests: `test_usb_ls_stuffing_and_crc_on_chip` (the line, sampled once per bit, equals an independent encoder bit for bit: SYNC, PID, stuffed data, CRC16, EOP), `test_usb_ls_receiver_checks_crc_and_stuffing` (a receiver at 3% clock offset: good packet stored, flipped CRC bit and missing stuffed bit caught), and the Verilog selfcheck (an independent decoder for 4 engine-made packets; a reference talker at 29 and 31 cycles a bit with good, bad-CRC and unstuffed packets). Cost: about 3,400 µm² per engine (yosys, slow corner, 16-byte FIFOs), no extra cycle; timing unchanged at 60 MHz in the engine-level check.
+Tests: `test_usb_ls_stuffing_and_crc_on_chip` (the line, sampled once per bit, equals an independent encoder bit for bit: SYNC, PID, stuffed data, CRC16, EOP), `test_usb_ls_receiver_checks_crc_and_stuffing` (a receiver at 3% clock offset: good packet stored, flipped CRC bit and missing stuffed bit caught), and the Verilog selfcheck (an independent decoder for 4 engine-made packets; a reference talker at 29 and 31 cycles a bit with good, bad-CRC and unstuffed packets). Cost: about 3,400 µm² per engine (yosys, slow corner, 16-byte FIFOs), no extra cycle; placed 39.8% (was 37.7%) with no setup or hold violations at 60 MHz.
 
 What this is not: a USB device stack. The engine does the line layer (SYNC, NRZI, stuffing, CRC, EOP) at low speed; the host still has to answer tokens with handshakes in time, which the bit-banged host can't do, so the demo is a sender and a sniffer/checker, not an enumerating device.
 
@@ -110,8 +111,9 @@ The last line matters: a listener only checks at a defined instant. Rows that ar
 
 ```
 label: lane=op@party ... [shift] [sync=lane:edge] [by=A|B] [t=P0|P1|P2|1]
-       [obs=edge|full|half] [ld.A|ld.B|st.A|st.B] [soft] [frame] [nowdt]
-       [jmp L | jnz c0,L | ldc c0,N | jf L | jnf L | halt | parodd | pareven]
+       [obs=edge|full|half|track] [ld.A|ld.B|st.A|st.B] [soft] [frame] [nowdt] [rb]
+       [crc] [crcout] [crcclr] [crcchk] [sta]
+       [jmp L | jnz c0,L | jnz c1,L | ldc c0,N | ldc c1,N | jf L | jnf L | halt | parodd | pareven]
 .lanes cs sck mosi miso     .opendrain scl sda     .bitorder lsb|msb
 .period P0 520              .errvec L              .errvec.A L
 ```
@@ -130,7 +132,7 @@ Example sizes: UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write with ACK 21
 ## 5b. lab-b specifics
 
 * Fetch latency is NENG + 1 (5 with the four engines of Dec 17): the engines share one program memory and take fixed turns (turn = cycle mod NENG). Each engine samples its row NENG + 1 cycles after its fetch starts, which always covers one full round, so timing never depends on the other engines.
-* The program memory is one IHP `RM_IHPSG13_1P_256x48` SRAM shared by the engines (256 rows, 41 of 48 bits used), read in fixed turns: fetch latency NENG + 1, the same as the earlier flip-flop image, cycle for cycle. Rows are written only while every engine is stopped: command 0x01 takes 5 bytes per row (bits 40-47 written as 0, so every older program and host script works unchanged), command 0x06 takes 6 bytes per row (all 48 bits, needed for `rb`). The assembler's driver picks 0x06 only when a program uses `rb`.
+* The program memory is one IHP `RM_IHPSG13_1P_256x48` SRAM shared by the engines (256 rows, 46 of 48 bits used), read in fixed turns: fetch latency NENG + 1, the same as the earlier flip-flop image, cycle for cycle. Rows are written only while every engine is stopped: command 0x01 takes 5 bytes per row (bits 40-47 written as 0, so every older program and host script works unchanged), command 0x06 takes 6 bytes per row (all 48 bits, needed for `rb` and the USB bits 41-45). The driver picks 0x06 only when a program uses a bit above 39.
 * `run` low holds an engine in its reset state and loads `entry`. Register 0x7E starts several engines on the same cycle (bit e = engine e).
 * Four engines: engine e's registers are at e*32 + 0..15 (address bits 6:5 pick the engine). FIFO commands take the engine in address bits 1:0. Pin mode 0 gives even engines `uio[3:0]` and odd engines `uio[7:4]`.
 * **Lane offset (Dec 19).** Register 14 = {lane offset[3:2], pin mode[1:0]}. With offset k, the engine's lane i uses pad lane (i + k) mod 4 of the pad group its pin mode picks, for driving and for reading. So one program image runs on any lanes: `uart.pasm` (written on lane 0) talks on `uio[5]` with offset 1. Offset 0 is exactly the old mapping. It is a 4-way rotate per engine, not a full crossbar.
@@ -139,11 +141,9 @@ Example sizes: UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write with ACK 21
 * **Edit rule (idea 3).** Registers 0x78 (m), 0x79 (k), 0x7A (r); bit 7 of 0x7C turns it on. A bridged byte `d` with `(d & k) == (m & k)` goes on as `r`; any other byte passes unchanged. 0xFB reads the number of edited bytes (saturates at 255); a write to 0x7C clears it. No added cycle. Interposer set-ups (programs only): UART one way = 2 engines (listener in pin mode 2 -> talker); UART full duplex = all 4 engines (0 -> 1 and 2 -> 3; the second pair runs the same `uart.pasm` with lane offset 1, so `uart_l1.pasm` is no longer needed); SPI controller -> target = 2 engines (`spi_mosi.pasm` as MON -> `spi_mode0.pasm` as A). The one edit rule applies to every bridged byte.
 * **Edge probe (idea 2).** Register 0x77 picks one of the 16 input pins (0-7 `uio_in`, 8-15 `ui_in`); a write also clears the probe. After a 3-flop synchronizer it counts edges (0xF8, saturates) and keeps the shortest gap between two edges in clock cycles (0xF9 low, 0xFA high, 0xFFFF before the second edge). For a UART that gap is one bit time. A write that changes the pad can count the old pad's level against the new one as an edge, so write the same pad a second time to clear it before measuring (`driver/identify.py` does). `driver/identify.py` uses the probe on `ui_in[4..7]`, then runs UART, SPI (modes 0-3: `spi_mosi.pasm`, `spi_mosi1.pasm`, CPOL from the polarity bit) and I2C (`i2c_sniff.pasm`, any transaction) guesses on all four engines in sniff mode and reads their counters.
 
-## 6. Multiple engines: pins and SRAM (sketch for phase 2)
+## 6. Multiple engines: pins and SRAM (as built)
 
-* **Pins.** Each engine's 4 lanes go through a pin map (5 bits per lane, to any of the 24 pads). Inputs are shared freely: any number of MON engines can watch the same pins. Outputs: each output pad has a small owner register naming the engine that may drive it, so two engines can never fight. On TT, only the 8 `uio` pads are bidirectional, so open-drain lanes (I2C) must map to `uio`; `ui_in` pads are good for sniff-only lanes and `uo_out` for push-pull outputs.
-* **SRAM.** One program image, shared. Each engine fetches only at row boundaries (one read per row, and rows last many cycles), so a single-port SRAM can serve several engines. **OPEN:** fixed time slots (fetch takes N cycles for every engine: deterministic) versus first-come arbitration (faster, but row timing then depends on what other engines do, which breaks cycle-exact round trips). I recommend fixed slots.
-* **Loopback.** An internal mux that ties engine A's outputs to engine B's inputs gives the on-silicon round-trip self-test (strategy #12).
+The Dec 13 sketch here (a per-lane pin map to any pad, owner registers per pad) was not built in lab-b; lab-c has the pin map. What lab-b has is in section 5b: fixed pad groups per pin mode (own nibble, shared `uio[3:0]`, sniff `ui_in[7:4]`, internal loopback bus), a per-engine lane offset, and a wired-AND rule where two engines share a pad (`formal/top.sby`). The SRAM question is settled: one shared single-port SRAM read in fixed turns (deterministic, FL = NENG + 1, `formal/cluster.sby`). The loopback mux is pin mode 3.
 
 ## 7. Host interface (as built)
 
@@ -162,9 +162,9 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 
 ## 8. Sizing
 
-* **One engine** (RTL as is, 4-deep FIFOs, no pin map or host logic): yosys maps it to **1,769 IHP SG13G2 cells, 265 flip-flops, about 28,500 µm²** of standard-cell area (typical corner, before placement and buffering).
-* **Program memory** must be an SRAM macro. 256 x 40 bits as flip-flops would be 10,240 flops, about 500,000 µm² for the flops alone, which is far more than the area budget. **OPEN:** which IHP SRAM macro (depth x width) is allowed in the TT IHP template, and its area. Checking that list decides whether rows stay at 40 bits or grow to 48 or 64.
-* Rough budget, if the "about 1K cells per tile" figure holds (32K cells for 8x4): 4 engines is about 7K cells, plus host SPI, register file, pin map and probe, maybe 4K more. That leaves room, so the macro size is the real constraint, not the engines. Treat these as estimates until a hardened TT run.
+* **One engine** (Dec 20, 16-byte FIFOs, USB helpers, no host logic): yosys maps it to about **50,600 µm²** of IHP SG13G2 standard cells at the slow corner (1.08 V, 125 °C), before placement; the USB helpers add about 3,400 µm² of it, parity about 790, readback about 180.
+* **Program memory**: one IHP `RM_IHPSG13_1P_256x48` SRAM macro, 70,850 µm², shared by the four engines.
+* **Placed** (gds workflow, 8x4 tiles, 60 MHz): 39.8% utilization at ff3ef16 (USB helpers; 37.7% before them, 16-byte FIFOs) with no setup or hold violations.
 
 ## 9. Constraints found while testing
 
@@ -181,11 +181,11 @@ Writing a program after fabrication is just writing rows: this is the post-fab p
 
 ## 10. Open decisions for Ansh
 
-1. Row width: decided, 48 (the IHP 256x48 SRAM); 41 bits used.
+1. Row width: decided, 48 (the IHP 256x48 SRAM); 46 bits used (40 + `rb` + 5 USB bits).
 2. FIFO depth: decided, 16 per direction (Dec 19); one parameter to change.
-3. Fixed-slot vs arbitrated SRAM fetch for several engines.
+3. Fixed-slot vs arbitrated SRAM fetch: decided, fixed turns (built, proved in `formal/cluster.sby`).
 4. Clock stretching for I2C: done on both sides (`i2c_read_cs.pasm`, `i2c_read_ts.pasm`).
 5. `readback` bit: done (row bit 40).
-6. Number of engines (2 to 4 looks affordable).
+6. Number of engines: 4 built (an 8-engine test branch is on hold).
 7. Whether MON should compare data against expected bytes in hardware, or leave data checking to the host.
 8. The "either" party tag from strategy #1 (see STRATEGIES.md: I propose dropping it).

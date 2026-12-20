@@ -1,4 +1,4 @@
-"""pasm: protoemu assembler (draft, ISA v0.1).
+"""pasm: protoemu assembler (ISA v0.3, see ISA.md).
 
 One row per line:   [label:] item item ... [; comment]
 Lane items:   <lane>=<op>@<party>   op: 0 1 D -   party: A B

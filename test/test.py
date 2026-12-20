@@ -1032,3 +1032,100 @@ async def test_identify_i2c_through_host_pins(dut):
     assert w["lines"] == {"scl": "ui_in[4]", "sda": "ui_in[5]"}, w
     assert w["errors"] == 0 and w["frames"] >= 8, w
     assert rep["confidence"] in ("high", "medium"), rep["confidence"]
+
+
+# ---------------- random programs against a reference model written from ISA.md ----------------
+import isa_ref  # noqa: E402  (test/isa_ref.py: a checker only, not part of the chip)
+
+N_RANDOM = int(os.environ.get("RANDOM_PROGRAMS", "10"))
+
+
+def _random_program(rng):
+    """Rows built by the bit table of ISA.md section 3 (not by the assembler), for role A as
+    timing owner. Fields the owner must ignore (sync, observer mode, soft, nowdt) are random
+    too, so the test also checks that they are ignored."""
+    n = rng.randrange(4, 17)
+    rows = []
+    for k in range(n):
+        lanes = 0
+        for i in range(4):
+            op = rng.choice([0, 0, 0, 1, 1, 2, 2, 3, 3, 3])
+            own = 1 if rng.random() < 0.15 and op != 3 else 0   # B owns constants only
+            lanes |= (op | own << 2) << (3 * i)
+        ld = rng.random() < 0.15
+        shift = 0 if ld else int(rng.random() < 0.4)
+        ctl = rng.choice([0] * 9 + [1] * 2 + [2, 3, 2, 3] + [4, 5, 4, 5] + [6, 7] + [9, 10]
+                         + [8] * (1 if rng.random() < 0.3 else 0))
+        if k == n - 1:
+            ctl = 1                                  # stay inside the program
+        tgt = rng.randrange(1, 11) if ctl in (4, 5) else rng.randrange(n)
+        w = (lanes | shift << 12 | rng.randrange(4) << 13 | rng.randrange(4) << 15
+             | rng.randrange(4) << 18 | rng.randrange(4) << 20 | (1 if ld else 0) << 22
+             | rng.randrange(2) << 25 | int(rng.random() < 0.2) << 26 | ctl << 27
+             | tgt << 31 | rng.randrange(2) << 39)
+        rows.append(w)
+    cfg = dict(p=(rng.randrange(1, 11), rng.randrange(1, 11), rng.randrange(1, 11)),
+               od=rng.randrange(16), inv=rng.randrange(16), nrzi=rng.randrange(16),
+               lsb_first=rng.randrange(2))
+    tx = [rng.randrange(256) for _ in range(16)]
+    return rows, cfg, tx
+
+
+@cocotb.test()
+async def test_random_programs_match_isa_reference(dut):
+    """Random programs on engine 0 (role A, loopback bus, so uo_out[7:4] shows its lanes and
+    uo_out[3] the halt flag) against test/isa_ref.py, a model written from ISA.md alone:
+    every program must give the model's pins, halt flag and error flag (uo_out[1]) on every
+    cycle, at one fixed start offset for all programs; when the program has halted or
+    stalled by the end, its frame and error counts must match too. RANDOM_PROGRAMS=n sets how
+    many (10 by default, so the gate-level run stays short)."""
+    h = await setup(dut)
+    rng = __import__("random").Random(2026)
+    cycles = 1200
+    offsets = None
+    frozen = 0
+    for prog in range(N_RANDOM):
+        rows, cfg, tx = _random_program(rng)
+        dut.rst_n.value = 0
+        await ClockCycles(dut.clk, 5)
+        dut.rst_n.value = 1
+        await ClockCycles(dut.clk, 5)
+        await h.write_rows(0, rows)
+        p0, p1, p2 = cfg["p"]
+        regs = [0, p0, 0, p1, 0, p2, 0, (cfg["inv"] << 4) | cfg["od"], cfg["lsb_first"],
+                0, 0, 0, 0, 0, 3, cfg["nrzi"]]
+        await h.write_regs(0, regs)
+        await h.push(0, tx)
+        got = []
+
+        async def sample():
+            for _ in range(cycles + 600):
+                await RisingEdge(dut.clk)
+                v = str(dut.uo_out.value)               # bit 7 first: lanes 3-0, halt, -, err
+                got.append(tuple(int(c) if c in "01" else 9 for c in v[0:5] + v[6]))
+        task = cocotb.start_soon(sample())
+        await h.run(0)
+        await task
+        model = isa_ref.Engine(rows, tx=tx, **cfg)
+        trace = model.run(cycles)
+        want = [tuple(reversed(t)) + (int(hl), int(er))
+                for t, hl, er in zip(trace, model.halt_trace, model.err_trace)]
+        ok = set(o for o in range(600) if got[o:o + cycles] == want)
+        if not ok:
+            first = min(range(600), key=lambda o: sum(a != b for a, b in zip(got[o:o + cycles], want)))
+            bad = [i for i, (a, b) in enumerate(zip(got[first:first + cycles], want)) if a != b][:5]
+            raise AssertionError("program %d: no start offset matches the model; best offset %d, "
+                                 "first differing cycles %s\\nrows %s\\ncfg %s\\nchip %s\\nmodel %s"
+                                 % (prog, first, bad, [hex(r) for r in rows], cfg,
+                                    [got[first + i] for i in bad], [want[i] for i in bad]))
+        offsets = ok if offsets is None else offsets & ok
+        assert offsets, "program %d matches, but at a start offset no other program used" % prog
+        if model.halted or model.stalled:            # counters frozen: compare them too
+            st = await h.status(0)
+            assert st["valid"] == model.valid, (prog, st, model.valid)
+            assert st["err_count"] == model.errors, (prog, st, model.errors)
+            frozen += 1
+    dut._log.info("%d random programs match the ISA.md model (pins, halt and error flags on "
+                  "every cycle; frame and error counts on the %d that halted or stalled), start "
+                  "offset %s cycles" % (N_RANDOM, frozen, sorted(offsets)[:3]))
+

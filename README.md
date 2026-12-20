@@ -119,6 +119,7 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
 | `src/protoemu_spi.v` | host SPI target (mode 0) |
 | `test/tb_selfcheck.v` | **pure-Verilog self-checking testbench** (`make selfcheck`): round trips, broken waveforms, watchdog, detector, single-row lemma, N14, N15 (SPI modes 0-3 vs an independent pin sniffer and reference controller), N16 (NRZI pair round trip at +-4%, independent NRZI talker, NRZ control, broken end of packet) |
 | `test/test.py`, `test/tb.v`, `test/Makefile` | template cocotb tests through the pins only (also run on the gate-level netlist) |
+| `test/isa_ref.py` | a checker, not part of the chip: the timing owner modelled from `ISA.md` alone, compared cycle by cycle with the chip on random programs (`RANDOM_PROGRAMS=n`) |
 | `asm/pasm.py`, `asm/isa.py`, `asm/programs/` | assembler and row encoding; UART (8N1, 8E1), SPI modes 0/1, I2C write and register read (+ clock stretching), NRZ stream, USB NRZI, PS/2 rx/tx |
 | `asm/gen_mem.py` → `test/programs/` | assembled programs as `.mem` files for the Verilog testbench |
 | `driver/protoemu.py`, `driver/programs.py`, `driver/examples/uart_demo.py` | MicroPython driver for the demo board's RP2350, the programs it loads, and a UART example (see below) |

@@ -79,6 +79,15 @@ The last line matters: a listener only checks at a defined instant. Rows that ar
 
 **FIFO stalls.** `ld.X` in role X with an empty TX FIFO holds the row end (outputs keep their values) until the host writes. `st.X` in any role other than X pushes SR_X to RX.
 
+**Details pinned down by the random cross-check (Dec 20).** `test/isa_ref.py` is a model of the timing owner written from this file alone; `test_random_programs_match_isa_reference` runs random rows on the chip and compares the pins, the halt flag and the error flag on every cycle. This file did not say the following, and the chip does exactly this:
+
+* Lane op `-` leaves the lane as it was (still driving the same level, or still released). A lane whose action belongs to the other party is released for the row. Before its first drive a lane is released.
+* The owner drives SR bit 7 (MSB first) or bit 0 (`lsb_first`); `shift` moves the register one place at row end. `ld.X` loads the register (and clears its parity flop) at row end.
+* `jnz` decrements the counter and jumps while the result is not 0 (`ldc c0,8` + `jnz c0` = 8 passes). `ldc` sets the counter at row end. `jf`/`jnf` test the flag of the last `soft` compare. `halt` stops the engine at the end of the row; the pins keep their levels.
+* The parity flop takes each bit as it is shifted out; a parity row drives XOR of those bits (`pareven`) or its inverse (`parodd`) and does not shift.
+* Drives are applied at EXEC cycle 0 and held through the next FETCH. The timing owner checks the other party's lanes at EXEC cycle P/2 and sees its own drives 2 cycles late (output register, then the synchronizer), so with P = 1 it still sees the previous row's levels. A check compares the logical level (pin XOR polarity on push-pull lanes).
+* A hard error ends the row at the sample cycle; the next FETCH (of `errvec`) starts on the next cycle.
+
 ## 5. Assembler syntax (`asm/pasm.py`)
 
 ```

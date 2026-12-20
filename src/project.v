@@ -46,7 +46,7 @@
  * Status (read only, 0x80 + 0x20*e): 0 pc, 1 err_count, 2 valid_count,
  *   3 {err_latched, err_code[1:0], err_lane[2:0], halted, rx_empty}, 4 err_pc,
  *   5-6 err_tick, 7 {tx_full, run}, 8 RX FIFO level, 9 TX FIFO level (bytes).  0xF8 probe edge count, 0xF9-0xFA probe shortest gap
- *   between edges in cycles (0xFFFF = fewer than 2 edges), 0xFB edit count, 0xFC FIFO depth (16 bytes, TX and RX per engine). 0xFF reads the
+ *   between edges in cycles (0xFFFF = fewer than 2 edges), 0xFB edit count, 0xFC FIFO depth (8 bytes on this test branch, TX and RX per engine). 0xFF reads the
  *   ID byte 0xB2.
  */
 
@@ -65,7 +65,7 @@ module tt_um_watcher_protoemu_b (
     localparam NENG = 8;              // 8-engine test branch: two blocks of NB
     localparam NB   = 4;              // engines per block (one SRAM each, fixed turns, FL = NB + 1)
     localparam DEPTH = 256, AW = 8;   // one shared IHP 256x48 SRAM (plan B5/D1)
-    localparam FIFO_AW = 4;           // TX and RX FIFO depth per engine = 2**FIFO_AW bytes (16), flip-flops;
+    localparam FIFO_AW = 3;           // TX and RX FIFO depth per engine = 2**FIFO_AW bytes (8 on this test branch: 16 placed at 81.8%), flip-flops;
                                       // everything else (levels, status, register 0xFC) follows it
 
     // ---------------- host SPI ----------------

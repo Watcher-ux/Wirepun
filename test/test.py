@@ -824,7 +824,8 @@ async def test_fifo_16_deep_with_levels(dut):
     read_all() takes them in one pop."""
     h = await setup(dut)
     pins = SimPins(dut, h)
-    data = [(i * 37 + 5) & 0xFF for i in range(16)]
+    D = 8                                             # 8-engine test branch: 8-byte FIFOs
+    data = [(i * 37 + 5) & 0xFF for i in range(D)]
 
     def body():
         pe = drv.ProtoEmu(pins)
@@ -837,7 +838,7 @@ async def test_fifo_16_deep_with_levels(dut):
         pe.push(0, data + [0xEE])                     # one more than fits
         before = pe.status(0)
         pe.start(0b0011)
-        pins.sleep_us(16 * 12 * 0.4 + 10)
+        pins.sleep_us(D * 12 * 0.4 + 10)
         after = pe.status(1)
         level = pe.rx_level(1)
         n_xfers = [0]
@@ -850,10 +851,10 @@ async def test_fifo_16_deep_with_levels(dut):
         got = pe.read_all(1)
         return depth, before, after, level, got, n_xfers[0]
     depth, before, after, level, got, n = await bridge(body)()
-    assert depth == 16
-    assert before["tx_level"] == 16 and before["tx_full"], before
-    assert after["err_count"] == 0 and after["valid"] == 16 and after["rx_level"] == 16, after
-    assert level == 16
+    assert depth == D
+    assert before["tx_level"] == D and before["tx_full"], before
+    assert after["err_count"] == 0 and after["valid"] == D and after["rx_level"] == D, after
+    assert level == D
     assert got == data, got
     assert n == 3, n                                  # level, pop 16, level = 0
 
@@ -1067,7 +1068,7 @@ def _random_program(rng):
     cfg = dict(p=(rng.randrange(1, 11), rng.randrange(1, 11), rng.randrange(1, 11)),
                od=rng.randrange(16), inv=rng.randrange(16), nrzi=rng.randrange(16),
                lsb_first=rng.randrange(2))
-    tx = [rng.randrange(256) for _ in range(16)]
+    tx = [rng.randrange(256) for _ in range(8)]      # 8-engine test branch: 8-byte FIFOs
     return rows, cfg, tx
 
 
@@ -1399,7 +1400,7 @@ async def test_eight_engines_two_memories(dut):
     controller, 5 peripheral, 6 sniffer), reached through the bank register (0x7B). Each
     block only works if it fetches its own memory."""
     h = await setup(dut)
-    assert await h.read_regs(0xFC, 4) == [16, 5, 8, 0xB2]    # FIFO depth, FL, engine count, ID
+    assert await h.read_regs(0xFC, 4) == [8, 5, 8, 0xB2]    # FIFO depth, FL, engine count, ID
     assert await h.read_regs(0x7F, 1) == [3]                 # row writes go to both by default
     uart, spi = load("uart.pasm", 0), load("spi_mode0.pasm", 0)
     await h.write_regs(0x7F, [1])

@@ -203,12 +203,16 @@ def _phase(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us):
     _setup(pe, 1, free + len(PROGRAMS["spi_mosi"]["rows"]), k1, off, gaps)
     pe.start(3)
     sleep_us(settle_us)
+    # restart both on one clock with empty FIFOs, so they capture the same frames even
+    # when a FIFO is small (8 bytes on the 8-engine test chip) and fills during the slice
+    pe.stop_all()
     pe.read_all(0)
     pe.read_all(1)
+    pe.start(3)
     sleep_us(slice_us)
+    pe.stop_all()
     b0 = pe.read_all(0, 16)
     b1 = pe.read_all(1, 16)
-    pe.stop_all()
     if not b0 or all(b in (0, 0xFF) for b in b0):
         return None, b0
     for sh in range(-12, 13):                # the two FIFOs are read at different times

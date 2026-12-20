@@ -1280,12 +1280,12 @@ def _usb_ls_line(pid, data, crc_bits=None, stuff=True):
 USB_P0 = 10                      # sim: a bit is P0 + FL = 15 clocks
 
 
-async def _usb_engine(h, eng, role, pmode, p0=USB_P0, lsh=0):
-    prog = load("usb_ls.pasm", 0)
+async def _usb_engine(h, eng, role, pmode, p0=USB_P0, lsh=0, prog_name="usb_ls.pasm", r15=0x33):
+    prog = load(prog_name, 0)
     ev = prog.role_errvec.get(role, prog.errvec)
     # reg 7 = {inv, od}: dm (lane 1) inverted; reg 15 = NRZI lanes 0, 1 + stuffing + CRC16
     regs = [ROLE[role], p0 & 0xFF, p0 >> 8, 1, 0, 1, 0, 0x20, int(prog.lsb_first), ev, 0, 0, 0,
-            0, pmode | (lsh << 2), 0x33]
+            0, pmode | (lsh << 2), r15]
     await h.write_regs(0x20 * eng, regs)
 
 
@@ -1382,3 +1382,167 @@ async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
         else:
             while not (await h.status(1))["rx_empty"]:
                 await h.pop(1, 1)
+
+
+# ---------------- gate-level coverage for programs tested only in the selfcheck (Dec 20) ----------------
+
+def _usb_crc5(bits):
+    """CRC5 of USB tokens as the spec writes it (reflected poly 0x14, init 0x1F, sent
+    inverted, LSB first): the 5 bits in transmission order."""
+    c = 0x1F
+    for b in bits:
+        c = (c >> 1) ^ 0x14 if (c ^ b) & 1 else c >> 1
+    c ^= 0x1F
+    return [(c >> i) & 1 for i in range(5)]
+
+
+def _usb_token_line(pid, addr, ep, crc_flip=0):
+    tok = [(addr >> i) & 1 for i in range(7)] + [(ep >> i) & 1 for i in range(4)]
+    crc = [b ^ ((crc_flip >> i) & 1) for i, b in enumerate(_usb_crc5(tok))]
+    bits = [(b >> i) & 1 for b in (0x80, pid) for i in range(8)] + tok + crc
+    out, ones = [], 0
+    for b in bits:
+        out.append(b)
+        ones = ones + 1 if b else 0
+        if ones == 6:
+            out.append(0)
+            ones = 0
+    lvl, line = 1, []
+    for b in out:
+        if b == 0:
+            lvl ^= 1
+        line.append("J" if lvl else "K")
+    return line + ["SE0", "SE0", "J"]
+
+
+@cocotb.test()
+async def test_usb_token_crc5_on_chip(dut):
+    """usb_token.pasm with the engine's USB helpers in CRC5 mode (register 15 = 0x13): an
+    IN token to address 0x7F, endpoint 5 (seven 1s in a row, so a stuffed bit falls
+    inside the token). The line, sampled once per bit, must equal an independent encoder
+    (CRC5 as the USB spec writes it); the receiver and the checker check the CRC5 on chip.
+    Then a token with one CRC5 bit flipped, driven on the sniff pads, must be caught at EOP."""
+    assert _usb_crc5([0] * 11) == [0, 1, 0, 0, 0]          # SETUP to address 0: CRC5 = 0x02
+    h = await setup(dut)
+    prog = load("usb_token.pasm", 0)
+    await h.write_rows(0, prog.rows)
+    for e, role in ((0, "A"), (1, "B"), (2, "MON")):
+        await _usb_engine(h, e, role, 3, prog_name="usb_token.pasm", r15=0x13)
+    pid, addr, ep = 0x69, 0x7F, 0x5
+    b1, b2 = addr | ((ep & 1) << 7), ep >> 1
+    await h.push(0, [0x80, pid, b1, b2])
+    trace = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            v = str(dut.uo_out.value)
+            trace.append((v[3], v[2]))
+    task = cocotb.start_soon(sample())
+    await h.write_regs(0x7E, [0b0111])
+    await ClockCycles(dut.clk, 1000)
+    task.cancel()
+    bit = USB_P0 + FL
+    want = _usb_token_line(pid, addr, ep)
+    start = next(i for i, (dp, dm) in enumerate(trace) if dp == "0" and dm == "1")
+    states = [{"10": "J", "01": "K", "00": "SE0"}.get(dp + dm, dp + dm)
+              for dp, dm in (trace[start + k * bit + bit // 2] for k in range(len(want)))]
+    assert states == want, (states, want)
+    assert len(want) == 8 + 8 + 11 + 5 + 1 + 3, "test data must cause one stuffed bit"
+    for e in (1, 2):
+        st = await h.status(e)
+        assert st["err_count"] == 0 and st["valid"] == 1, (e, st)
+        assert await h.pop(e, 3) == [pid, b1, ((b2 & 7) << 5) | (b1 >> 3)], e
+    # receiver on the sniff pads: good token, then one with a CRC5 bit flipped
+    await h.run(1, 0)
+    for flip, errs in ((0, 0), (0b00100, 1)):
+        await _usb_engine(h, 1, "B", 2, p0=25, prog_name="usb_token.pasm", r15=0x13)
+        h.ui = (h.ui & ~0x30) | 0x10
+        dut.ui_in.value = h.ui
+        await h.run(1, 1)
+        await ClockCycles(dut.clk, 100)
+        await _usb_send_pads(dut, h, _usb_token_line(pid, addr, ep, flip) + ["J"] * 4, 31)
+        await ClockCycles(dut.clk, 200)
+        st = await h.status(1)
+        assert st["err_count"] == errs, (flip, st)
+        if errs:
+            assert ((await h.read_regs(0x80 + 0x20 + 3, 1))[0] >> 2) & 7 == 7   # the CRC check
+        else:
+            assert await h.pop(1, 3) == [pid, b1, ((b2 & 7) << 5) | (b1 >> 3)]
+        await h.run(1, 0)
+
+
+@cocotb.test()
+async def test_i2c_read_and_target_stretch_on_pins(dut):
+    """I2C register read through the chip's own loopback bus (open drain): i2c_read.pasm with
+    engine 0 controller, 1 target, 2 sniffer (repeated START, ACK then NACK), then
+    i2c_read_ts.pasm where the engine target holds SCL low until the host pushes its data
+    bytes late; the controller waits by reading back its own SCL. Checked from the pins:
+    SCL (uo_out[4]) held low far longer than a bit while the target waits."""
+    h = await setup(dut)
+    P = 12
+    for name, late in (("i2c_read.pasm", False), ("i2c_read_ts.pasm", True)):
+        prog = load(name, 0)
+        await h.write_rows(0, prog.rows)
+        for e, role in ((1, "B"), (2, "MON"), (0, "A")):
+            await config_program(h, e, prog, 0, role, P, pmode=3, p1=P)
+        if not late:
+            await h.push(1, [0x5A, 0xC3])
+        await h.push(0, [0xA0, 0x10, 0xA1])
+        scl = []
+
+        async def watch():
+            while True:
+                await RisingEdge(dut.clk)
+                scl.append(str(dut.uo_out.value)[3])
+        task = cocotb.start_soon(watch())
+        await h.write_regs(0x7E, [0b0111])
+        if late:
+            await ClockCycles(dut.clk, 40 * (3 * (P + FL)))
+            await h.push(1, [0x5A])
+            await ClockCycles(dut.clk, 600)
+            await h.push(1, [0xC3])
+        await ClockCycles(dut.clk, 50 * (3 * (P + FL)) + 600)
+        task.cancel()
+        for e in (0, 1, 2):
+            st = await h.status(e)
+            assert st["err_count"] == 0, (name, e, st)
+        assert await h.pop(0, 2) == [0x5A, 0xC3], name
+        assert await h.pop(1, 3) == [0xA0, 0x10, 0xA1], name
+        if not late:
+            assert await h.pop(2, 5) == [0xA0, 0x10, 0xA1, 0x5A, 0xC3], name
+        longest, run = 0, 0
+        for v in scl:
+            run = run + 1 if v == "0" else 0
+            longest = max(longest, run)
+        if late:
+            assert longest > 500, (name, longest)         # the target stretched the clock
+        else:
+            assert longest < 3 * (P + FL), (name, longest)
+        await h.write_regs(0x7E, [0])
+
+
+@cocotb.test()
+async def test_ps2_both_directions_on_pins(dut):
+    """PS/2 through the chip's loopback bus (open drain CLK and DATA): ps2_rx.pasm (device ->
+    host, the device makes the clock) and ps2_tx.pasm (host -> device: request to send,
+    device clocks, ACK), engine 0 talker, 1 receiver, 2 sniffer; odd parity made and
+    checked on chip. Bytes with even and odd numbers of 1s."""
+    h = await setup(dut)
+    P = 20
+    data = [0x00, 0xA7, 0xFF]
+    for name in ("ps2_rx.pasm", "ps2_tx.pasm"):
+        prog = load(name, 0)
+        await h.write_rows(0, prog.rows)
+        for e, role in ((1, "B"), (2, "MON"), (0, "A")):
+            await config_program(h, e, prog, 0, role, P, pmode=3)
+        await h.push(0, data)
+        await h.write_regs(0x7E, [0b0111])
+        await ClockCycles(dut.clk, len(data) * 90 * (P + FL) + 600)
+        for e in (0, 1, 2):
+            st = await h.status(e)
+            assert st["err_count"] == 0, (name, e, st)
+        assert (await h.status(1))["valid"] == len(data), name
+        assert await h.pop(1, len(data)) == data, name
+        assert await h.pop(2, len(data)) == data, name
+        await h.write_regs(0x7E, [0])

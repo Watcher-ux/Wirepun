@@ -1,7 +1,8 @@
 /*
- * protoemu lab-b, 8-engine test branch: two unchanged 4-engine blocks, each sharing its
- * own program image (one SRAM per block, fixed turns of 4, FL = 5 as before), edge tracking, NRZI lanes, the engine-to-engine bridge with an edit rule
- * (interposer) and an edge-timing probe.
+ * protoemu lab-b, hybrid test branch: 4 engines in two blocks of 2, each block sharing
+ * its own program image (one SRAM per block, fixed turns of 2, FL = 3), edge tracking,
+ * NRZI lanes, the engine-to-engine bridge with an edit rule (interposer) and an
+ * edge-timing probe.
  * Copyright (c) 2026 Ansh Choubey
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -18,12 +19,12 @@
  *        40-47 written as 0).
  *   0x06 the same with 6 bytes per row (all 48 bits: bit 40 = readback, 41-45 USB crc,
  *        crcout, crcclr, crcchk, sta; 46-47 spare).
- *        Two images: one IHP 256x48 SRAM for engines 0-3 and one for engines 4-7. Register
+ *        Two images: one IHP 256x48 SRAM for engines 0-1 and one for engines 2-3. Register
  *        0x7F bits 1:0 pick which memories a row write goes to (reset 3 = both, so an
  *        older host loads the same image everywhere). Rows are written only while every
  *        engine is stopped; a row write while any engine runs is ignored.
  *   0x02 write registers from <addr>     0x03 read registers from <addr>
- *   0x04 push bytes to engine <addr> TX FIFO (engine 0-7 in address bits 2:0)
+ *   0x04 push bytes to engine <addr> TX FIFO (engine 0-3 in address bits 1:0)
  *   0x05 pop bytes from engine <addr> RX FIFO
  * Registers (engine e at 0x20*e): 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask[3:0], open-drain mask[3:0]},
  *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run,
@@ -37,13 +38,14 @@
  *   0x7C bridge mask (bit e: engine e's received bytes go straight into engine e+1's TX
  *   FIFO, mod 4) + bit 7 edit rule on (a bridged byte d with (d & mask) == (match & mask)
  *   goes out as the replacement byte); a write also clears the edit count,
- *   0x7E (write) run mask: bit e = run engine e, all 8 (starts several engines on the same cycle).
+ *   0x7E (write) run mask: bit e = run engine e (starts several engines on the same cycle).
  * Hybrid test branch (Dec 20): 4 engines in two blocks of 2, one SRAM per block, 2-way
  *   fixed turns (row fetch FL = 3 instead of 5). Same register map as main, plus 0x7F
  *   row-write memory mask (default both: the host loads one image into both SRAMs),
- *   0xFE engine count (4), 0xFD row fetch cycles (3). The bridge (0x7C) moves bytes only
- *   inside a block here (engine 0 <-> 1, 2 <-> 3): the interposer's 1 -> 2 bridge across
- *   the two memories is not wired yet. Built from the 8-engine branch's two-block glue.
+ *   0xFE engine count (4), 0xFD row fetch cycles (3). The bridge (0x7C) is the same ring
+ *   as main, engine e -> (e + 1) mod 4: 0 -> 1 and 2 -> 3 inside a block (the cluster's
+ *   own bridge), 1 -> 2 and 3 -> 0 across the two blocks (here in the top level, same
+ *   rules and edit rule). Built from the 8-engine branch's two-block glue.
  * Status (read only, 0x80 + 0x20*e): 0 pc, 1 err_count, 2 valid_count,
  *   3 {err_latched, err_code[1:0], err_lane[2:0], halted, rx_empty}, 4 err_pc,
  *   5-6 err_tick, 7 {tx_full, run}, 8 RX FIFO level, 9 TX FIFO level (bytes).  0xF8 probe edge count, 0xF9-0xFA probe shortest gap
@@ -183,11 +185,33 @@ module tt_um_watcher_protoemu_b (
     wire [NENG-1:0] tx_wr = (wr_stb && cmd == 8'h04) ? (8'b0000_0001 << addr[2:0]) : 8'b0;
     wire [NENG-1:0] rx_rd = (rd_stb && cmd == 8'h05) ? (8'b0000_0001 << addr[2:0]) : 8'b0;
 
-    // ---------------- two blocks: one IHP RM_IHPSG13_1P_256x48 + 4 engines each ----------------
-    // Each block is the 4-engine design unchanged: its SRAM either writes a loader row
-    // (every engine stopped, and its bit set in 0x7F) or reads the row of the engine whose
-    // turn it is (fixed turns of 4, FL = 5). Instance names sram0, sram1 are used in
-    // src/config.json.
+    // ---------------- two blocks: one IHP RM_IHPSG13_1P_256x48 + 2 engines each ----------------
+    // Each block is the cluster with NENG = 2: its SRAM either writes a loader row (every
+    // engine stopped, and its bit set in 0x7F) or reads the row of the engine whose turn it
+    // is (fixed turns of 2, FL = 3). Instance names sram0, sram1 are used in src/config.json.
+    //
+    // Bridge ring e -> (e + 1) mod 4. Inside a block the cluster does 0 -> 1 and 2 -> 3; its
+    // own 1 -> 0 and 3 -> 2 are masked off. 1 -> 2 and 3 -> 0 cross the blocks and are done
+    // here through the blocks' host FIFO ports, with the cluster's rules: one byte per cycle
+    // when the source has a byte and the sink has room; a host access to the source, or a
+    // host write into the sink's block (it shares the block's write data), takes the cycle
+    // and the bridge waits, so nothing is lost or doubled.
+    wire [NENG-1:0] bmask = {1'b0, bridge[2], 1'b0, bridge[0]};
+    wire xf1 = bridge[1] && !rx_empty[1] && !tx_full[2] && !(|tx_wr[3:2]) && !rx_rd[1];   // 1 -> 2
+    wire xf3 = bridge[3] && !rx_empty[3] && !tx_full[0] && !(|tx_wr[1:0]) && !rx_rd[3];   // 3 -> 0
+    wire [7:0] xs1 = rx_data[15:8], xs3 = rx_data[31:24];
+    wire xh1 = edit_en && ((xs1 & edit_k) == (edit_m & edit_k));
+    wire xh3 = edit_en && ((xs3 & edit_k) == (edit_m & edit_k));
+    wire [7:0] xd1 = xh1 ? edit_r : xs1, xd3 = xh3 ? edit_r : xs3;
+    wire [NENG-1:0] tx_wr_c = tx_wr | {1'b0, xf1, 1'b0, xf3};
+    wire [NENG-1:0] rx_rd_c = rx_rd | {xf3, 1'b0, xf1, 1'b0};
+    wire [15:0]     tx_dat_c = {xf1 ? xd1 : wr_data, xf3 ? xd3 : wr_data};    // block b: [b*8 +: 8]
+    reg  [7:0]      xcnt;                     // cross-block edits (saturates at 255)
+    wire [1:0]      xn = {1'b0, xf1 & xh1} + {1'b0, xf3 & xh3};
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n) xcnt <= 8'd0;
+        else if (edit_clr) xcnt <= 8'd0;
+        else if (xn != 2'd0) xcnt <= (xcnt > 8'd255 - {6'd0, xn}) ? 8'd255 : xcnt + {6'd0, xn};
     reg men_q;                                // macros enabled out of reset (registered)
     always @(posedge clk) men_q <= rst_n;
     wire [15:0]  prog_addr;                   // block b: [b*8 +: 8]
@@ -211,22 +235,22 @@ module tt_um_watcher_protoemu_b (
         protoemu_cluster #(.NENG(NB), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(FIFO_AW), .EXT_MEM(1)) cl (
             .clk(clk), .rst_n(rst_n), .mem_we(mem_we & msel[b]), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
             .prog_addr(prog_addr[b*8 +: 8]), .prog_data(sram_dout[b*48 +: 48]),
-            .bridge(bridge[b*NB +: NB]), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
+            .bridge(bmask[b*NB +: NB]), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
             .edit_clr(edit_clr), .edit_count(ecnts[b*8 +: 8]),
             .run(run[b*NB +: NB]), .role(role[b*NB*2 +: NB*2]), .p0(p0[b*NB*16 +: NB*16]), .p1(p1[b*NB*16 +: NB*16]),
             .p2(p2[b*NB*16 +: NB*16]), .wdt(wdt[b*NB*16 +: NB*16]), .od(od[b*NB*4 +: NB*4]), .inv(inv[b*NB*4 +: NB*4]),
             .nrzi(nrzi[b*NB*4 +: NB*4]), .usbcfg(usbcfg[b*NB*2 +: NB*2]),
             .lsb_first(lsb_first[b*NB +: NB]), .errvec(errvec[b*NB*8 +: NB*8]), .entry(entry[b*NB*8 +: NB*8]),
             .lane_in(lane_in[b*NB*4 +: NB*4]), .lane_val(lane_val[b*NB*4 +: NB*4]), .lane_oe(lane_oe[b*NB*4 +: NB*4]),
-            .tx_wr(tx_wr[b*NB +: NB]), .tx_data(wr_data), .tx_full(tx_full[b*NB +: NB]),
-            .rx_rd(rx_rd[b*NB +: NB]), .rx_data(rx_data[b*NB*8 +: NB*8]), .rx_empty(rx_empty[b*NB +: NB]),
+            .tx_wr(tx_wr_c[b*NB +: NB]), .tx_data(tx_dat_c[b*8 +: 8]), .tx_full(tx_full[b*NB +: NB]),
+            .rx_rd(rx_rd_c[b*NB +: NB]), .rx_data(rx_data[b*NB*8 +: NB*8]), .rx_empty(rx_empty[b*NB +: NB]),
             .tx_level(tx_level[b*NB*(FIFO_AW+1) +: NB*(FIFO_AW+1)]), .rx_level(rx_level[b*NB*(FIFO_AW+1) +: NB*(FIFO_AW+1)]),
             .pc(pc[b*NB*8 +: NB*8]), .err_count(err_count[b*NB*8 +: NB*8]), .valid_count(valid_count[b*NB*8 +: NB*8]),
             .err_pc(err_pc[b*NB*8 +: NB*8]), .err_latched(err_latched[b*NB +: NB]), .halted(halted[b*NB +: NB]),
             .err_code(err_code[b*NB*2 +: NB*2]), .err_tick(err_tick[b*NB*16 +: NB*16]), .err_lane(err_lane[b*NB*3 +: NB*3]));
     end endgenerate
-    wire [8:0] edit_sum = ecnts[7:0] + ecnts[15:8];
-    wire [7:0] edit_count = edit_sum[8] ? 8'hFF : edit_sum[7:0];   // both blocks, saturating
+    wire [9:0] edit_sum = {2'd0, ecnts[7:0]} + {2'd0, ecnts[15:8]} + {2'd0, xcnt};
+    wire [7:0] edit_count = |edit_sum[9:8] ? 8'hFF : edit_sum[7:0];   // both blocks + cross-block, saturating
 
     // ---------------- pins ----------------
     // pin mode: 0 own uio nibble (engines 0, 2: uio[3:0]; 1, 3: uio[7:4]), 1 engine 0's nibble (shared bus),

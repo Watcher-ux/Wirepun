@@ -29,7 +29,7 @@ except ImportError:                      # cocotb 2.1 keeps them in cocotb._brid
 
 PROG = os.path.join(ROOT, "asm", "programs")
 HALF = 8  # SCK half period in clk cycles (SCK = clk/16)
-FL = 5    # row fetch latency: 4 engines share one SRAM in fixed turns, FL = NENG + 1
+FL = 3    # row fetch latency (hybrid test branch: 2 engines per SRAM in fixed turns, FL = NB + 1)
 
 
 class Host:
@@ -344,6 +344,45 @@ async def test_interposer_edit_rule(dut):
 
 
 @cocotb.test()
+async def test_interposer_cross_block(dut):
+    """Hybrid branch: the bridge ring across the two memories. Engines 1 and 3 both
+    receive UART on pad ui_in[4] (pin mode 2); bridge bits 1 and 3 hand their bytes to
+    engine 2 (other block, sends on uio[0]) and engine 0 (other block, sends on uio[1],
+    lane offset 1). The edit rule replaces every 'A' with 'Z' on both paths."""
+    h = await setup(dut)
+    uart = load("uart.pasm", 0)
+    await h.write_rows(0, uart.rows)                 # both memories (0x7F reset = both)
+    await h.write_regs(0x78, [0x41, 0xFF, 0x5A])
+    await h.write_regs(0x7C, [0x8A])                 # bridge 1 -> 2 and 3 -> 0, edit on
+    h.ui |= 1 << 4
+    dut.ui_in.value = h.ui
+    tr2, tr0 = [], []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            v = int(dut.uio_in.value)
+            tr2.append(v & 1)
+            tr0.append((v >> 1) & 1)
+    cocotb.start_soon(sample())
+    await start_program(h, 2, uart, 0, "A", 30, pmode=0)
+    await start_program(h, 0, uart, 0, "A", 30, pmode=0, lsh=1)
+    await start_program(h, 1, uart, 0, "B", 30, pmode=2)
+    await start_program(h, 3, uart, 0, "B", 30, pmode=2)
+    await ClockCycles(dut.clk, 60)
+    data = [0x41, 0x42, 0x41, 0x7E]
+    await send_uart_pad(dut, h, 4, data, 30 + FL)
+    await ClockCycles(dut.clk, 12 * (30 + FL) + 200)
+    for e in range(4):
+        st = await h.status(e)
+        assert st["err_count"] == 0, (e, st)
+    want = [0x5A, 0x42, 0x5A, 0x7E]
+    assert decode_uart(tr2, 30 + FL) == want, ("1 -> 2", decode_uart(tr2, 30 + FL))
+    assert decode_uart(tr0, 30 + FL) == want, ("3 -> 0", decode_uart(tr0, 30 + FL))
+    assert await h.read_regs(0xFB, 1) == [4]          # edit count: 2 per path
+
+
+@cocotb.test()
 async def test_identify_unknown_baud(dut):
     """Idea 2, several listeners: a UART arrives on pad ui_in[4] at a bit time the chip is
     not told (47 cycles). The edge probe (0x77 = pad 12, ui_in[4]) measures the shortest
@@ -635,7 +674,7 @@ async def test_driver_programs_export_and_relocation(dut):
                 continue
             want = load(name + ".pasm", base).rows
             assert drv.relocate(p["rows"], base) == want, (name, base)
-    assert drv.period_for_baud(60_000_000, 115200) == 516
+    assert drv.period_for_baud(60_000_000, 115200) == 518   # round(60e6 / 115200) - FL = 521 - 3
 
 
 @cocotb.test()
@@ -1428,7 +1467,7 @@ async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
     h = await setup(dut)
     prog = load("usb_ls.pasm", 0)
     await h.write_rows(0, prog.rows)
-    bit = 31                                     # the engine's bit is 30 clocks (P0 = 25)
+    bit = 31                                     # the engine's bit is 30 clocks (P0 = 30 - FL)
     h.ui = (h.ui & ~0x30) | 0x10                 # idle J
     dut.ui_in.value = h.ui
     pid, data = 0x4B, [0xFE, 0x3F]               # DATA1; 0xFE 0x3F needs stuffing
@@ -1437,7 +1476,7 @@ async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
              ("no stuffing", _usb_ls_line(pid, data, stuff=False), None, (0, 1)))
     for name, line, errs, lanes in cases:
         await h.run(1, 0)
-        await _usb_engine(h, 1, "B", 2, p0=25)
+        await _usb_engine(h, 1, "B", 2, p0=30 - FL)
         await h.run(1, 1)
         await ClockCycles(dut.clk, 100)
         await _usb_send_pads(dut, h, line + ["J"] * 4, bit)
@@ -1530,7 +1569,7 @@ async def test_usb_token_crc5_on_chip(dut):
     # receiver on the sniff pads: good token, then one with a CRC5 bit flipped
     await h.run(1, 0)
     for flip, errs in ((0, 0), (0b00100, 1)):
-        await _usb_engine(h, 1, "B", 2, p0=25, prog_name="usb_token.pasm", r15=0x13)
+        await _usb_engine(h, 1, "B", 2, p0=30 - FL, prog_name="usb_token.pasm", r15=0x13)
         h.ui = (h.ui & ~0x30) | 0x10
         dut.ui_in.value = h.ui
         await h.run(1, 1)

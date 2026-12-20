@@ -1,8 +1,8 @@
 # Formal proofs for lab-b (SymbiYosys). Needs sby, yosys, yices, bitwuzla and abc,
 # e.g. from the OSS CAD Suite. `make` runs all of them; each prints PASS or FAIL.
-PROOFS = engine cluster top roundtrip spi i2c interposer
+PROOFS = engine cluster top roundtrip spi i2c interposer identify
 
-all: uart-check $(PROOFS)
+all: uart-check identify-check $(PROOFS)
 
 $(PROOFS):
 	sby -f $@.sby
@@ -15,4 +15,8 @@ uart-check:
 	    || { echo "formal/$$p.mem is out of date with test/programs/$$p.mem"; exit 1; }; \
 	done
 
-.PHONY: all uart-check $(PROOFS)
+# formal/identify.mem is the image driver/identify.py loads (P14): keep them in step
+identify-check:
+	@python3 gen_identify_mem.py --check
+
+.PHONY: all uart-check identify-check $(PROOFS)

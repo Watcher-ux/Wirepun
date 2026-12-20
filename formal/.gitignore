@@ -12,3 +12,7 @@ i2c/
 i2c_*/
 interposer/
 interposer_*/
+identify/
+identify_*/
+mut_*
+programs/

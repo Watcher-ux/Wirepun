@@ -1,0 +1,87 @@
+# P14 identify soundness: the listener of the true protocol never errs, counts its frame
+# and is ready for the next one at once (uart, spi, i2c: one frame from any ready state,
+# so any number of frames); the reach tasks show the end of the frame is reached; a wrong
+# guess can tie (uart_tie, spi_tie: witnesses that must be found), so the host reports
+# ties as ambiguous. See fv_identify.v.
+[tasks]
+uart
+uart_reach
+uart_tie
+spi
+spi_reach
+spi_tie
+i2c_s0
+i2c_s1
+i2c_s2
+i2c_s3
+i2c_s0_reach
+i2c_s1_reach
+i2c_s2_reach
+i2c_s3_reach
+
+[options]
+mode bmc
+uart: depth 190
+uart_reach: depth 190
+uart_tie: depth 220
+spi: depth 250
+spi_reach: depth 250
+spi_tie: depth 300
+i2c_s0: depth 660
+i2c_s1: depth 600
+i2c_s2: depth 740
+i2c_s3: depth 190
+i2c_s0_reach: depth 660
+i2c_s1_reach: depth 600
+i2c_s2_reach: depth 740
+i2c_s3_reach: depth 190
+uart_reach: expect fail
+uart_tie: expect fail
+spi_reach: expect fail
+spi_tie: expect fail
+i2c_s0_reach: expect fail
+i2c_s1_reach: expect fail
+i2c_s2_reach: expect fail
+i2c_s3_reach: expect fail
+uart_reach: aigsmt none
+uart_tie: aigsmt none
+spi_reach: aigsmt none
+spi_tie: aigsmt none
+i2c_s0_reach: aigsmt none
+i2c_s1_reach: aigsmt none
+i2c_s2_reach: aigsmt none
+i2c_s3_reach: aigsmt none
+multiclock off
+
+[engines]
+abc bmc3
+
+[script]
+read_verilog -formal protoemu_engine.v protoemu_cluster.v
+uart: read_verilog -formal -DIDF_UART fv_identify.v
+uart_reach: read_verilog -formal -DIDF_UART -DREACH fv_identify.v
+uart_tie: read_verilog -formal -DIDF_UART -DTIE fv_identify.v
+spi: read_verilog -formal -DIDF_SPI fv_identify.v
+spi_reach: read_verilog -formal -DIDF_SPI -DREACH fv_identify.v
+spi_tie: read_verilog -formal -DIDF_SPI -DTIE fv_identify.v
+i2c_s0: read_verilog -formal -DIDF_I2C -DI2C_SEG=0 fv_identify.v
+i2c_s0_reach: read_verilog -formal -DIDF_I2C -DI2C_SEG=0 -DREACH fv_identify.v
+i2c_s1: read_verilog -formal -DIDF_I2C -DI2C_SEG=1 fv_identify.v
+i2c_s1_reach: read_verilog -formal -DIDF_I2C -DI2C_SEG=1 -DREACH fv_identify.v
+i2c_s2: read_verilog -formal -DIDF_I2C -DI2C_SEG=2 fv_identify.v
+i2c_s2_reach: read_verilog -formal -DIDF_I2C -DI2C_SEG=2 -DREACH fv_identify.v
+i2c_s3: read_verilog -formal -DIDF_I2C -DI2C_SEG=3 fv_identify.v
+i2c_s3_reach: read_verilog -formal -DIDF_I2C -DI2C_SEG=3 -DREACH fv_identify.v
+prep -top fv_identify
+async2sync
+memory_map
+opt_clean
+techmap
+opt -fast
+setundef -zero
+
+[files]
+../src/protoemu_engine.v
+../src/protoemu_cluster.v
+fv_identify.v
+identify.mem

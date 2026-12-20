@@ -1034,6 +1034,80 @@ async def test_identify_i2c_through_host_pins(dut):
     assert rep["confidence"] in ("high", "medium"), rep["confidence"]
 
 
+@cocotb.test()
+async def test_identify_decide(dut):
+    """The host half of "never confidently wrong" (the chip half is formal P14): for a true
+    protocol on its lines, identify's rounds (with their early stop) and decide() are run on
+    made-up listener results. Whenever the true guess is clean (P14: it never errs) and saw
+    a frame, a confident answer (high or medium) names the true guess or its SPI clock-phase
+    twin, which _phase then settles from bytes. Every UART case and 30,000 random
+    others; plus _phase_rel on every byte pair: one byte not 00 or ff never fits both
+    phases at one alignment."""
+    rng = __import__("random").Random(14)
+    gaps = {k: 100 for k in range(4)}
+    truths = []
+    for k in range(4):
+        truths += [(("uart", k), [k]), (("uart_8e1", k), [k])]
+        for m in range(4):
+            truths += [(("spi%d" % m, k), [k, (k + 1) & 3, (k + 2) & 3]),
+                       (("spi%d" % m, k), [k, (k + 1) & 3])]          # MOSI never moves
+        truths.append((("i2c", k), [k, (k + 1) & 3]))
+    outcomes = [(1, 0), (0, 1), (0, 8), (0, 30)]                     # (errors, frames)
+    checked = confident = 0
+
+    def run(truth, act, outcome_of):
+        todo = identify._guesses(sorted(act), gaps)
+        assert truth in todo, (truth, act)
+        results = []
+        for i in range(0, len(todo), drv.NENG):
+            for g in todo[i:i + drv.NENG]:
+                e, f, rs = outcome_of(g)
+                results.append({"kind": g[0], "offset": g[1], "errors": e, "frames": f,
+                                "restarts": rs})
+            if identify._can_stop(results, todo[i + drv.NENG:], sorted(act), 8):
+                break
+        return identify.decide(results, sorted(act), 8)
+
+    def check(truth, act, outcome_of):
+        nonlocal checked, confident
+        w, conf, tied = run(truth, act, outcome_of)
+        checked += 1
+        if conf in ("high", "medium"):
+            confident += 1
+            ok = (w["kind"], w["offset"]) == truth or (
+                w["offset"] == truth[1] and identify._PHASE_TWIN.get(truth[0]) == w["kind"])
+            assert ok, (truth, act, w, conf, tied)
+
+    for truth, act in truths:
+        todo = identify._guesses(sorted(act), gaps)
+        others = [g for g in todo if g != truth]
+        if len(others) <= 3:                                         # UART: every case
+            for tf in (1, 8, 30):
+                for combo in __import__("itertools").product(outcomes, repeat=len(others)):
+                    table = dict(zip(others, combo))
+                    check(truth, act, lambda g: (0, tf, 0) if g == truth else table[g] + (0,))
+        for _ in range(30000 // len(truths)):
+            tf, tr = rng.choice((1, 8, 30)), rng.randrange(2)
+            table = {g: rng.choice(outcomes) + (rng.randrange(2),) for g in others}
+            check(truth, act, lambda g: (0, tf, tr) if g == truth else table[g])
+    dut._log.info("decide: %d cases, %d confident, all name the true guess" % (checked, confident))
+    assert confident > 1000                                          # the check isn't vacuous
+
+    for a in range(256):                                             # one-byte windows x 4
+        for b in range(256):
+            e, s_ = identify._phase_rel([a] * 4, [b] * 4)
+            if a not in (0, 0xFF):
+                assert not (e and s_), (a, b)
+    # the two phases' byte relations, on bytes from a CPHA 0 and a CPHA 1 bus
+    data = [rng.randrange(1, 255) for _ in range(12)]
+    cpha0 = [((d << 1) | rng.randrange(2)) & 0xFF for d in data]     # trailing sampler: next bit
+    assert identify._phase_rel(data, data) == (True, False)
+    assert identify._phase_rel(data, cpha0)[1]
+    assert identify._phase_rel(data[2:], data) == (True, False)      # read at other times
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())         # (no chip needed here)
+    await ClockCycles(dut.clk, 1)
+
+
 # ---------------- random programs against a reference model written from ISA.md ----------------
 import isa_ref  # noqa: E402  (test/isa_ref.py: a checker only, not part of the chip)
 

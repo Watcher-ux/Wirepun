@@ -98,7 +98,7 @@ Every piece of this repo maps to a step of the protoemu plan (the same plan as t
 | D1 Fits 8x4, 60 MHz? | `synth/`, gds workflow at 60 MHz (`CLOCK_PERIOD` 16.667 ns) with the SRAM macro | 6 |
 | B6 Programs | UART, SPI modes 0-3 (two programs + the SCK polarity bit, N15), I2C write, I2C register read (`i2c_read`: repeated START, controller ACK/NACK; 100 kHz and 400 kHz measured in the testbench; `i2c_read_cs` waits out clock stretching), NRZ stream in `asm/programs/`; PS/2 both directions (`ps2_rx`, `ps2_tx`: device-made clock, 11-bit frames, request-to-send and ACK) written in the assembler only, no RTL change, odd parity made and checked on chip by parity rows (`parodd`/`pareven`, Dec 18), which also give UART 8E1/8O1 (`uart_8e1`) | 1, 5, 7 |
 | B7 Round-trip tests | `test/tb_selfcheck.v` (`make selfcheck`), `test/test.py` | 8 |
-| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18-19): UART, SPI (both directions) and I2C round trips, an interposer round trip through the edit rule, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order, readback, lane offset, USB bit stuffing (P13, Dec 20); CI `formal` job | 8 |
+| B8 Formal + gate-level | gate-level: gds workflow `gl_test`; single-row lemma checked exhaustively in the testbench; SymbiYosys proofs in `formal/` (Dec 18-19): UART, SPI (both directions) and I2C round trips, an interposer round trip through the edit rule, no bus fights, one driver per pad, clean reset, row timing and watchdog, shared-memory fetch turns, FIFO order, readback, lane offset, USB bit stuffing (P13, Dec 20), identify never confidently wrong (P14, Dec 20); CI `formal` job | 8 |
 | C1 Engines share the pins | 4 engines, pin modes, UART and SPI at once in `test/test.py`; bridge (register 0x7C) | 5 |
 | C2 Identify unknown signals | idea 2: `src/protoemu_probe.v` edge probe; three listeners at three guesses from one image; unknown baud and UART/SPI/I2C tests in `make selfcheck` and `test_identify_unknown_baud`; one-call `driver/identify.py` (probe survey + 4 guesses at once) tested through the host pins on UART, SPI and I2C | 4 |
 | C3 USB helpers | N16 NRZI data lanes (register 15) + N14 clock tracking + N15 polarity = USB-shaped packets on a differential pair (`asm/programs/usb_nrzi.pasm`, `make selfcheck`, `test_nrzi_usb_pair`); since Dec 20 bit stuffing and CRC5/CRC16 in the engine too (register 15 bits 4-5, row bits 41-45, `asm/programs/usb_ls.pasm`, CRC5 tokens in `usb_token.pasm`, `test_usb_ls_*`, `test_usb_token_crc5_on_chip`, selfcheck, formal P13; ISA.md 3b) | 3 |
@@ -157,9 +157,10 @@ The layout is protoemu's, from the TT IHP template: `src/project.v` is the top, 
   output on every clock edge of every test (about 1.39 million running cycles, 4 engines, Dec 20):
   the SRAM build behaves identically, cycle for cycle.
 * Clock: 60 MHz (`CLOCK_PERIOD` 16.667 ns), the board's clock.
-* Formal proofs (Dec 18-20): `formal/README.md`. Thirteen properties, all passing; nine are
+* Formal proofs (Dec 18-20): `formal/README.md`. Fourteen properties, all passing; nine are
   unbounded (k-induction); the UART, SPI, I2C and interposer round trips are bounded to one
-  full transaction for every byte value at short bit times (P0 4 to 8). Finding, fixed: if the host changed a lane's
+  full transaction for every byte value at short bit times (P0 4 to 8), and P14 (identify's
+  true listener never errs) to one frame from any ready state. Finding, fixed: if the host changed a lane's
   open-drain bit while that lane was driven high, it stayed driven high until the lane's
   next drive. A one-gate fix on the drive enable closes it; the proof now leaves the
   open-drain mask free every cycle.
@@ -271,20 +272,51 @@ confidence: high
    transaction: writes of any length, repeated START, register reads ending in NACK.
    They run copies of the normal programs without RX stores, so they only count frames and
    errors and a slow host can't make a FIFO overflow. More guesses than engines run in rounds.
-3. **Decide.** A guess is clean when it has 8 frames and no error after settling (one late
-   resync error is forgiven once). The clean guess that explains the most active lines wins
-   (a UART listener on an SPI CS line can decode clean 0xFF bytes, but SPI explains CS and
-   SCK), then the most frames. Both SPI phases are clean on the same traffic, so the clock
-   phase comes from their bytes: each listener samples a few clocks after its edge, so on
-   CPHA 1 traffic (data changes on the leading edge) both capture the same bytes, while on
-   CPHA 0 traffic the trailing-edge listener gets every byte shifted by one bit. The winner runs once more with stores to capture its first
-   bytes. Confidence is high when no other protocol was clean, medium when a guess with
-   fewer lines was (UART on an I2C SCL line), low with few frames or a tie.
+3. **Decide.** A guess is clean when it has frames and no error after settling (one late
+   resync error is forgiven once). Clean guesses are ranked by how many active lines they
+   explain (a UART listener on an SPI CS line can decode clean bytes, but SPI explains CS
+   and SCK), then by frames. If another clean guess explains as many lines, the report says
+   `confidence: ambiguous` and lists it (`also fits: ...`) instead of picking one. That
+   covers other protocols, UART 8N1 against 8E1 (a byte with an odd number of 1s fits
+   both) and SPI on other lines. Both SPI phases are always clean on the same traffic, so
+   the clock phase comes from their bytes: each listener samples a few clocks after its
+   edge, so on CPHA 1 traffic (data changes on the leading edge) both capture the same
+   bytes, while on CPHA 0 traffic the trailing-edge listener gets every byte shifted left
+   by one bit. At one alignment both relations fit only if every byte is 00 or ff, so the
+   phase is named only when the bytes fit one relation and not the other; otherwise the
+   report says the phase is unknown. The winner runs once more with stores to capture its
+   first bytes. Confidence is high when no other protocol was clean, medium when a guess
+   with fewer lines was (UART on an I2C SCL line), low with fewer than 8 frames or an
+   unknown phase, ambiguous with a tie.
+
+**Never confidently wrong.** For the guesses identify runs, the chip never reports a wrong
+guess (protocol, framing or lines) as a clear winner: a wrong guess either logs errors or ties with the true
+one, and a tie is reported as ambiguous. Two halves make this: formal property P14
+(`formal/identify.sby`) proves on the RTL, running identify's own program image, that the
+listener of the true protocol never logs an error, counts every frame and is ready for the
+next one at once; `test_identify_decide` checks that the host rule then never names another
+guess with high or medium confidence (every UART case, 30,000 random ones, and the SPI
+phase rule on every byte pair). Scope, stated plainly: one protocol on the sniff pads, the
+listeners start while its lines are idle (identify waits before it counts; UART idles
+high, SPI CS high, I2C bus free), and the probe measured one bit time (UART) or the clock
+(SPI, I2C) in whole chip clocks. Traffic without a single-bit pulse (only 00 bytes, say)
+gives a wrong bit time, and then the true guess is not among those run. P14 is bounded to
+one frame from any ready state at fast rates (UART 9-11 clocks a bit, SPI near its top
+speed, I2C at 400 kHz timing), and the step to many frames is argued from that. The proof
+also found timing limits, now stated with it: at 9-11 clocks a bit the UART listener needs
+about 16 idle clocks after a stop bit (back-to-back frames at the top UART speed are
+missed), SPI needs CS high a little longer than half an SCK period between frames, and the
+I2C sniffer reads a repeated START correctly at 400 kHz timing but not at 1 MHz. Not "never wrong": an
+idle line, or a line that fits two guesses, gives no answer or an ambiguous one. The SPI
+phase rule rests on how the two listeners sample, which the cocotb tests check, not P14.
+Closest work we found: Brown and Pike (TACAS 2006) prove that 8N1 and biphase-mark
+receivers decode correctly under timing drift, the opposite direction. We have not found
+an identification or auto-baud scheme with a correctness proof of this kind.
 
 Limits: SPI with one byte per CS frame (MOSI only), UART 8N1/8E1 only, I2C up to 400 kHz
 (the sniffer watches SCL-high in rows of P0 + 5 clocks), and the lines in the pad order
 above. The SPI phase step needs bytes other than 00 and ff; if every byte is one of those
-the report says the phase couldn't be told and gives low confidence. The probe needs a few frames during its survey time
+(or the bytes fit both phases) the report says the phase is unknown and gives low confidence. The probe needs a few frames during its survey time
 (`survey_us`, 20 ms by default). After switching the probe to another pad, the driver
 clears it a second time, because the change from the old pad's level can count as an edge.
 Tested through the host pins in cocotb (UART; SPI in all four modes; I2C with random writes

@@ -16,13 +16,22 @@ Wire the unknown lines to ui_in[4..7] (pads 0-3 here). identify() then:
          is the SCK lane's polarity bit, so two programs cover the four modes
        I2C (SCL, SDA on two pads in a row): any length, repeated START, ACK and NACK
    Every engine counts clean frames and errors on chip. The host only reads the counts.
-3. Decide: a guess is clean when it has frames and no error after it settled (one late
-   resync error restarts its count once; it then needs min_frames clean frames in a row,
-   so a wrong guess that errs now and then doesn't pass). Among clean
-   guesses the one that explains the most active pads wins (a UART listener on an SPI CS
-   line can decode clean 0xFF bytes, but SPI explains CS and SCK both), then the most
-   frames. SPI modes with the same CPOL are both clean, so the clock phase comes from
-   their bytes instead (see _phase).
+3. Decide (decide() below): a guess is clean when it has frames and no error after it
+   settled (one late resync error restarts its count once). Clean guesses are ranked by
+   how many active pads they explain (a UART listener on an SPI CS line can decode clean
+   bytes, but SPI explains CS and SCK both), then by frames. If another clean guess
+   explains as many pads, the report says "ambiguous" and lists it, instead of picking
+   one: this covers different protocols, UART 8N1 against 8E1 (a byte with an odd number
+   of 1s fits both), and SPI on other lines. The two SPI clock phases on the same lines
+   are always both clean, so the phase comes from their bytes instead (see _phase), and
+   is reported as unknown when the bytes fit both phases.
+
+Never confidently wrong (formal/identify.sby, P14, plus test_identify_decide): the chip
+proves that the listener of the true protocol never logs an error, so if the true guess
+is among those identify runs and sees a frame, any other guess that is also clean ties
+with it or explains fewer pads, and a tie is reported as ambiguous. Scope: one protocol
+on the pads, listeners start while its lines are idle, and the probe saw one bit time
+(UART) or the clock (SPI, I2C); README.md (Identify an unknown signal) has the full statement.
 
 Same rules as protoemu.py: plain Python that MicroPython runs unchanged. The chip does
 the listening and checking; this file only picks guesses and reads counters.
@@ -187,13 +196,33 @@ def _capture(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us, keep_byte
     return got
 
 
+def _phase_rel(b0, b1):
+    """Which clock phase the two listeners' bytes fit. b0 is the leading-edge sampler's
+    (CPHA 0 listener), b1 the trailing-edge sampler's (CPHA 1 listener). On CPHA 1
+    traffic both sample the same bits, so b1 == b0. On CPHA 0 traffic the trailing
+    sampler sees the next bit, so b1 is b0 shifted left by one (its low bit unknown):
+    b1 >> 1 == b0 & 0x7f. At one alignment both fit only if every byte is 00 or ff, so a
+    window with any other byte fits at most one phase there. The FIFOs are read at
+    different times, so every alignment is tried; returns (fits CPHA 1, fits CPHA 0)."""
+    e = s = False
+    for sh in range(-12, 13):
+        x, y = (b0[sh:], b1) if sh >= 0 else (b0, b1[-sh:])
+        n = min(len(x), len(y))
+        if n < 4 or all(b in (0, 0xFF) for b in x[:n]):
+            continue
+        if x[:n] == y[:n]:
+            e = True
+        if all((y[i] >> 1) == (x[i] & 0x7F) for i in range(n)):
+            s = True
+    return e, s
+
+
 def _phase(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us):
     """SPI clock phase. Error counts can't tell CPHA 0 from 1 (both listeners see clean
-    8-bit frames), but their bytes can: each listener samples a few clocks after its edge.
-    On CPHA 1 traffic the data changes on the leading edge, so a leading-edge sampler
-    already sees the new bit and both listeners capture the same bytes. On CPHA 0 traffic
-    the data changes on the trailing edge, so the trailing-edge sampler gets every byte
-    shifted by one bit. Returns (kind, bytes) or (None, bytes) if the bytes can't tell."""
+    8-bit frames), but their bytes can: each listener samples a few clocks after its edge,
+    see _phase_rel. Returns (kind, bytes), or (None, bytes) when the bytes fit both phases
+    or neither (every byte 00 or ff, too few bytes, or no alignment): then the report says
+    the phase is unknown rather than guess."""
     k0 = kind if kind in ("spi0", "spi2") else _PHASE_TWIN[kind]   # CPHA 0 guess
     k1 = _PHASE_TWIN[k0]
     pe.stop_all()
@@ -209,14 +238,12 @@ def _phase(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us):
     b0 = pe.read_all(0, 16)
     b1 = pe.read_all(1, 16)
     pe.stop_all()
-    if not b0 or all(b in (0, 0xFF) for b in b0):
-        return None, b0
-    for sh in range(-12, 13):                # the two FIFOs are read at different times
-        x, y = (b0[sh:], b1) if sh >= 0 else (b0, b1[-sh:])
-        n = min(len(x), len(y))
-        if n >= 4 and x[:n] == y[:n]:
-            return k1, b1
-    return k0, b0
+    e, s = _phase_rel(b0, b1)
+    if e and not s:
+        return k1, b1
+    if s and not e:
+        return k0, b0
+    return None, b0
 
 
 def _rate(kind, off, gaps, clock_hz):
@@ -238,6 +265,58 @@ def _rate(kind, off, gaps, clock_hz):
             "measured": int(f + 0.5), "standard": False, "clocks": g}
 
 
+def _score(r, act):
+    cover = len([p for p in _pads_of(r["kind"], r["offset"]) if p in act])
+    return (cover, -r["restarts"], r["frames"])
+
+
+def _can_stop(results, rest, act, min_frames):
+    """Stop running rounds early: a clean guess with min_frames frames already explains
+    every active pad, and no guess still to run (rest) explains them all, so none of
+    those could tie with it or beat it."""
+    def full(kind, off):
+        return all(p in _pads_of(kind, off) for p in act)
+    return any(r["errors"] == 0 and r["frames"] >= min_frames and full(r["kind"], r["offset"])
+               for r in results) and not any(full(k, o) for k, o in rest)
+
+
+def decide(results, act, min_frames):
+    """The decision rule, kept apart so test_identify_decide can check it on every case.
+    results: the scoring results (kind, offset, errors, frames, restarts). Returns
+    (winner, confidence, tied): winner is the top clean guess or None; tied lists every
+    other clean guess that explains as many active pads, except the winner's SPI clock
+    phase twin on the same lines (told apart later by its bytes). confidence is
+    "ambiguous" when tied is not empty, "low" when the winner has fewer than min_frames
+    frames, "medium" when a clean guess of another protocol explains fewer pads, else
+    "high". So a wrong guess is named with high or medium confidence only if the true
+    guess was not run, saw no frame, or logged an error, and P14 proves it never errs."""
+    clean = [r for r in results if r["errors"] == 0 and r["frames"] > 0]
+    if not clean:
+        return None, "none", []
+    clean.sort(key=lambda r: _score(r, act), reverse=True)
+    w = clean[0]
+    top = _score(w, act)[0]
+    twin = _PHASE_TWIN.get(w["kind"])
+    tied = [r for r in clean[1:] if _score(r, act)[0] == top and
+            not (r["kind"] == twin and r["offset"] == w["offset"])]
+    if tied:
+        conf = "ambiguous"
+    elif w["frames"] < min_frames:
+        conf = "low"
+    elif any(_KINDS[r["kind"]][1] != _KINDS[w["kind"]][1] for r in clean[1:]):
+        conf = "medium"
+    else:
+        conf = "high"
+    return w, conf, tied
+
+
+def _desc(r):
+    k = _KINDS[r["kind"]]
+    lines = ", ".join("%s on %s" % (n, pad_name(p)) for n, p in
+                      zip(k[3], _pads_of(r["kind"], r["offset"])))
+    return "%s %s; %s" % (k[1], k[2].split(",")[0], lines)
+
+
 def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=None,
              min_frames=8, max_slices=16, keep_bytes=8, pads=(0, 1, 2, 3)):
     """Find what is on the sniff pads. Returns a report dict (see format_report).
@@ -251,7 +330,7 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
     gaps = {k: sv[k][1] for k in sv}
     act = [k for k in pads if sv[k][0] >= 4 and sv[k][1] is not None]
     rep = {"survey": sv, "active": act, "results": [], "winner": None,
-           "confidence": "none", "clock_hz": clock_hz}
+           "confidence": "none", "tied": [], "clock_hz": clock_hz}
     if not act:
         return rep
     unit = min(gaps[k] for k in act)
@@ -267,41 +346,29 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
         res = _run_round(pe, sleep_us, bases, todo[i:i + NENG], gaps, settle_us, slice_us,
                          min_frames, max_slices)
         rep["results"] += res
-        if any(r["errors"] == 0 and r["frames"] >= min_frames and
-               all(p in _pads_of(r["kind"], r["offset"]) for p in act) for r in res):
-            break                            # a clean guess already explains every line
-    clean = [r for r in rep["results"] if r["errors"] == 0 and r["frames"] > 0]
-    if not clean:
+        if _can_stop(rep["results"], todo[i + NENG:], act, min_frames):
+            break
+    w, conf, tied = decide(rep["results"], act, min_frames)
+    if w is None:
         return rep
-
-    def score(r):
-        cover = len([p for p in _pads_of(r["kind"], r["offset"]) if p in act])
-        return (cover, -r["restarts"], r["frames"])
-    clean.sort(key=score, reverse=True)
-    w = clean[0]
     kind = w["kind"]
     note = ""
     phase_bytes = None
+    clean = [r for r in rep["results"] if r["errors"] == 0 and r["frames"] > 0]
     twin = _PHASE_TWIN.get(kind)
     if twin and any(r["kind"] == twin and r["offset"] == w["offset"] for r in clean):
         k, phase_bytes = _phase(pe, sleep_us, free, kind, w["offset"], gaps, settle_us,
                                 slice_us)
         if k is None:
-            note = "clock phase (CPHA) not told apart: every byte was 00 or ff"
+            note = "clock phase (CPHA) unknown: the bytes fit both phases (or every byte was 00 or ff)"
         else:
             kind = k
             w = [r for r in clean if r["kind"] == k and r["offset"] == w["offset"]][0]
     prog, proto, framing, lines, _inv = _KINDS[kind]
-    rivals = [r for r in clean[1:] if score(r)[0] == score(w)[0] and
-              _KINDS[r["kind"]][1] != proto]
-    if w["frames"] < min_frames or note:
-        conf = "low"
-    elif rivals:
-        conf = "low"
-    elif len(clean) > 1 and any(_KINDS[r["kind"]][1] != proto for r in clean[1:]):
-        conf = "medium"
-    else:
-        conf = "high"
+    if note:
+        framing = "CPOL %d, clock phase unknown, 8 bits per CS frame" % (1 if _inv else 0)
+        if conf != "ambiguous":
+            conf = "low"
     if phase_bytes is not None:
         w["bytes"] = phase_bytes[:keep_bytes]
     elif keep_bytes:
@@ -314,6 +381,7 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
                      "frames": w["frames"], "errors": w["errors"], "bytes": w["bytes"],
                      "note": note}
     rep["confidence"] = conf
+    rep["tied"] = [_desc(r) for r in tied]
     return rep
 
 
@@ -344,6 +412,8 @@ def format_report(rep):
         if w.get("note"):
             out.append(w["note"])
         out.append("confidence: %s" % rep["confidence"])
+        for t in rep.get("tied", []):
+            out.append("  also fits: %s" % t)
     for x in rep["results"]:
         out.append("  guess %s at %s: %d frames, %d errors" % (
             _KINDS[x["kind"]][1] + " " + _KINDS[x["kind"]][2].split(" (")[0].split(",")[0],

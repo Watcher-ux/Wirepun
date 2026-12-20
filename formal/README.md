@@ -57,6 +57,14 @@ Plus is not). The first P14 version proved two whole frames per run and took hou
 one-frame form with the readiness check is the same claim for any number of frames and
 runs in minutes per task.
 
+Per-program checks (Dec 20, `prove_program.py`, not part of `make` or CI): for one pasm
+program, three bounded checks on the cluster with that program in memory: `free` (any
+pins and host: only declared lanes are driven, MON never drives), `pair` (A, B and MON on
+one bus: no error, round trip both ways, nothing extra stored, every transfer ends by a
+set cycle) and `reach` (must fail: the transfer completes). `make programs` runs every
+example; `make bad-programs` runs `bad_programs/*.pasm`, which must each fail. See
+"Checking a program before it runs" in the top README for results.
+
 Assumptions: host registers (role, periods, polarity masks, watchdog) stay constant while
 an engine runs, as the register map intends. The open-drain mask is left free every cycle:
 the first proof run with it free found that a mask written while a lane was driven high kept

@@ -6,6 +6,7 @@
 ; Role MON: passive sniffer, checks START/STOP framing and that every ACK is low.
 ; P0 = half SCL period - 1. No clock stretching in v0.1.
 ; Byte count comes from c1 (here 2: address byte + one data byte).
+; prove: bytes_a=2 p0=4-5 depth=700
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb

@@ -8,6 +8,7 @@
 ; an engine plays the target: in these rows SCL belongs to party B for the poll, and an
 ; engine target would not follow the controller's timing. Same FIFO use and periods as
 ; i2c_read.pasm.
+; prove: bytes_a=3 bytes_b=2 p0=4 depth=2000
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb

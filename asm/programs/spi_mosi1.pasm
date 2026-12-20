@@ -4,6 +4,7 @@
 ; polarity bit set (register 7 bit 5) it is a mode 3 listener. Used by driver/identify.py
 ; next to spi_mosi.pasm (modes 0 and 2) to tell the SPI mode of an unknown bus.
 ; Lanes cs sck mosi as in spi_mode1.pasm (lane 3 unused).
+; prove: roles=A,MON
 .lanes cs sck mosi
 .bitorder msb
 .period P0 9

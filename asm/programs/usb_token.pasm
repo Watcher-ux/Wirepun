@@ -6,6 +6,7 @@
 ;   last 3 token bits in bits 7:5 of the third byte (the shift register keeps going: the
 ;   low 5 bits are left over from the byte before). The CRC5 is checked on chip at EOP.
 ; Same row layout as usb_ls.pasm; only the token length and CRC width differ.
+; prove: reg15=0x13 inv=2 bytes_a=4 fix_a=0:0x80 b_from=1 check_b=2 p0=4 depth=480
 .lanes dp dm
 .bitorder lsb
 .period P0 35

@@ -324,6 +324,61 @@ of 1-4 bytes and register reads; each named correctly, and the captured bytes ma
 device sent); the driver code also
 runs in MicroPython (WebAssembly build). Not tested on a board yet.
 
+## Checking a program before it runs
+
+`python3 formal/prove_program.py asm/programs/uart.pasm` (or `cd formal && make programs`
+for every example) assembles the program and runs three SymbiYosys checks of it on the
+chip's own RTL: the 4-engine cluster with its shared program memory, the program in it,
+one engine per role.
+
+* **free:** each engine (role A, role B and a MON listener) gets its own free pins and a
+  free host (FIFO writes and reads at any time). For every input, no engine drives a lane
+  the program did not declare with `.lanes`, and the MON engine never drives.
+* **pair:** A and B share a pulled-up bus with MON listening; the host preloads bytes of
+  any value and empties the RX FIFOs. No engine raises an error (the roles agree on the
+  wire; no watchdog timeout; no RX overflow), B stores exactly A's bytes in order and A
+  exactly B's, nothing more (so a host that empties its FIFO once per transfer never sees
+  it overrun), and every transfer has ended by a set cycle, for every byte value and
+  period in range (no stall). A TX FIFO can't underrun: `ld` waits for the host.
+* **reach:** must fail, which shows the transfer really completes inside the check.
+
+Settings that a program needs (bytes per side, periods, register 15 for USB) go in a
+comment line of the program, `; prove: ...`, so its rows don't change. The checks are
+bounded (one or two bytes per side at short bit times), not proofs for every period.
+`make bad-programs` runs four deliberately broken programs in `formal/bad_programs/`,
+and each fails at the check it should: a stray drive on an undeclared lane (free and
+pair), 7 data bits on both sides (round trip), a receiver that stores after every bit
+(more bytes stored than sent), and a receiver that waits for an edge that never comes
+(no stall). Closest work we found: PLCverif (CERN), which model-checks PLC programs, and
+CoVerIf, which checks FPGA interface code; this is the same idea for a programmable
+protocol engine's own programs.
+
+All 22 example programs pass (`make programs`; free and pair pass, reach fails as it
+must). P0 is the period the check lets vary, so a bit lasts P0 + 5 clocks. They are
+not part of CI: the longest (the I2C reads, 2000 cycles deep) take 40-60 minutes each.
+
+| Programs | Roles | Host bytes (A, B) | P0 | Result |
+|---|---|---|---|---|
+| uart, uart_8e1, uart_full, uart_l1 | A, B, MON | 1, 0 | 4-6 | pass |
+| spi_mode0, spi_mode1 | A, B, MON | 1, 1 | 4-6 | pass |
+| spi_mosi, spi_mosi1 | A, MON | 0, 0 | 4-6 | pass |
+| stream, stream_full | A, B, MON | 2, 0 (B may store more after A stops) | 4-6 | pass |
+| arb | A, B, MON | 1, 0 | 4-6 | pass |
+| i2c_write | A, B, MON | 2, 0 | 4-5 | pass |
+| i2c_read, i2c_read_cs, i2c_read_ts | A, B, MON | 3, 2 | 4 | pass |
+| i2c_sniff, i2c_stretch | A, B, MON | 0, 0 | 4-6 | pass |
+| ps2_rx | A, B, MON | 1, 0 | 4-5 | pass |
+| ps2_tx | A, B, MON | 1, 0 | 20 | pass |
+| usb_nrzi | A, B, MON | 3, 0 | 4 | pass |
+| usb_token, usb_ls | A, B, MON | 4, 0 (first byte fixed 0x80, the sync) | 4 | pass |
+
+Two things the checks showed. ps2_tx fails at P0 = 4-6: the device's row samples the
+host's bit at P/2, before the host has changed it, so the pair disagrees at very short
+bit times. Real PS/2 runs at 10-16.7 kHz (P0 in the thousands at 60 MHz), so it is
+checked at P0 = 20. And i2c_read_cs passes with an engine as the target at P0 = 4,
+although its header suggests i2c_read for that case; at that period the check found no
+disagreement.
+
 ## AI use
 
 Drafted with Claude (Anthropic) from Ansh's design notes and strategy log: RTL,

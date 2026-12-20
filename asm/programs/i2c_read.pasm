@@ -13,6 +13,7 @@
 ; I2C needs low >= 4.7 / 1.3 us and high >= 4.0 / 0.6 us at 100 / 400 kHz (60 MHz clock).
 ; N (bytes to read) is the immediate of `ldc c1` in the row marked N below.
 ; No clock stretching: see i2c_read_cs.pasm for a controller that waits for it.
+; prove: bytes_a=3 bytes_b=2 p0=4 depth=1400
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb

@@ -7,6 +7,7 @@
 ; 2. The controller's wait rows read back its own released SCL (rb) instead of handing
 ;    SCL to party B, so an engine target and an outside target are treated the same.
 ; Roles: A = controller, B = target, MON = sniffer.
+; prove: bytes_a=3 bytes_b=2 p0=4 depth=2000
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb

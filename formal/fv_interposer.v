@@ -46,7 +46,7 @@ module fv_interposer (input wire clk);
         .prog_addr(prog_addr), .prog_data(prog_data),
         .run(run), .role({2'd1, 2'd0, 2'd1, 2'd0}),
         .p0({4{P}}), .p1({4{P}}), .p2({4{P}}), .wdt({4{16'd4000}}),
-        .od(16'd0), .inv(16'd0), .nrzi(16'd0), .lsb_first(4'hF), .errvec(32'd0), .entry(32'd0),
+        .od(16'd0), .inv(16'd0), .nrzi(16'd0), .usbcfg(8'd0), .lsb_first(4'hF), .errvec(32'd0), .entry(32'd0),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
         .bridge(4'b0010), .edit_en(en), .edit_m(m), .edit_k(k), .edit_r(r),
         .edit_clr(1'b0), .edit_count(edit_count),

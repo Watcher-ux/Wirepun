@@ -12,6 +12,7 @@ module fv_cluster (input wire clk);
     (* anyseq *) wire [NENG*2-1:0] role;
     (* anyseq *) wire [NENG*16-1:0] p0, p1, p2, wdt;
     (* anyseq *) wire [NENG*4-1:0] od, inv, nrzi, lane_in;
+    (* anyseq *) wire [NENG*2-1:0] usbcfg;
     (* anyseq *) wire [NENG*8-1:0] errvec, entry;
     (* anyseq *) wire [47:0] prog_data;
     (* anyseq *) wire [7:0] tx_data, edit_m, edit_k, edit_r;
@@ -24,7 +25,7 @@ module fv_cluster (input wire clk);
     protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
         .prog_addr(prog_addr), .prog_data(prog_data), .run(run), .role(role),
-        .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
+        .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi), .usbcfg(usbcfg),
         .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),

@@ -7,6 +7,7 @@ module protoemu_engine #(parameter FIFO_AW = 2, parameter FL = 2) (
     input  wire [1:0]  role,
     input  wire [15:0] p0, p1, p2,
     input  wire [3:0]  od, inv, nrzi,
+    input  wire [1:0]  usbcfg,
     input  wire        lsb_first,
     input  wire [7:0]  errvec, entry,
     input  wire [15:0] wdt,

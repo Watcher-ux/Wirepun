@@ -16,7 +16,8 @@
  * Host commands (byte 0 = command, byte 1 = address, then data):
  *   0x01 write program rows from row <addr>, 5 bytes per row, little-endian (row bits
  *        40-47 written as 0).
- *   0x06 the same with 6 bytes per row (all 48 bits: bit 40 = readback, 41-47 spare).
+ *   0x06 the same with 6 bytes per row (all 48 bits: bit 40 = readback, 41-45 USB crc,
+ *        crcout, crcclr, crcchk, sta; 46-47 spare).
  *        The image is one IHP 256x48 SRAM shared by all engines (rows 0-255), so rows
  *        are written only while every engine is stopped; a row write while any
  *        engine runs is ignored.
@@ -28,6 +29,7 @@
  *   14 {lane offset[3:2], pin mode[1:0]} (lane offset k: the engine's lane i uses pad lane
  *   (i + k) mod 4 of its pad group, both directions),
  *   15 NRZI lane mask[3:0] (N16: D ops on these push-pull lanes are NRZI-coded both ways).
+ *      bit 4: USB bit stuffing on NRZI lanes; bit 5: CRC16 (else CRC5) for row bits 41-44.
  *   Engines sharing a pad combine as a wired-AND: low wins, never a short.
  * Global registers: 0x77 probe pad (0-7 uio, 8-15 ui_in; a write also clears the probe),
  *   0x78, 0x79, 0x7A edit rule match byte, compare mask, replacement byte,
@@ -135,6 +137,7 @@ module tt_um_watcher_protoemu_b (
     wire [NENG*2-1:0]  role;
     wire [NENG*16-1:0] p0, p1, p2, wdt;
     wire [NENG*4-1:0]  od, inv, nrzi;
+    wire [NENG*2-1:0]  usbcfg;
     wire [NENG*8-1:0]  errvec, entry;
     wire [NENG*2-1:0]  pmode, lsh;
     genvar g;
@@ -153,6 +156,7 @@ module tt_um_watcher_protoemu_b (
         assign pmode[g*2 +: 2]   = cfg[g*16+14][1:0];
         assign lsh[g*2 +: 2]     = cfg[g*16+14][3:2];  // lane offset
         assign nrzi[g*4 +: 4]    = cfg[g*16+15][3:0];  // N16 NRZI data lanes
+        assign usbcfg[g*2 +: 2]  = cfg[g*16+15][5:4];  // USB helpers: [4] bit stuffing, [5] CRC16
     end endgenerate
 
     wire [NENG*4-1:0] lane_val, lane_oe;
@@ -190,7 +194,7 @@ module tt_um_watcher_protoemu_b (
         .prog_addr(prog_addr), .prog_data(sram_dout),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
         .edit_clr(edit_clr), .edit_count(edit_count),
-        .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
+        .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi), .usbcfg(usbcfg),
         .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
         .tx_wr(tx_wr), .tx_data(wr_data), .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data),

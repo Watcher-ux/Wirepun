@@ -20,6 +20,9 @@
 //   N16 (lab-b)   NRZI data lanes: USB-shaped packets on a differential pair (NRZI + N15 polarity),
 //                 A->B round trip with clock mismatch, an independent reference NRZI talker,
 //                 an NRZ control that must fail, a broken end of packet (plan C3; checklist 3, 8)
+//   USB LS (lab-b) engine bit stuffing + CRC16 (usb_ls.pasm): engine-made packets checked by an
+//                 independent Verilog decoder; a reference talker at +-3% with good / bad-CRC /
+//                 unstuffed packets
 //   SRAM (lab-b)  the three engines share one IHP RM_IHPSG13_1P_256x48 behavioural model with fixed
 //                 turns; a twin cluster with the old flip-flop image runs in lockstep and every output is
 //                 compared on every clock edge of every test (plan B5/D1: same rows, same cycles, FL = NENG + 1)
@@ -62,6 +65,7 @@ module tb_selfcheck;
     wire [7:0]       edit_cnt, r_edit_cnt;
     // per-engine bit order, entry row and lane shift (engine lane i sits on bus lane
     // (i + shift) mod NL, standing in for the top's pin modes)
+    reg [1:0]        usbc = 0;       // USB helpers for every engine: {CRC16, bit stuffing}
     reg              per_eng = 0;    // 1 = use lse/ent below instead of lsb / entry 0
     reg [NENG-1:0]   lse = 0;
     reg [8*NENG-1:0] ent = 0;
@@ -158,7 +162,7 @@ module tb_selfcheck;
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(prog_addr), .prog_data(sram_dout),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
-        .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
+        .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}), .usbcfg({NENG{usbc}}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
         .entry(per_eng ? ent : {NENG{8'd0}}),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r), .edit_clr(1'b0),
@@ -184,7 +188,7 @@ module tb_selfcheck;
         .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(), .prog_data(48'd0),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
-        .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}),
+        .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}), .usbcfg({NENG{usbc}}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
         .entry(per_eng ? ent : {NENG{8'd0}}),
         .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r), .edit_clr(1'b0),
@@ -624,6 +628,78 @@ module tb_selfcheck;
         end
     endtask
 
+    // ---------------- USB low speed: engine bit stuffing + CRC16 (Dec 20) ----------------
+    // CRC-16/USB as the spec writes it (reflected poly 0xA001, init 0xFFFF, bits LSB
+    // first, sent inverted, LSB first), independent of the engine's MSB-first LFSR.
+    function [15:0] ref_crc16(input [15:0] d);       // the two data bytes, d[7:0] first
+        integer t; reg [15:0] c; reg x;
+        begin
+            c = 16'hFFFF;
+            for (t = 0; t < 16; t = t + 1) begin
+                x = c[0] ^ d[t]; c = c >> 1; if (x) c = c ^ 16'hA001;
+            end
+            ref_crc16 = ~c;
+        end
+    endfunction
+    // Reference line for SYNC, PID, 2 data bytes, CRC16: the bits in send order, with a
+    // stuffed 0 after every six 1s unless no_stuff. ul_bits[0] goes first.
+    reg [127:0] ul_bits; integer ul_n;
+    task ref_usb_ls_bits(input [7:0] pid, input [15:0] d, input [15:0] crc_flip, input no_stuff);
+        reg [47:0] raw; reg [15:0] c; integer t, ones;
+        begin
+            c = ref_crc16(d) ^ crc_flip;
+            raw = {c, d, pid, 8'h80};
+            ul_bits = 0; ul_n = 0; ones = 0;
+            for (t = 0; t < 48; t = t + 1) begin
+                ul_bits[ul_n] = raw[t]; ul_n = ul_n + 1;
+                ones = raw[t] ? ones + 1 : 0;
+                if (ones == 6 && !no_stuff) begin ul_bits[ul_n] = 1'b0; ul_n = ul_n + 1; ones = 0; end
+            end
+        end
+    endtask
+    // Reference talker for that line: NRZI (0 = change level), then SE0 SE0 J.
+    task ref_usb_ls_send(input integer bitlen);
+        integer t;
+        begin
+            ru_set(1); repeat (3 * bitlen) @(negedge clk);
+            for (t = 0; t < ul_n; t = t + 1) begin
+                if (!ul_bits[t]) ru_set(~ru_lvl);
+                repeat (bitlen) @(negedge clk);
+            end
+            ext_pull[0] = 1; ext_pull[1] = 1; repeat (2 * bitlen) @(negedge clk);   // SE0
+            ru_set(1); repeat (4 * bitlen) @(negedge clk);
+            ext_pull[0] = 0; ext_pull[1] = 0;
+        end
+    endtask
+    // Reference listener: waits for the first K on the pins, samples each bit in its
+    // middle, NRZI-decodes, removes stuffed bits (a 1 after six 1s is an error) until SE0,
+    // and checks SYNC, PID, data and the CRC16 against ref_crc16.
+    integer ul_stuffed, ul_got, ul_bad;
+    task ref_usb_ls_listen(input integer bitlen, input [7:0] pid, input [15:0] d);
+        reg [47:0] got; reg prev, b; integer ones, guard;
+        begin
+            got = 0; ul_got = 0; ul_stuffed = 0; ul_bad = 0; ones = 0; prev = 1'b1; guard = 0;
+            while (!(bus[0] == 1'b0 && bus[1] == 1'b1)) @(posedge clk);
+            repeat (bitlen / 2) @(posedge clk);
+            while (!(bus[0] == 1'b0 && bus[1] == 1'b0) && guard < 100) begin
+                if (bus[0] == bus[1]) ul_bad = ul_bad + 1;          // SE1 inside a packet
+                b = (bus[0] == prev); prev = bus[0];
+                if (ones == 6) begin
+                    if (b) ul_bad = ul_bad + 1; else ul_stuffed = ul_stuffed + 1;
+                    ones = 0;
+                end else begin
+                    if (ul_got < 48) got[ul_got] = b;
+                    ul_got = ul_got + 1; ones = b ? ones + 1 : 0;
+                end
+                guard = guard + 1;
+                repeat (bitlen) @(posedge clk);
+            end
+            if (ul_got != 48 || got[7:0] != 8'h80 || got[15:8] != pid || got[31:16] != d ||
+                got[47:32] != ref_crc16(d))
+                ul_bad = ul_bad + 1;
+        end
+    endtask
+
     // ---------------- idea 2: edge-timing probe on bus lane 0 ----------------
     reg         probe_clr = 0;
     wire [7:0]  probe_edges;
@@ -1003,6 +1079,75 @@ module tb_selfcheck;
         ref_usb(24'hA5C30F, 100, 1);
         expect_err(1, "n16 bad EOP", 2'd1, 8'd5, 3'd0);
         $display("ok  n16: a J in place of SE0 is flagged at the eop1 row on lane dp");
+        // ---- USB low speed with the engine's helpers (usb_ls.pasm, Dec 20): register 15 bit 4
+        // bit stuffing, bit 5 CRC16. (a) A sends SYNC, PID and 2 data bytes; the engine stuffs
+        // and appends the CRC16. An independent reference listener decodes the pins (NRZI,
+        // unstuffing, CRC-16/USB); B and MON store PID and data and check the CRC on chip.
+        for (m = 0; m < 4; m = m + 1) begin
+            load("programs/usb_ls.mem", USB_LS_ROWS, USB_LS_OD, USB_LS_LSB, USB_LS_EV_A,
+                 USB_LS_EV_B, USB_LS_EV_M, 16'd25);
+            nrzi = 4'b0011; inv = 4'b0010; usbc = 2'b11;
+            usb_se1 = 0; usb_on = 1;
+            ub = {$random(seed)} & 24'hFFFFFF;
+            if (m == 0) ub = 24'h7FFFC3;                   // DATA0, 0xFF 0x7F: stuffing in data and CRC
+            if (m == 1) ub = 24'hFFFF4B;                   // DATA1, 0xFF 0xFF
+            if (m >= 2) ub[7:0] = (m == 2) ? 8'hC3 : 8'h4B;
+            exp_q[0] = ub[7:0]; exp_q[1] = ub[15:8]; exp_q[2] = ub[23:16];
+            run = 1;
+            push(0, 8'h80); push(0, ub[7:0]); push(0, ub[15:8]); push(0, ub[23:16]);
+            fork
+                ref_usb_ls_listen(25 + FL, ub[7:0], ub[23:8]);
+                repeat (80 * (25 + FL)) @(negedge clk);
+            join
+            usb_on = 0;
+            if (ul_bad != 0) begin
+                $display("FAIL usb_ls %06h: reference listener got %0d bits, %0d stuffed, %0d faults", ub, ul_got, ul_stuffed, ul_bad);
+                $fatal(1);
+            end
+            if (m < 2 && ul_stuffed < 2) fail("usb_ls: test data did not cause stuffing");
+            if (usb_se1 != 0) fail("usb_ls: SE1 on the pair");
+            expect_clean("usb_ls send", 1);
+            expect_rx(1, "usb_ls B", 3);
+            expect_rx(2, "usb_ls MON", 3);
+        end
+        $display("ok  usb_ls: engine-made stuffing + CRC16 on 4 packets matches an independent decoder; B and MON clean");
+        // (b) independent reference talker at -3% and +3% bit time: a good packet is stored
+        //     clean; a flipped CRC bit is caught at eop1 (lane 7 = CRC); a missing stuffed bit
+        //     is caught in the stuff slot on lane dp. Engine 0 is a second listener.
+        for (n = 0; n < 6; n = n + 1) begin
+            load("programs/usb_ls.mem", USB_LS_ROWS, USB_LS_OD, USB_LS_LSB, USB_LS_EV_A,
+                 USB_LS_EV_B, USB_LS_EV_M, 16'd25);
+            nrzi = 4'b0011; inv = 4'b0010; usbc = 2'b11;
+            role[0] = 2'd2; ev[0] = USB_LS_EV_M;
+            run = 1;
+            ref_usb_ls_bits(8'h4B, 16'h3FFE, (n / 2 == 1) ? 16'h0008 : 16'h0000, n / 2 == 2);
+            ref_usb_ls_send((n % 2 == 0) ? 29 : 31);
+            repeat (200) @(negedge clk);
+            if (n / 2 == 0) begin
+                if (errc(0) != 0 || errc(1) != 0 || errc(2) != 0) begin
+                    $display("FAIL usb_ls ref good: errs %0d/%0d/%0d, B code %0d pc %0d lane %0d", errc(0), errc(1), errc(2),
+                             err_code[3:2], err_pc[15:8], err_lane[5:3]);
+                    $fatal(1);
+                end
+                exp_q[0] = 8'h4B; exp_q[1] = 8'hFE; exp_q[2] = 8'h3F;
+                expect_rx(1, "usb_ls ref B", 3);
+                expect_rx(0, "usb_ls ref eng0", 3);
+                expect_rx(2, "usb_ls ref MON", 3);
+            end else if (n / 2 == 1) begin
+                expect_err(1, "usb_ls bad CRC B", 2'd1, 8'd11, 3'd7);
+                expect_err(2, "usb_ls bad CRC MON", 2'd1, 8'd11, 3'd7);
+                if (errc(1) != 1) fail("usb_ls bad CRC: more than one error");
+            end else begin
+                if (!err_latched[1] || err_code[3:2] != 2'd1 || err_lane[5:3] != 3'd0 ||
+                    err_pc[15:8] < 8'd6 || err_pc[15:8] > 8'd9) begin
+                    $display("FAIL usb_ls no stuffing: B latched %0d code %0d pc %0d lane %0d", err_latched[1],
+                             err_code[3:2], err_pc[15:8], err_lane[5:3]);
+                    $fatal(1);
+                end
+            end
+        end
+        usbc = 2'b00;
+        $display("ok  usb_ls: reference talker at 29 and 31 cycles/bit: good packet clean, bad CRC at eop1, missing stuff bit in a data row");
 `endif
 
         // ================= idea 3: the interposer (edit rule on the bridge) =================

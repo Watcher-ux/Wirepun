@@ -43,11 +43,29 @@ Why two shift registers: in SPI both parties shift at the same time, and a sniff
 | 31-38 | target | 8 | branch target or counter immediate |
 | 39 | nowdt | 1 | this row's edge wait never times out (frame-start waits) |
 | 40 | rb | 1 | readback: the engine also checks the lanes it owns in this row (C0/C1 against the constant, D against the bit it sends) |
-| 41-47 | reserved | 7 | write 0 |
+| 41 | crc | 1 | USB: this row's data bit goes into the CRC |
+| 42 | crcout | 1 | USB: the D lanes carry the CRC (MSB of the register, inverted) instead of shift-register bits |
+| 43 | crcclr | 1 | USB: the CRC register is set to all ones at row end |
+| 44 | crcchk | 1 | USB: listeners check the CRC residual at the sample (hard error on lane 7, or the flag with `soft`) |
+| 45 | sta | 1 | USB: also store SR_A to the RX FIFO at row end (roles other than A), so a row can load the next byte and store the last one |
+| 46-47 | reserved | 2 | write 0 |
 
 Lane ops: `-` (no change, no check), `0`, `1`, `D` (data bit from the owner's shift register).
 
 **Readback (`rb`, bit 40, Dec 19).** Normally the owner of a lane drives it and never checks it. With `rb` the owner also samples its own lanes at the row's sample point, the same way an observer does: a `1` it released on an open-drain lane but that reads `0` is a mismatch (hard error, or the flag with `soft`). Uses: I2C arbitration (`arb.pasm`: the controller that reads back a 0 while sending a 1 has lost, lets go and halts), clock stretching seen by the controller on its own SCL (`i2c_stretch.pasm`, `i2c_read_ts.pasm`), PS/2 inhibit detection, and catching two engines driving one pad (section 5b). With `rb` = 0 a row behaves exactly as before; `formal/engine.sby` proves that an engine can't be faulted by its own lanes unless `rb` is set, and that with `rb` a released-high lane that reads low is always caught. Cost: about 180 µm² per engine (yosys, slow corner), no extra cycle.
+
+## 3b. USB low-speed helpers (Dec 20, `asm/programs/usb_ls.pasm`)
+
+Host register 15 bit 4 turns on bit stuffing and bit 5 picks CRC16 (else CRC5), per engine; bits 3:0 stay the NRZI lane mask. With both off a row behaves exactly as before.
+
+* **Bit stuffing.** The engine counts data 1s on its NRZI lanes: on rows that shift or send CRC bits it counts the first D lane's bit (the one it sends, or the one it saw at its sample); a row that touches an NRZI lane with constants resets the count, and so does an error. After six 1s, the next row that touches an NRZI lane runs once as a **stuff slot**: the owner drives a transition on every NRZI lane of the row, observers check that they saw a transition (a hard error on that lane otherwise, or the flag with `soft`), and nothing else happens: no shift, FIFO operation, frame count, counter or branch. Then the same row runs again for real. Both ends do this on their own, so the program never sees the stuffed bits and a stuffed packet takes one extra bit time per stuffed bit.
+* **CRC.** One 16-bit register per engine, MSB-first LFSR, all ones after `crcclr`. Rows with `crc` feed it the row's data bit (both ends). Rows with `crcout` send its MSB inverted on the D lanes and shift it (the sender) or keep feeding it (listeners), so after the last CRC bit a listener's register holds the USB residual: 0x800D for CRC16, 0b01100 for CRC5. `crcchk` compares at the sample; the timing owner (the sender) never checks. The order matches CRC-16/USB (the reflected form in the spec) because the bits go out LSB first; `test/test.py` checks it against an independent CRC-16/USB.
+* **sta.** A store of SR_A that is not a FIFO op, so one row can load the sender's next byte (`ld.A`) and store the listener's finished byte at the same time; no gap between bytes.
+* **A hard CRC error, an RX overflow from `sta`, or a stuff slot cancel the row's FIFO operations** (no load, no store), so FIFO counts and pointers stay consistent (`formal/engine.sby` P7 found both cases on Dec 20; property P13 proves the stuffing rule: the 1s count never passes six and a stuff slot always drives a transition and moves no FIFO byte).
+
+Tests: `test_usb_ls_stuffing_and_crc_on_chip` (the line, sampled once per bit, equals an independent encoder bit for bit: SYNC, PID, stuffed data, CRC16, EOP), `test_usb_ls_receiver_checks_crc_and_stuffing` (a receiver at 3% clock offset: good packet stored, flipped CRC bit and missing stuffed bit caught), and the Verilog selfcheck (an independent decoder for 4 engine-made packets; a reference talker at 29 and 31 cycles a bit with good, bad-CRC and unstuffed packets). Cost: about 3,400 µm² per engine (yosys, slow corner, 16-byte FIFOs), no extra cycle; timing unchanged at 60 MHz in the engine-level check.
+
+What this is not: a USB device stack. The engine does the line layer (SYNC, NRZI, stuffing, CRC, EOP) at low speed; the host still has to answer tokens with handshakes in time, which the bit-banged host can't do, so the demo is a sender and a sniffer/checker, not an enumerating device.
 
 ## 4. Execution semantics (exact, the RTL matches this)
 
@@ -60,7 +78,7 @@ A row runs in three phases:
 3. **EXEC**, lasting D cycles:
    * cycle 0: apply drives. Owner lanes drive; lanes owned by the other party are released. Open-drain lanes drive 0 or release, never drive 1.
    * **Polarity (N15).** A push-pull lane with its `inv` bit set is inverted at the pin in both directions: the program sees and drives logical levels, the pin carries the opposite. Open-drain lanes ignore `inv`. So SPI CPOL is a lane setting, not a program: modes 0-3 run from `spi_mode0` and `spi_mode1` (CPHA) plus the SCK polarity bit, and the same bit gives inverted UART or an active-high select from the unchanged programs. Host register 7 = {inv[3:0], od[3:0]}.
-   * **NRZI (N16).** On a push-pull lane with its `nrzi` bit set (host register 15), a `D` op is line-coded by the USB rule in both directions: the owner sends a data 0 as a level change and a 1 as no change; an observer captures 1 when the level equals the one it saw at its previous sample of that lane, 0 when it changed. Constants `0`/`1` stay raw line states, so one program writes K (start), NRZI data and SE0 SE0 J (end of packet). With `inv` on the second lane of a pair, the same rows drive a differential pair (`asm/programs/usb_nrzi.pasm`). A bit row lasts P + fetch latency cycles, so a receiver set for a bit time T uses P = T - 3 in lab-b. Bit stuffing is not in hardware yet.
+   * **NRZI (N16).** On a push-pull lane with its `nrzi` bit set (host register 15), a `D` op is line-coded by the USB rule in both directions: the owner sends a data 0 as a level change and a 1 as no change; an observer captures 1 when the level equals the one it saw at its previous sample of that lane, 0 when it changed. Constants `0`/`1` stay raw line states, so one program writes K (start), NRZI data and SE0 SE0 J (end of packet). With `inv` on the second lane of a pair, the same rows drive a differential pair (`asm/programs/usb_nrzi.pasm`). A bit row lasts P + fetch latency cycles, so a receiver set for a bit time T uses P = T - 3 in lab-b. Bit stuffing and the CRC are in hardware too (section 3b, Dec 20).
    * sample instant: observed lanes (other party's `0`/`1`/`D`) are checked. Constants are compared; D lanes capture into the owner party's shift register when `shift` is set.
    * at the end of the last cycle: shift, FIFO, frame count, counters, branch.
 
@@ -138,7 +156,7 @@ The host (an RP2350 on the TT board) is an SPI controller on `ui_in[0]` SCK, `ui
 | 0x02 / 0x03 | write / read registers from `addr` (auto-increment) |
 | 0x04 / 0x05 | push to / pop from engine `addr`'s TX / RX FIFO |
 
-Registers: engine e at 0x20*e: 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask, open-drain mask}, 8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 run, 14 {lane offset[3:2], pin mode[1:0]}, 15 NRZI lane mask. Status at 0x80 + 0x20*e: pc, err_count, valid_count, flags, err_pc, err_tick, {tx_full, run}, RX level, TX level (bytes). Global: 0x77 probe pad, 0x78-0x7A edit rule, 0x7C bridge mask + edit enable, 0x7E run mask, 0xF8-0xFA probe results, 0xFB edit count, 0xFC FIFO depth, 0xFF ID (0xB2). `src/project.v` has the full list.
+Registers: engine e at 0x20*e: 0 role, 1-2 P0, 3-4 P1, 5-6 P2, 7 {polarity mask, open-drain mask}, 8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 run, 14 {lane offset[3:2], pin mode[1:0]}, 15 {CRC16[5], bit stuffing[4], NRZI lane mask[3:0]}. Status at 0x80 + 0x20*e: pc, err_count, valid_count, flags, err_pc, err_tick, {tx_full, run}, RX level, TX level (bytes). Global: 0x77 probe pad, 0x78-0x7A edit rule, 0x7C bridge mask + edit enable, 0x7E run mask, 0xF8-0xFA probe results, 0xFB edit count, 0xFC FIFO depth, 0xFF ID (0xB2). `src/project.v` has the full list.
 
 Writing a program after fabrication is just writing rows: this is the post-fab programmability the rules ask for.
 

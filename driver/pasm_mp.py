@@ -23,13 +23,14 @@ OMODE = {"edge": 0, "full": 1, "half": 2, "track": 3}
 TSEL = {"P0": 0, "P1": 1, "P2": 2, "1": 3}
 FIFO = {"ld.A": 1, "ld.B": 2, "st.A": 3, "st.B": 4}
 K_JMP, K_JNZ0, K_LDC0, K_JF, K_JNF, K_HALT, K_PARO, K_PARE = 1, 2, 4, 6, 7, 8, 9, 10
-FLAGS = ("shift", "soft", "frame", "nowdt", "rb")
+FLAGS = ("shift", "soft", "frame", "nowdt", "rb", "crc", "crcout", "crcclr", "crcchk", "sta")
 CTLS = ("jmp", "jnz", "ldc", "jf", "jnf", "halt", "parodd", "pareven")
 # row fields: name -> (lsb, width), as asm/isa.py FIELDS
 FIELDS = (("lanes", 0, 12), ("shift", 12, 1), ("sync_lane", 13, 2), ("sync_edge", 15, 2),
           ("towner", 17, 1), ("tsel", 18, 2), ("omode", 20, 2), ("fifo", 22, 3),
           ("soft", 25, 1), ("frame", 26, 1), ("ctl", 27, 4), ("target", 31, 8),
-          ("nowdt", 39, 1), ("rb", 40, 1))
+          ("nowdt", 39, 1), ("rb", 40, 1), ("crc", 41, 1), ("crcout", 42, 1),
+          ("crcclr", 43, 1), ("crcchk", 44, 1), ("sta", 45, 1))
 
 
 class AsmError(Exception):
@@ -70,7 +71,8 @@ def _int(s):
 def _new_row():
     return {"ops": [0, 0, 0, 0], "own": [0, 0, 0, 0], "shift": 0, "sync_lane": 0,
             "sync_edge": 0, "towner": 0, "tsel": 3, "omode": 0, "fifo": 0, "soft": 0,
-            "frame": 0, "ctl": 0, "target": 0, "nowdt": 0, "rb": 0}
+            "frame": 0, "ctl": 0, "target": 0, "nowdt": 0, "rb": 0, "crc": 0, "crcout": 0,
+            "crcclr": 0, "crcchk": 0, "sta": 0}
 
 
 def _encode(r):

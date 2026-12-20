@@ -12,6 +12,7 @@ module fv_engine (input wire clk);
     (* anyconst *) wire [15:0] p0, p1, p2, wdt;
     (* anyseq *)   wire [3:0]  od;          // free every cycle: the host may rewrite it at any time
     (* anyconst *) wire [3:0]  inv, nrzi;
+    (* anyconst *) wire [1:0]  usbcfg;      // USB helpers (bit stuffing, CRC width)
     (* anyconst *) wire        lsb_first;
     (* anyconst *) wire [7:0]  errvec, entry;
 
@@ -25,7 +26,7 @@ module fv_engine (input wire clk);
     wire [1:0] err_code; wire [15:0] err_tick; wire [2:0] err_lane;
     protoemu_engine #(.FIFO_AW(4), .FL(5)) dut (
         .clk(clk), .rst_n(rst_n), .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2),
-        .od(od), .inv(inv), .nrzi(nrzi), .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
+        .od(od), .inv(inv), .nrzi(nrzi), .usbcfg(usbcfg), .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .wdt(wdt), .mem_addr(mem_addr), .mem_dout(mem_dout), .lane_in(lane_in),
         .lane_val(lane_val), .lane_oe(lane_oe), .tx_wr(tx_wr), .tx_data(tx_data),
         .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data), .rx_empty(rx_empty), .pc(pc),

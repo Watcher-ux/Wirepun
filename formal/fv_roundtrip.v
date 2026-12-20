@@ -39,7 +39,7 @@ module fv_roundtrip (input wire clk);
         .prog_addr(prog_addr), .prog_data(prog_data),
         .run(run), .role({2'd2, 2'd2, 2'd1, 2'd0}),
         .p0({4{P}}), .p1({4{P}}), .p2({4{P}}), .wdt({4{16'd4000}}),
-        .od(16'd0), .inv(16'd0), .nrzi(16'd0), .lsb_first(4'hF), .errvec(32'd0), .entry(32'd0),
+        .od(16'd0), .inv(16'd0), .nrzi(16'd0), .usbcfg(8'd0), .lsb_first(4'hF), .errvec(32'd0), .entry(32'd0),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
         .bridge(4'd0), .edit_en(1'b0), .edit_m(8'd0), .edit_k(8'd0), .edit_r(8'd0),
         .edit_clr(1'b0), .edit_count(edit_count),

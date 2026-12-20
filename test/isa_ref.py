@@ -20,6 +20,8 @@ jf / jnf / halt, frame counts, row durations for P0, P1, P2 and t=1, the fetch l
 and the checks role A makes on lanes owned by B (section 1: the engine that isn't the
 owner lets go and checks): hard errors (count, abort, jump to errvec) and soft compares
 (the flag). Lanes owned by B carry only constants here (no SR_B captures).
+Not covered: the USB helpers (ISA.md 3b: row bits 41-45, register 15 bits 4-5); random
+programs leave them 0, and test_usb_ls_* check them against an independent encoder.
 """
 
 FL = 5                       # section 5b: NENG + 1

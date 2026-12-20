@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 
-ROW_BITS = 48     # the SRAM row; bits 41-47 are spare
+ROW_BITS = 48     # the SRAM row; bits 46-47 are spare
 NLANES = 4
 
 # lane ops
@@ -49,6 +49,12 @@ FIELDS = [  # name, lsb, width
     ("target", 31, 8),
     ("nowdt", 39, 1),     # SYNC wait in this row never times out (frame start)
     ("rb", 40, 1),        # readback: at the sample instant also check the lanes this engine drives
+    # USB helpers (Dec 20): CRC5/CRC16 (width from engine register 15 bit 5) and an extra store
+    ("crc", 41, 1),       # this row's data bit also goes through the CRC
+    ("crcout", 42, 1),    # D lanes carry the CRC, MSB first, inverted; listeners feed it through the CRC
+    ("crcclr", 43, 1),    # CRC = all ones at row end
+    ("crcchk", 44, 1),    # at row end the CRC must hold the USB residual (error, or flag with soft)
+    ("sta", 45, 1),       # also push SR_A to RX at row end (roles other than A), beside the fifo op
 ]
 
 
@@ -69,6 +75,11 @@ class Row:
     target: int = 0
     nowdt: int = 0
     rb: int = 0
+    crc: int = 0
+    crcout: int = 0
+    crcclr: int = 0
+    crcchk: int = 0
+    sta: int = 0
 
     def encode(self) -> int:
         lanes = 0
@@ -78,7 +89,8 @@ class Row:
                     sync_edge=self.sync_edge, towner=self.towner, tsel=self.tsel,
                     omode=self.omode, fifo=self.fifo, soft=self.soft,
                     frame=self.frame, ctl=self.ctl, target=self.target, nowdt=self.nowdt,
-                    rb=self.rb)
+                    rb=self.rb, crc=self.crc, crcout=self.crcout, crcclr=self.crcclr,
+                    crcchk=self.crcchk, sta=self.sta)
         w = 0
         for name, lsb, width in FIELDS:
             v = vals[name]
@@ -95,6 +107,7 @@ class Row:
             r.ops[i] = x & 3
             r.own[i] = (x >> 2) & 1
         for k in ("shift", "sync_lane", "sync_edge", "towner", "tsel", "omode",
-                  "fifo", "soft", "frame", "ctl", "target", "nowdt", "rb"):
+                  "fifo", "soft", "frame", "ctl", "target", "nowdt", "rb",
+                  "crc", "crcout", "crcclr", "crcchk", "sta"):
             setattr(r, k, f[k])
         return r

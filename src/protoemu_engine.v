@@ -25,6 +25,8 @@ module protoemu_engine #(
     input  wire [3:0]  nrzi,         // N16 line coding: D ops on these push-pull lanes are NRZI
                                      // (0 = transition, 1 = no transition, USB rule); constants
                                      // 0/1 stay raw line states (SE0, J, K)
+    input  wire [1:0]  usbcfg,       // USB helpers: [0] bit stuffing on NRZI lanes, [1] CRC16
+                                     // (else CRC5) for the row bits crc / crcout / crcchk
     input  wire        lsb_first,
     input  wire [7:0]  errvec,
     input  wire [7:0]  entry,
@@ -82,6 +84,10 @@ module protoemu_engine #(
     reg [7:0]  c0, c1;
     reg        flag;
     reg [15:0] tick;
+    // USB helpers
+    reg [2:0]  ones;                 // data 1s in a row on NRZI lanes (bit stuffing)
+    reg [15:0] crc;                  // CRC5 in crc[4:0] or CRC16, MSB-first LFSR, reset to all ones
+    reg        obit;                 // the observed data bit of this row (first D lane), from the sample
 
     assign mem_addr = pc;
 
@@ -101,16 +107,45 @@ module protoemu_engine #(
     wire [7:0]  r_tgt    = row[38:31];
     wire        r_nowdt  = row[39];
     wire        r_rb     = row[40];   // readback: also check the lanes this engine drives
+    // USB helpers (Dec 20, spare row bits 41-45; rows that use them need host command 0x06)
+    wire        r_crc    = row[41];   // this row's data bit also goes through the CRC
+    wire        r_crcout = row[42];   // D lanes carry the CRC, MSB first, inverted (the sender shifts
+                                      // it out; listeners feed what they receive through the LFSR)
+    wire        r_crcclr = row[43];   // CRC = all ones at row end
+    wire        r_crcchk = row[44];   // at row end a listener's CRC must hold the residual (error, or flag
+                                      // if soft); the row's timing owner (the sender) skips it
+    wire        r_sta    = row[45];   // also push SR_A to RX at row end (role != A), next to the fifo op
     wire        r_par    = (r_ctl == K_PARO) || (r_ctl == K_PARE);
     wire        pbit_a   = par_a ^ (r_ctl == K_PARO);   // parity bit: odd = ~XOR, even = XOR
     wire        pbit_b   = par_b ^ (r_ctl == K_PARO);
     // the bit an owned D lane sends in this row (parity rows send the parity bit)
     wire out_a = lsb_first ? sr_a[0] : sr_a[7];
     wire out_b = lsb_first ? sr_b[0] : sr_b[7];
-    wire dbit_a = r_par ? pbit_a : out_a;
-    wire dbit_b = r_par ? pbit_b : out_b;
+    wire crc_msb = usbcfg[1] ? crc[15] : crc[4];
+    wire dbit_a = r_par ? pbit_a : r_crcout ? ~crc_msb : out_a;
+    wire dbit_b = r_par ? pbit_b : r_crcout ? ~crc_msb : out_b;
 
     function me(input [1:0] rl, input p); me = (rl == {1'b0, p}); endfunction
+
+    // USB helpers: the row's first D lane (its data bit feeds the stuffing count and the
+    // CRC), the NRZI lanes the row touches, and the stuff slot. After six data 1s on NRZI
+    // lanes, the next row that touches an NRZI lane first runs once as a stuff slot: the
+    // owner sends a 0 (a transition) on those lanes, observers check for one, and the row
+    // then repeats with no side effects (no shift, FIFO, count, branch). Same row timing,
+    // so no stall and no extra cycle.
+    reg [1:0] fd;
+    reg       fd_v;
+    reg [3:0] nz_ops;
+    integer   q;
+    always @* begin
+        fd = 2'd0; fd_v = 1'b0; nz_ops = 4'd0;
+        for (q = 3; q >= 0; q = q - 1) begin
+            if (op_of(row, q) == DAT) begin fd = q[1:0]; fd_v = 1'b1; end
+            if (op_of(row, q) != NOP) nz_ops[q] = 1'b1;
+        end
+        nz_ops = nz_ops & nrzi & ~od;
+    end
+    wire stf = usbcfg[0] && (ones == 3'd6) && (nz_ops != 4'd0);
 
     wire        i_town     = me(role, r_town);
     wire        needs_sync = (r_sedge != 2'd0) && !i_town && (r_omode != 2'd3);
@@ -158,7 +193,13 @@ module protoemu_engine #(
         cap_a_v = 1'b0; cap_b_v = 1'b0; cap_a = 1'b0; cap_b = 1'b0;
         for (i = 3; i >= 0; i = i - 1) begin
             chk = 1'b0; exp_v = 1'b0;
-            if (op_of(row, i) == C0 || op_of(row, i) == C1) begin
+            if (stf && nz[i] && op_of(row, i) != NOP) begin
+                // stuff slot: an observed NRZI lane must show a 0 (a transition)
+                if (!me(role, own_of(row, i)) && dcur[i]) begin
+                    if (r_soft) soft_mm = 1'b1;
+                    else begin hard_mm = 1'b1; mm_lane = i[2:0]; end
+                end
+            end else if (op_of(row, i) == C0 || op_of(row, i) == C1) begin
                 // the other party's constant, or our own with readback
                 chk = !me(role, own_of(row, i)) || r_rb;
                 exp_v = (op_of(row, i) == C1);
@@ -173,7 +214,7 @@ module protoemu_engine #(
             end
         end
         // parity rows: an observed D lane is checked against the parity bit
-        if (r_par)
+        if (r_par && !stf)
             for (i = 3; i >= 0; i = i - 1)
                 if (op_of(row, i) == DAT && !me(role, own_of(row, i)) &&
                     dcur[i] != (own_of(row, i) ? pbit_b : pbit_a)) begin
@@ -182,7 +223,7 @@ module protoemu_engine #(
                 end
         // DAT captures: the model processes lanes 0..3 in order, last one wins
         for (i = 0; i < 4; i = i + 1) begin
-            if (op_of(row, i) == DAT && r_shift && !r_par && !me(role, own_of(row, i)) && !hard_mm) begin
+            if (op_of(row, i) == DAT && r_shift && !r_par && !stf && !me(role, own_of(row, i)) && !hard_mm) begin
                 if (own_of(row, i) == 1'b0) begin cap_a_v = 1'b1; cap_a = dcur[i]; end
                 else begin cap_b_v = 1'b1; cap_b = dcur[i]; end
             end
@@ -213,7 +254,7 @@ module protoemu_engine #(
     assign rx_empty = (rx_n == 0);
     assign tx_level = tx_n;
     assign rx_level = rx_n;
-    assign rx_data  = rxm[rx_rp];
+    assign rx_data  = rx_empty ? 8'd0 : rxm[rx_rp];   // a pop from an empty FIFO reads 0x00
     wire [7:0] tx_head = txm[tx_rp];
 
     // ---------------- END decisions ----------------
@@ -222,12 +263,37 @@ module protoemu_engine #(
     wire ld_p = (r_fifo == 3'd2);
     wire st   = (r_fifo == 3'd3) || (r_fifo == 3'd4);
     wire st_p = (r_fifo == 3'd4);
-    wire ld_me = ld && me(role, ld_p);
+    wire ld_me = ld && me(role, ld_p) && !stf;
+    wire crc_err;                    // a hard CRC error at this row's end: no FIFO op (below)
     wire stall = end_now && ld_me && (tx_n == 0);
-    wire st_do = end_now && !stall && st && !me(role, st_p);
-    wire ovf   = st_do && (rx_n == DEPTH);
-    wire pop   = end_now && !stall && ld_me;
-    wire push  = st_do && !ovf;
+    wire st_do = end_now && !stall && !stf && !crc_err && st && !me(role, st_p);
+    wire sta_do = end_now && !stall && !stf && !crc_err && r_sta && !st && !me(role, 1'b0);
+    wire ovf   = (st_do || sta_do) && (rx_n == DEPTH);
+    wire pop   = end_now && !stall && !crc_err && !ovf && ld_me;   // ovf (from sta) aborts the row
+    wire push  = (st_do || sta_do) && !ovf;
+    wire [7:0] push_val = (st_do && st_p) ? sr_b_sh : sr_a_sh;
+
+    // USB helpers: the row's data bit (sent by us, or observed at the sample), stuffing
+    // count and CRC at row end
+    wire rbit = me(role, own_of(row, fd)) ? (own_of(row, fd) ? dbit_b : dbit_a) : obit;
+    wire brow = fd_v && !stf && !r_par && (r_shift || r_crcout);
+    wire [2:0] ones_nx = stf ? 3'd0 :
+                         (brow && nz[fd]) ? (rbit ? ((ones == 3'd7) ? ones : ones + 3'd1) : 3'd0) :
+                         (nz_ops != 4'd0) ? 3'd0 : ones;
+    wire crc_fb = crc_msb ^ rbit;
+    wire [15:0] crc_sh = usbcfg[1] ? ({crc[14:0], 1'b0} ^ (crc_fb ? 16'h8005 : 16'h0000))
+                                   : {11'd0, {crc[3:0], 1'b0} ^ (crc_fb ? 5'h05 : 5'h00)};
+    // sending the CRC (crcout, owner): the register just shifts out its own bits (inverted
+    // on the lane); a listener feeds the bits it receives through the LFSR as usual and is
+    // left with the residual if they were right
+    wire crc_send = r_crcout && me(role, own_of(row, fd));
+    wire [15:0] crc_out_sh = usbcfg[1] ? {crc[14:0], 1'b0} : {11'd0, crc[3:0], 1'b0};
+    wire [15:0] crc_nx = r_crcclr ? 16'hFFFF :
+                         (brow && crc_send) ? crc_out_sh :
+                         (brow && (r_crc || r_crcout)) ? crc_sh : crc;
+    wire crc_ok = usbcfg[1] ? (crc == 16'h800D) : (crc[4:0] == 5'h0C);   // USB residuals
+    wire crc_bad = r_crcchk && !stf && !i_town && !crc_ok;   // listeners check, the sender doesn't
+    assign crc_err = crc_bad && !r_soft;
 
     wire [7:0] c0_dec = c0 - 8'd1;
     wire [7:0] c1_dec = c1 - 8'd1;
@@ -247,14 +313,14 @@ module protoemu_engine #(
     function [7:0] sh(input [7:0] v, input b, input lsb);
         sh = lsb ? {b, v[7:1]} : {v[6:0], b};
     endfunction
-    wire sh_a = r_shift && dat_a && !r_par;      // a parity row never shifts
-    wire sh_b = r_shift && dat_b && !r_par;
+    wire sh_a = r_shift && dat_a && !r_par && !stf;   // a parity row (or a stuff slot) never shifts
+    wire sh_b = r_shift && dat_b && !r_par && !stf;
     wire [7:0] sr_a_sh = sh_a ? sh(sr_a, me(role, 1'b0) ? 1'b0 : inbit_a_eff, lsb_first) : sr_a;
     wire [7:0] sr_b_sh = sh_b ? sh(sr_b, me(role, 1'b1) ? 1'b0 : inbit_b_eff, lsb_first) : sr_b;
     // parity: every bit that leaves (owner) or enters (observer) a shift register is
     // XORed in; cleared by an ldc row, a load into that register or an error (a parity
     // row never shifts, so the bit can span several rows)
-    wire par_clr = (r_ctl == K_LDC0) || (r_ctl == K_LDC1);
+    wire par_clr = !stf && ((r_ctl == K_LDC0) || (r_ctl == K_LDC1));
     wire par_a_nx = (par_clr || (pop && !ld_p)) ? 1'b0 :
                     sh_a ? par_a ^ (me(role, 1'b0) ? out_a : inbit_a_eff) : par_a;
     wire par_b_nx = (par_clr || (pop &&  ld_p)) ? 1'b0 :
@@ -271,6 +337,7 @@ module protoemu_engine #(
             end
             if (err_count != 8'hFF) err_count <= err_count + 8'd1;
             pc <= errvec; state <= S_FETCH; cnt <= 16'd0; par_a <= 1'b0; par_b <= 1'b0;
+            ones <= 3'd0;
         end
     endtask
 
@@ -293,6 +360,8 @@ module protoemu_engine #(
                         // N16: an NRZI data bit is a transition (0) or a hold (1)
                         if (op_of(row, d) == DAT && nz[d])
                             drv_val[d] = (own_of(row, d) ? dbit_b : dbit_a) ? lv[d] : ~lv[d];
+                        // stuff slot: a 0 (transition) on every NRZI lane the row touches
+                        if (stf && nz[d]) drv_val[d] = ~lv[d];
                         drv_oe[d]  = 1'b1;
                     end
                 end else
@@ -315,7 +384,7 @@ module protoemu_engine #(
     // FIFO storage: no reset needed (pointers and counts are reset)
     always @(posedge clk) begin
         if (tx_wr && !tx_full) txm[tx_wp] <= tx_data;
-        if (push) rxm[rx_wp] <= st_p ? sr_b_sh : sr_a_sh;
+        if (push) rxm[rx_wp] <= push_val;
     end
 
     always @(posedge clk or negedge rst_n) begin
@@ -323,6 +392,7 @@ module protoemu_engine #(
             state <= S_FETCH; cnt <= 0; pc <= 8'd0; row <= 0;  // entry is loaded while run=0 (no async load of a variable)
             s1 <= 4'hF; s2 <= 4'hF; lv <= 4'hF; oe_q <= 4'h0; nl <= 4'hF; par_a <= 1'b0; par_b <= 1'b0;
             sr_a <= 0; sr_b <= 0; inbit_a <= 0; inbit_b <= 0; c0 <= 0; c1 <= 0; flag <= 0;
+            ones <= 3'd0; crc <= 16'hFFFF; obit <= 1'b0;
             err_count <= 0; valid_count <= 0; err_latched <= 0; err_code <= 0; err_pc <= 0;
             err_tick <= 0; err_lane <= 3'd7; halted <= 0; tick <= 0;
             tx_n <= 0; rx_n <= 0; tx_rp <= 0; tx_wp <= 0; rx_rp <= 0; rx_wp <= 0;
@@ -330,6 +400,7 @@ module protoemu_engine #(
             state <= S_FETCH; cnt <= 0; pc <= entry; row <= 0;
             s1 <= 4'hF; s2 <= 4'hF; lv <= 4'hF; oe_q <= 4'h0; nl <= 4'hF; par_a <= 1'b0; par_b <= 1'b0;
             sr_a <= 0; sr_b <= 0; inbit_a <= 0; inbit_b <= 0; c0 <= 0; c1 <= 0; flag <= 0;
+            ones <= 3'd0; crc <= 16'hFFFF; obit <= 1'b0;
             err_count <= 0; valid_count <= 0; err_latched <= 0; err_code <= 0; err_pc <= 0;
             err_tick <= 0; err_lane <= 3'd7; halted <= 0; tick <= 0;
             // FIFOs keep their contents while stopped: the host can preload TX
@@ -357,6 +428,7 @@ module protoemu_engine #(
             if (do_sample && cap_a_v) inbit_a <= cap_a;
             if (do_sample && cap_b_v) inbit_b <= cap_b;
             if (do_sample && r_soft)  flag <= soft_mm;
+            if (do_sample) obit <= dcur[fd];
 
             case (state)
                 S_HALT: ;
@@ -380,7 +452,15 @@ module protoemu_engine #(
                             state <= S_END;
                         end else if (ovf) begin
                             raise(2'd3, 3'd7);
+                        end else if (crc_err) begin
+                            raise(2'd1, 3'd7);
+                        end else if (stf) begin
+                            // stuff slot done: the same row again, now for real
+                            ones <= 3'd0; state <= S_FETCH; cnt <= 0;
                         end else begin
+                            ones <= ones_nx;
+                            crc <= crc_nx;
+                            if (r_crcchk && r_soft) flag <= crc_bad;
                             sr_a <= sr_a_sh;
                             sr_b <= sr_b_sh;
                             par_a <= par_a_nx;
@@ -438,9 +518,10 @@ module protoemu_engine #(
             // fault, whatever the pins do (exactly the behaviour before readback existed)
             if (!r_rb && !r_par && f_all_mine) assert (!hard_mm && !soft_mm);
             // ... and with rb set, an owned lane we released high that reads back low is
-            // always caught (the arbitration / clock-stretch / collision signal)
+            // always caught (the arbitration / clock-stretch / collision signal); in a USB
+            // stuff slot an NRZI lane carries the stuffed transition, not the constant
             for (f = 0; f < 4; f = f + 1)
-                if (r_rb && op_of(row, f) == C1 && me(role, own_of(row, f)) && !cur[f])
+                if (r_rb && op_of(row, f) == C1 && me(role, own_of(row, f)) && !cur[f] && !(stf && nz[f]))
                     assert (hard_mm || soft_mm);
             // P2 a MON engine never drives anything
             if (role == 2'd2 || role == 2'd3) assert (oe_q == 4'd0);
@@ -458,6 +539,16 @@ module protoemu_engine #(
             if (state == S_EXEC)  assert (cnt < dur || dur == 16'd0);
             if (state == S_SYNC && wdt != 16'd0 && !r_nowdt) assert (cnt < wdt);
             assert (state <= S_HALT);
+            // P13 USB bit stuffing (Dec 20): with stuffing on, the 1s counter never passes six,
+            // because the next row that touches an NRZI lane after six 1s is a stuff slot, in
+            // which the owner drives a transition on every NRZI lane of the row and does no
+            // FIFO operation; so the line never holds one level for seven bit rows
+            if (usbcfg[0]) assert (ones <= 3'd6);
+            if (stf && do_drive)
+                for (f = 0; f < 4; f = f + 1)
+                    if (nz[f] && op_of(row, f) != NOP && me(role, own_of(row, f)) && !od[f])
+                        assert (drv_val[f] != lv[f]);
+            if (stf) assert (!push && !pop);
             // P7 FIFO bookkeeping: counts never exceed the depth and match the pointers
             assert (tx_n <= DEPTH && rx_n <= DEPTH);
             assert (tx_wp - tx_rp == tx_n[FIFO_AW-1:0]);
@@ -476,7 +567,7 @@ module protoemu_engine #(
         end else begin
             if (tx_wr && !tx_full && tx_wp == f_slot) begin f_tx_v <= 1'b1; f_tx_val <= tx_data; end
             else if (run && pop && tx_rp == f_slot) f_tx_v <= 1'b0;
-            if (run && push && rx_wp == f_slot) begin f_rx_v <= 1'b1; f_rx_val <= st_p ? sr_b_sh : sr_a_sh; end
+            if (run && push && rx_wp == f_slot) begin f_rx_v <= 1'b1; f_rx_val <= push_val; end
             else if (rx_rd && !rx_empty && rx_rp == f_slot) f_rx_v <= 1'b0;
         end
     end
@@ -497,6 +588,9 @@ module protoemu_engine #(
         cover (trk_rst);                           // obs=track re-centres
         cover (sync_to);                           // the watchdog fires
         cover (halted);
+        cover (crc_err);                           // a USB CRC check fails
+        // (a stuff slot needs six bit rows first, past the cover depth; the selfcheck and
+        // cocotb USB tests reach it, and P13 is proved by induction from any state)
     end
 `endif
 endmodule

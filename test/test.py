@@ -1242,3 +1242,143 @@ async def test_driver_fast_host_paths(dut):
         assert bytes(got) == want, bytes(got)
         assert bytes(mon) == want, bytes(mon)
         assert all(s["err_count"] == 0 for s in st), st
+
+
+# ---------------- USB low speed: bit stuffing and CRC16 in the engine (usb_ls.pasm) ----------------
+def _usb_crc16(data):
+    """CRC-16/USB, the usual byte-wise reflected form (not the engine's LFSR form): the 16
+    bits in transmission order."""
+    c = 0xFFFF
+    for b in data:
+        c ^= b
+        for _ in range(8):
+            c = (c >> 1) ^ 0xA001 if c & 1 else c >> 1
+    c = ~c & 0xFFFF
+    return [(c >> i) & 1 for i in range(16)]
+
+
+def _usb_ls_line(pid, data, crc_bits=None, stuff=True):
+    """Reference low-speed packet as line states per bit time: 'J', 'K', 'SE0'. SYNC, PID,
+    data and CRC16 LSB first, a 0 stuffed after six 1s, NRZI (0 = change), EOP."""
+    bits = [(b >> i) & 1 for b in [0x80, pid] + list(data) for i in range(8)]
+    bits += _usb_crc16(data) if crc_bits is None else crc_bits
+    out, ones = [], 0
+    for b in bits:
+        out.append(b)
+        ones = ones + 1 if b else 0
+        if ones == 6 and stuff:
+            out.append(0)
+            ones = 0
+    lvl, line = 1, []
+    for b in out:
+        if b == 0:
+            lvl ^= 1
+        line.append("J" if lvl else "K")
+    return line + ["SE0", "SE0", "J"]
+
+
+USB_P0 = 10                      # sim: a bit is P0 + FL = 15 clocks
+
+
+async def _usb_engine(h, eng, role, pmode, p0=USB_P0, lsh=0):
+    prog = load("usb_ls.pasm", 0)
+    ev = prog.role_errvec.get(role, prog.errvec)
+    # reg 7 = {inv, od}: dm (lane 1) inverted; reg 15 = NRZI lanes 0, 1 + stuffing + CRC16
+    regs = [ROLE[role], p0 & 0xFF, p0 >> 8, 1, 0, 1, 0, 0x20, int(prog.lsb_first), ev, 0, 0, 0,
+            0, pmode | (lsh << 2), 0x33]
+    await h.write_regs(0x20 * eng, regs)
+
+
+@cocotb.test()
+async def test_usb_ls_stuffing_and_crc_on_chip(dut):
+    """usb_ls.pasm with the engine's USB helpers: engine 0 sends DATA0 with two bytes, engine
+    1 receives and engine 2 checks, on the loopback bus. Bytes 0xFF 0x7F force stuffed bits
+    in the data and in the CRC16. The line, sampled once per bit, must equal an independent
+    reference encoder (stuffing, CRC-16/USB, NRZI, EOP) bit for bit, and the receiver and
+    the checker must store PID and data with no error (CRC checked on chip)."""
+    h = await setup(dut)
+    prog = load("usb_ls.pasm", 0)
+    await h.write_rows(0, prog.rows)
+    for e, role in ((0, "A"), (1, "B"), (2, "MON")):
+        await _usb_engine(h, e, role, 3)
+    pid, data = 0xC3, [0xFF, 0x7F]
+    await h.push(0, [0x80, pid] + data)
+    trace = []
+
+    async def sample():
+        while True:
+            await RisingEdge(dut.clk)
+            v = str(dut.uo_out.value)           # bit 7 first: uo_out[5] = dm pin, [4] = dp pin
+            trace.append((v[3], v[2]))
+    task = cocotb.start_soon(sample())
+    await h.write_regs(0x7E, [0b0111])
+    await ClockCycles(dut.clk, 1500)
+    task.cancel()
+    # decode the line: from the first K, one sample per bit time, in the middle of the bit
+    bit = USB_P0 + FL
+    start = next(i for i, (dp, dm) in enumerate(trace) if dp == "0" and dm == "1")
+    states = []
+    for k in range(len(_usb_ls_line(pid, data))):
+        dp, dm = trace[start + k * bit + bit // 2]
+        states.append({"10": "J", "01": "K", "00": "SE0"}.get(dp + dm, dp + dm))
+    want = _usb_ls_line(pid, data)
+    if states != want:
+        k = next(i for i, (a, b) in enumerate(zip(states, want)) if a != b)
+        raise AssertionError("line differs from bit %d: chip %s / reference %s"
+                             % (k, " ".join(states[k - 4:k + 8]), " ".join(want[k - 4:k + 8])))
+    assert want.count("K") + want.count("J") > 8 * 4 + 16 + 3, "test data must cause stuffing"
+    for e in (1, 2):
+        st = await h.status(e)
+        assert st["err_count"] == 0 and st["valid"] == 1, (e, st)
+        assert await h.pop(e, 3) == [pid] + data, e
+
+
+async def _usb_send_pads(dut, h, line, bit):
+    """Drive a line-state list on ui_in[4] (dp) and ui_in[5] (dm)."""
+    for s in line:
+        dp, dm = {"J": (1, 0), "K": (0, 1), "SE0": (0, 0)}[s]
+        h.ui = (h.ui & ~0x30) | (dp << 4) | (dm << 5)
+        dut.ui_in.value = h.ui
+        await ClockCycles(dut.clk, bit)
+
+
+@cocotb.test()
+async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
+    """A receiver engine (role B, sniff pads ui_in[4] dp / ui_in[5] dm) against packets from
+    the reference encoder, at a bit time 3% off its own: a good packet is stored with no
+    error; one with a flipped CRC bit is caught by crcchk at EOP; one with a missing stuffed
+    bit (seven 1s on the wire) is caught in the stuff slot. The first error's lane tells the
+    two apart: 7 for the CRC check, the dp/dm lane for a stuff slot that saw no transition.
+    After the stuffing error the engine restarts at its error vector and resyncs on the rest
+    of the broken packet, so more errors may follow; only the first one is checked."""
+    h = await setup(dut)
+    prog = load("usb_ls.pasm", 0)
+    await h.write_rows(0, prog.rows)
+    bit = 31                                     # the engine's bit is 30 clocks (P0 = 25)
+    h.ui = (h.ui & ~0x30) | 0x10                 # idle J
+    dut.ui_in.value = h.ui
+    pid, data = 0x4B, [0xFE, 0x3F]               # DATA1; 0xFE 0x3F needs stuffing
+    cases = (("good", _usb_ls_line(pid, data), 0, None),
+             ("bad CRC", _usb_ls_line(pid, data, crc_bits=[b ^ (i == 3) for i, b in enumerate(_usb_crc16(data))]), 1, (7,)),
+             ("no stuffing", _usb_ls_line(pid, data, stuff=False), None, (0, 1)))
+    for name, line, errs, lanes in cases:
+        await h.run(1, 0)
+        await _usb_engine(h, 1, "B", 2, p0=25)
+        await h.run(1, 1)
+        await ClockCycles(dut.clk, 100)
+        await _usb_send_pads(dut, h, line + ["J"] * 4, bit)
+        await ClockCycles(dut.clk, 200)
+        st = await h.status(1)
+        if errs is None:
+            assert st["err_count"] >= 1 and st["valid"] == 0, (name, st)
+        else:
+            assert st["err_count"] == errs, (name, st)
+        if lanes:
+            lane = ((await h.read_regs(0x80 + 0x20 * 1 + 3, 1))[0] >> 2) & 7
+            assert lane in lanes, (name, lane)
+        if errs == 0:
+            assert st["valid"] == 1, (name, st)
+            assert await h.pop(1, 3) == [pid] + data, name
+        else:
+            while not (await h.status(1))["rx_empty"]:
+                await h.pop(1, 1)

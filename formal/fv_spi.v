@@ -41,7 +41,7 @@ module fv_spi (input wire clk);
 `ifdef REACH
     always @* assume (P == 16'd6);   // the slowest case must also finish inside the depth
 `endif
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(3), .EXT_MEM(1)) cl (
+    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(2), .EXT_MEM(1)) cl (
         .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
         .prog_addr(prog_addr), .prog_data(prog_data),
         .run(run), .role({2'd2, 2'd2, 2'd1, 2'd0}),

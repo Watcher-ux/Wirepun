@@ -180,11 +180,24 @@ def _capture(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us, keep_byte
     _setup(pe, 0, free, kind, off, gaps)
     pe.start(1)
     sleep_us(settle_us)
-    pe.read_all(0)                           # drop what arrived while settling
-    sleep_us(slice_us)
-    got = pe.read_all(0, keep_bytes)
+    if kind in ("uart", "uart_8e1"):
+        # a UART listener restarted inside a stream can lock onto a data edge, so keep it
+        # running and drop what arrived while settling
+        pe.read_all(0)
+        sleep_us(slice_us)
+        got = pe.read_all(0, keep_bytes)
+        pe.stop_all()
+        return got
+    # SPI and I2C frames start at an unambiguous edge (CS fall, START): restart with an
+    # empty FIFO and stop before reading, so the bytes kept are the first frames after the
+    # restart, in order, even when a small FIFO (4 bytes on the 8-engine 4-byte test chip)
+    # fills before a slow host reads it
     pe.stop_all()
-    return got
+    pe.read_all(0)
+    pe.start(1)
+    sleep_us(slice_us)
+    pe.stop_all()
+    return pe.read_all(0, keep_bytes)
 
 
 def _phase(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us):

@@ -24,7 +24,7 @@ module fv_engine (input wire clk);
     wire [3:0] lane_val, lane_oe;
     wire tx_full, rx_empty, err_latched, halted;
     wire [1:0] err_code; wire [15:0] err_tick; wire [2:0] err_lane;
-    protoemu_engine #(.FIFO_AW(3), .FL(5)) dut (
+    protoemu_engine #(.FIFO_AW(2), .FL(5)) dut (
         .clk(clk), .rst_n(rst_n), .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2),
         .od(od), .inv(inv), .nrzi(nrzi), .usbcfg(usbcfg), .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .wdt(wdt), .mem_addr(mem_addr), .mem_dout(mem_dout), .lane_in(lane_in),

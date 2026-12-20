@@ -600,8 +600,8 @@ async def _cycles(dut, n):
 
 
 class SimPins:
-    def __init__(self, dut, h):
-        self.dut, self.h = dut, h
+    def __init__(self, dut, h, half=HALF):
+        self.dut, self.h, self.half = dut, h, half   # half: SCK half period in clocks
 
     def set(self, sck=None, cs=None, mosi=None):
         for bit, v in ((0, sck), (1, cs), (2, mosi)):
@@ -617,7 +617,7 @@ class SimPins:
         return 1 if v == "1" else 0
 
     def wait(self):
-        _cycles(self.dut, HALF)
+        _cycles(self.dut, self.half)
 
     def sleep_us(self, us):
         _cycles(self.dut, max(1, int(us * SIM_HZ / 1_000_000)))
@@ -930,14 +930,14 @@ async def _dev_i2c(dut, h, stop, sent, q=20):
 
 async def _identify_with(dut, dev):
     h = await setup(dut)
-    pins = SimPins(dut, h)
+    pins = SimPins(dut, h, half=4)            # SCK = clk/8, the fastest the driver allows
     stop, sent = [False], []
     cocotb.start_soon(dev(dut, h, stop, sent))
 
     def body():
         pe = drv.ProtoEmu(pins)
         pe.check_id()
-        rep = identify_demo.run(pe, SIM_HZ, pins.sleep_us, survey_us=40)   # the board example
+        rep = identify_demo.run(pe, SIM_HZ, pins.sleep_us, survey_us=20)   # the board example
         return rep, identify.format_report(rep)
     rep, text = await bridge(body)()
     stop[0] = True

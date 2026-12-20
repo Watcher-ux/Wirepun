@@ -65,22 +65,16 @@ def _quiet(rows):
 
 
 def _load_image(pe):
-    """Load every listener program twice into one image: quiet copies (no RX stores) for
-    scoring, normal copies to capture a few bytes. Returns {(program, quiet): base row}."""
+    """Load the quiet copy (no RX stores) of every listener program into one image.
+    Returns {program: base row} and the first free row, where _capture() puts the
+    winner's normal copy."""
     bases, base = {}, 0
-    for quiet in (True, False):
-        for name in _IMAGE:
-            rows = PROGRAMS[name]["rows"]
-            rows = _relocate_q(rows, base, quiet)
-            pe.write_rows(base, rows)
-            bases[(name, quiet)] = base
-            base += len(rows)
-    return bases
-
-
-def _relocate_q(rows, base, quiet):
-    rows = relocate(rows, base)
-    return _quiet(rows) if quiet else rows
+    for name in _IMAGE:
+        rows = _quiet(relocate(PROGRAMS[name]["rows"], base))
+        pe.write_rows(base, rows)
+        bases[name] = base
+        base += len(rows)
+    return bases, base
 
 
 def survey(pe, sleep_us, survey_us, pads=(0, 1, 2, 3)):
@@ -121,12 +115,11 @@ def _counts(pe, e):
     return s[0], s[1]                        # err_count, valid frames (both saturate at 255)
 
 
-def _setup(pe, e, bases, kind, off, gaps, quiet):
-    name = _KINDS[kind][0]
+def _setup(pe, e, base, kind, off, gaps):
     p0 = 4                                   # edge-timed listeners: short rows, then wait
     if kind in ("uart", "uart_8e1"):
         p0 = gaps[off] - FL                  # one row per bit: P0 + FL clocks
-    pe.setup_engine(e, PROGRAMS[name], bases[(name, quiet)], "MON", p0, pin_mode=PIN_SNIFF,
+    pe.setup_engine(e, PROGRAMS[_KINDS[kind][0]], base, "MON", p0, pin_mode=PIN_SNIFF,
                     lane_offset=off, run=False)
 
 
@@ -135,7 +128,7 @@ def _run_round(pe, sleep_us, bases, round_, gaps, settle_us, slice_us, min_frame
     pe.stop_all()
     mask = 0
     for e, (kind, off) in enumerate(round_):
-        _setup(pe, e, bases, kind, off, gaps, True)
+        _setup(pe, e, bases[_KINDS[kind][0]], kind, off, gaps)
         mask |= 1 << e
     pe.start(mask)
     sleep_us(settle_us)                      # listeners started mid-stream resync here
@@ -168,10 +161,11 @@ def _run_round(pe, sleep_us, bases, round_, gaps, settle_us, slice_us, min_frame
     return res
 
 
-def _capture(pe, sleep_us, bases, kind, off, gaps, settle_us, slice_us, keep_bytes):
-    """Run the winning guess once more with RX stores and keep its first bytes."""
+def _capture(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us, keep_bytes):
+    """Run the winning guess once more, normal copy with RX stores, keep its first bytes."""
     pe.stop_all()
-    _setup(pe, 0, bases, kind, off, gaps, False)
+    pe.load(PROGRAMS[_KINDS[kind][0]], free)
+    _setup(pe, 0, free, kind, off, gaps)
     pe.start(1)
     sleep_us(settle_us)
     pe.read_all(0)                           # drop what arrived while settling
@@ -223,7 +217,7 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
     if slice_us is None:
         slice_us = max(1, int(120 * unit * us + 0.5))
     pe.stop_all()
-    bases = _load_image(pe)
+    bases, free = _load_image(pe)
     todo = _guesses(act, gaps)
     for i in range(0, len(todo), NENG):
         res = _run_round(pe, sleep_us, bases, todo[i:i + NENG], gaps, settle_us, slice_us,
@@ -254,7 +248,7 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
     else:
         conf = "high"
     if keep_bytes:
-        w["bytes"] = _capture(pe, sleep_us, bases, kind, w["offset"], gaps, settle_us,
+        w["bytes"] = _capture(pe, sleep_us, free, kind, w["offset"], gaps, settle_us,
                               slice_us, keep_bytes)
     rep["winner"] = {"protocol": proto, "framing": framing, "kind": kind,
                      "lines": dict((lines[i], pad_name(p)) for i, p in

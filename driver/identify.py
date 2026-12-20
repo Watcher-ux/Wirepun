@@ -12,15 +12,17 @@ Wire the unknown lines to ui_in[4..7] (pads 0-3 here). identify() then:
 2. Listen: builds guesses from the survey and runs up to four at once, one per engine,
    each as a passive listener (role MON, pin mode 2, never drives):
        UART 8N1 and 8E1 on every active pad, at the bit time the probe measured
-       SPI mode 0 (CS, SCK, MOSI on three pads in a row, one byte per CS frame)
-       I2C (SCL, SDA on two pads in a row, two-byte writes, every ACK checked)
+       SPI modes 0-3 (CS, SCK, MOSI on three pads in a row, one byte per CS frame); CPOL
+         is the SCK lane's polarity bit, so two programs cover the four modes
+       I2C (SCL, SDA on two pads in a row): any length, repeated START, ACK and NACK
    Every engine counts clean frames and errors on chip. The host only reads the counts.
 3. Decide: a guess is clean when it has frames and no error after it settled (one late
    resync error restarts its count once; it then needs min_frames clean frames in a row,
    so a wrong guess that errs now and then doesn't pass). Among clean
    guesses the one that explains the most active pads wins (a UART listener on an SPI CS
    line can decode clean 0xFF bytes, but SPI explains CS and SCK both), then the most
-   frames.
+   frames. SPI modes with the same CPOL are both clean, so the clock phase comes from
+   their bytes instead (see _phase).
 
 Same rules as protoemu.py: plain Python that MicroPython runs unchanged. The chip does
 the listening and checking; this file only picks guesses and reads counters.
@@ -39,14 +41,24 @@ from programs import PROGRAMS
 STANDARD_BAUDS = (1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400,
                   460800, 921600, 1000000, 1500000, 2000000, 3000000)
 
-# guess kinds: program name, protocol, framing text, lines (pad roles from the offset)
+# guess kinds: program, protocol, framing text, lines (pad roles from the offset), polarity
+# mask (SPI CPOL = the SCK lane's polarity bit, so modes 2 and 3 reuse the mode 0/1 rows)
 _KINDS = {
-    "uart":     ("uart", "UART", "8N1", ("line",)),
-    "uart_8e1": ("uart_8e1", "UART", "8E1", ("line",)),
-    "spi":      ("spi_mosi", "SPI", "mode 0, 8 bits per CS frame", ("cs", "sck", "mosi")),
-    "i2c":      ("i2c_write", "I2C", "2-byte writes, ACKs checked", ("scl", "sda")),
+    "uart":     ("uart", "UART", "8N1", ("line",), 0),
+    "uart_8e1": ("uart_8e1", "UART", "8E1", ("line",), 0),
+    "spi0":     ("spi_mosi", "SPI", "mode 0 (CPOL 0, CPHA 0), 8 bits per CS frame",
+                 ("cs", "sck", "mosi"), 0),
+    "spi1":     ("spi_mosi1", "SPI", "mode 1 (CPOL 0, CPHA 1), 8 bits per CS frame",
+                 ("cs", "sck", "mosi"), 0),
+    "spi2":     ("spi_mosi", "SPI", "mode 2 (CPOL 1, CPHA 0), 8 bits per CS frame",
+                 ("cs", "sck", "mosi"), 2),
+    "spi3":     ("spi_mosi1", "SPI", "mode 3 (CPOL 1, CPHA 1), 8 bits per CS frame",
+                 ("cs", "sck", "mosi"), 2),
+    "i2c":      ("i2c_sniff", "I2C", "any length, repeated START, ACK and NACK",
+                 ("scl", "sda"), 0),
 }
-_IMAGE = ("uart", "uart_8e1", "spi_mosi", "i2c_write")
+_IMAGE = ("uart", "uart_8e1", "spi_mosi", "spi_mosi1", "i2c_sniff")
+_PHASE_TWIN = {"spi0": "spi1", "spi1": "spi0", "spi2": "spi3", "spi3": "spi2"}
 
 
 def pad_name(k):
@@ -95,7 +107,7 @@ def _guesses(act, gaps):
     g = []
     for o in range(4):
         if o in act and (o + 1) & 3 in act:
-            g.append(("spi", o))
+            g += [("spi0", o), ("spi1", o), ("spi2", o), ("spi3", o)]
     for o in range(4):
         if o in act and (o + 1) & 3 in act:
             g.append(("i2c", o))
@@ -120,7 +132,7 @@ def _setup(pe, e, base, kind, off, gaps):
     if kind in ("uart", "uart_8e1"):
         p0 = gaps[off] - FL                  # one row per bit: P0 + FL clocks
     pe.setup_engine(e, PROGRAMS[_KINDS[kind][0]], base, "MON", p0, pin_mode=PIN_SNIFF,
-                    lane_offset=off, run=False)
+                    lane_offset=off, inv=_KINDS[kind][4], run=False)
 
 
 def _run_round(pe, sleep_us, bases, round_, gaps, settle_us, slice_us, min_frames,
@@ -175,6 +187,38 @@ def _capture(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us, keep_byte
     return got
 
 
+def _phase(pe, sleep_us, free, kind, off, gaps, settle_us, slice_us):
+    """SPI clock phase. Error counts can't tell CPHA 0 from 1 (both listeners see clean
+    8-bit frames), but their bytes can: each listener samples a few clocks after its edge.
+    On CPHA 1 traffic the data changes on the leading edge, so a leading-edge sampler
+    already sees the new bit and both listeners capture the same bytes. On CPHA 0 traffic
+    the data changes on the trailing edge, so the trailing-edge sampler gets every byte
+    shifted by one bit. Returns (kind, bytes) or (None, bytes) if the bytes can't tell."""
+    k0 = kind if kind in ("spi0", "spi2") else _PHASE_TWIN[kind]   # CPHA 0 guess
+    k1 = _PHASE_TWIN[k0]
+    pe.stop_all()
+    pe.load(PROGRAMS["spi_mosi"], free)
+    pe.load(PROGRAMS["spi_mosi1"], free + len(PROGRAMS["spi_mosi"]["rows"]))
+    _setup(pe, 0, free, k0, off, gaps)
+    _setup(pe, 1, free + len(PROGRAMS["spi_mosi"]["rows"]), k1, off, gaps)
+    pe.start(3)
+    sleep_us(settle_us)
+    pe.read_all(0)
+    pe.read_all(1)
+    sleep_us(slice_us)
+    b0 = pe.read_all(0, 16)
+    b1 = pe.read_all(1, 16)
+    pe.stop_all()
+    if not b0 or all(b in (0, 0xFF) for b in b0):
+        return None, b0
+    for sh in range(-12, 13):                # the two FIFOs are read at different times
+        x, y = (b0[sh:], b1) if sh >= 0 else (b0, b1[-sh:])
+        n = min(len(x), len(y))
+        if n >= 4 and x[:n] == y[:n]:
+            return k1, b1
+    return k0, b0
+
+
 def _rate(kind, off, gaps, clock_hz):
     if kind in ("uart", "uart_8e1"):
         g = gaps[off]
@@ -185,12 +229,12 @@ def _rate(kind, off, gaps, clock_hz):
                 best = b
         return {"value": best or int(baud + 0.5), "unit": "baud", "measured": int(baud + 0.5),
                 "standard": best is not None, "clocks": g}
-    clk_pad = (off + 1) & 3 if kind == "spi" else off
+    clk_pad = (off + 1) & 3 if kind.startswith("spi") else off
     g = gaps[clk_pad]
     if g is None:
         return None
     f = clock_hz / (2 * g)
-    return {"value": int(f + 0.5), "unit": "Hz " + ("SCK" if kind == "spi" else "SCL (at most)"),
+    return {"value": int(f + 0.5), "unit": "Hz " + ("SCK" if kind.startswith("spi") else "SCL (at most)"),
             "measured": int(f + 0.5), "standard": False, "clocks": g}
 
 
@@ -236,10 +280,21 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
     clean.sort(key=score, reverse=True)
     w = clean[0]
     kind = w["kind"]
-    prog, proto, framing, lines = _KINDS[kind]
+    note = ""
+    phase_bytes = None
+    twin = _PHASE_TWIN.get(kind)
+    if twin and any(r["kind"] == twin and r["offset"] == w["offset"] for r in clean):
+        k, phase_bytes = _phase(pe, sleep_us, free, kind, w["offset"], gaps, settle_us,
+                                slice_us)
+        if k is None:
+            note = "clock phase (CPHA) not told apart: every byte was 00 or ff"
+        else:
+            kind = k
+            w = [r for r in clean if r["kind"] == k and r["offset"] == w["offset"]][0]
+    prog, proto, framing, lines, _inv = _KINDS[kind]
     rivals = [r for r in clean[1:] if score(r)[0] == score(w)[0] and
               _KINDS[r["kind"]][1] != proto]
-    if w["frames"] < min_frames:
+    if w["frames"] < min_frames or note:
         conf = "low"
     elif rivals:
         conf = "low"
@@ -247,14 +302,17 @@ def identify(pe, clock_hz, sleep_us, survey_us=20000, settle_us=None, slice_us=N
         conf = "medium"
     else:
         conf = "high"
-    if keep_bytes:
+    if phase_bytes is not None:
+        w["bytes"] = phase_bytes[:keep_bytes]
+    elif keep_bytes:
         w["bytes"] = _capture(pe, sleep_us, free, kind, w["offset"], gaps, settle_us,
                               slice_us, keep_bytes)
     rep["winner"] = {"protocol": proto, "framing": framing, "kind": kind,
                      "lines": dict((lines[i], pad_name(p)) for i, p in
                                    enumerate(_pads_of(kind, w["offset"]))),
                      "rate": _rate(kind, w["offset"], gaps, clock_hz),
-                     "frames": w["frames"], "errors": w["errors"], "bytes": w["bytes"]}
+                     "frames": w["frames"], "errors": w["errors"], "bytes": w["bytes"],
+                     "note": note}
     rep["confidence"] = conf
     return rep
 
@@ -283,9 +341,12 @@ def format_report(rep):
         out.append("%s %s%s; %s" % (w["protocol"], w["framing"], rate, lines))
         out.append("%d clean frames, %d errors; first bytes: %s" % (
             w["frames"], w["errors"], " ".join("%02x" % b for b in w["bytes"]) or "-"))
+        if w.get("note"):
+            out.append(w["note"])
         out.append("confidence: %s" % rep["confidence"])
     for x in rep["results"]:
         out.append("  guess %s at %s: %d frames, %d errors" % (
-            _KINDS[x["kind"]][1] + " " + _KINDS[x["kind"]][2].split(",")[0], pad_name(x["offset"]),
+            _KINDS[x["kind"]][1] + " " + _KINDS[x["kind"]][2].split(" (")[0].split(",")[0],
+            pad_name(x["offset"]),
             x["frames"], x["errors"]))
     return "\n".join(out)

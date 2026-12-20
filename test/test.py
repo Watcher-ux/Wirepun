@@ -878,47 +878,82 @@ async def _dev_uart(dut, h, stop, sent, bit=60):
         await ClockCycles(dut.clk, rng.randrange(3) * bit)
 
 
-async def _dev_spi(dut, h, stop, sent, half=20):
-    """SPI mode 0 controller: CS ui_in[4], SCK ui_in[5], MOSI ui_in[6]; 1 byte per CS frame,
-    MSB first, MOSI changes while SCK is low, sampled on the rise."""
-    rng = __import__("random").Random(12)
-    _set_pad(dut, h, 4, 1)
-    while not stop[0]:
-        b = rng.randrange(256)
-        sent.append(b)
-        _set_pad(dut, h, 4, 0)
-        await ClockCycles(dut.clk, half)
-        for i in range(7, -1, -1):
-            _set_pad(dut, h, 6, (b >> i) & 1)
-            await ClockCycles(dut.clk, half)
-            _set_pad(dut, h, 5, 1)
-            await ClockCycles(dut.clk, half)
-            _set_pad(dut, h, 5, 0)
-        await ClockCycles(dut.clk, half)
+def _dev_spi(mode, half=20):
+    """SPI controller in mode 0-3: CS ui_in[4], SCK ui_in[5], MOSI ui_in[6]; 1 byte per CS
+    frame, MSB first. CPHA 0: MOSI changes on the trailing edge (and before the first
+    leading one); CPHA 1: MOSI changes on the leading edge. SCK idles at CPOL."""
+    cpol, cpha = mode >> 1, mode & 1
+
+    async def dev(dut, h, stop, sent):
+        rng = __import__("random").Random(12 + mode)
         _set_pad(dut, h, 4, 1)
-        await ClockCycles(dut.clk, 6 * half)
+        _set_pad(dut, h, 5, cpol)
+        while not stop[0]:
+            b = rng.randrange(256)
+            sent.append(b)
+            _set_pad(dut, h, 4, 0)
+            await ClockCycles(dut.clk, half)
+            for i in range(7, -1, -1):
+                if not cpha:
+                    _set_pad(dut, h, 6, (b >> i) & 1)
+                    await ClockCycles(dut.clk, half)
+                _set_pad(dut, h, 5, 1 - cpol)               # leading edge
+                if cpha:
+                    _set_pad(dut, h, 6, (b >> i) & 1)
+                await ClockCycles(dut.clk, half)
+                _set_pad(dut, h, 5, cpol)                   # trailing edge
+                if cpha:
+                    await ClockCycles(dut.clk, half)
+            await ClockCycles(dut.clk, half)
+            _set_pad(dut, h, 4, 1)
+            await ClockCycles(dut.clk, 6 * half)
+    return dev
 
 
 async def _dev_i2c(dut, h, stop, sent, q=20):
-    """I2C bus as seen on the wires (controller + an ACKing target): SCL ui_in[4],
-    SDA ui_in[5]; START, address+W, ACK, one data byte, ACK, STOP. q = quarter period."""
+    """I2C bus as seen on the wires (controller + target): SCL ui_in[4], SDA ui_in[5].
+    Writes of 1-4 data bytes and register reads (address+W, register, repeated START,
+    address+R, 1-3 bytes from the target, NACK on the last) in random order. q = quarter
+    SCL period. Every byte on the wire, address bytes included, goes to `sent`."""
     rng = __import__("random").Random(13)
+
+    async def byte(b, ack):
+        sent.append(b)
+        for v in [(b >> i) & 1 for i in range(7, -1, -1)] + [ack]:
+            await ClockCycles(dut.clk, q)
+            _set_pad(dut, h, 5, v)
+            await ClockCycles(dut.clk, q)
+            _set_pad(dut, h, 4, 1)
+            await ClockCycles(dut.clk, 2 * q)
+            _set_pad(dut, h, 4, 0)
+
+    async def start(repeated):
+        if repeated:                                     # SDA up while SCL low, then SCL up
+            await ClockCycles(dut.clk, q)
+            _set_pad(dut, h, 5, 1)
+            await ClockCycles(dut.clk, q)
+            _set_pad(dut, h, 4, 1)
+            await ClockCycles(dut.clk, 2 * q)
+        _set_pad(dut, h, 5, 0)                           # START: SDA falls, SCL high
+        await ClockCycles(dut.clk, 2 * q)
+        _set_pad(dut, h, 4, 0)
+
     _set_pad(dut, h, 4, 1)
     _set_pad(dut, h, 5, 1)
     while not stop[0]:
-        _set_pad(dut, h, 5, 0)                          # START: SDA falls, SCL high
-        await ClockCycles(dut.clk, 2 * q)
-        _set_pad(dut, h, 4, 0)
-        tx = (rng.randrange(128) << 1, rng.randrange(256))
-        sent.extend(tx)
-        for b in tx:
-            for v in [(b >> i) & 1 for i in range(7, -1, -1)] + [0]:   # 8 bits + ACK low
-                await ClockCycles(dut.clk, q)
-                _set_pad(dut, h, 5, v)
-                await ClockCycles(dut.clk, q)
-                _set_pad(dut, h, 4, 1)
-                await ClockCycles(dut.clk, 2 * q)
-                _set_pad(dut, h, 4, 0)
+        addr = rng.randrange(128)
+        await start(False)
+        await byte(addr << 1, 0)
+        if rng.randrange(2):                             # write, 1-4 data bytes
+            for _ in range(1 + rng.randrange(4)):
+                await byte(rng.randrange(256), 0)
+        else:                                            # register read
+            await byte(rng.randrange(256), 0)
+            await start(True)
+            await byte((addr << 1) | 1, 0)
+            n = 1 + rng.randrange(3)
+            for i in range(n):
+                await byte(rng.randrange(256), 1 if i == n - 1 else 0)
         await ClockCycles(dut.clk, q)
         _set_pad(dut, h, 5, 0)                          # STOP: SDA rises with SCL high
         await ClockCycles(dut.clk, q)
@@ -928,8 +963,9 @@ async def _dev_i2c(dut, h, stop, sent, q=20):
         await ClockCycles(dut.clk, 8 * q)
 
 
-async def _identify_with(dut, dev):
-    h = await setup(dut)
+async def _identify_with(dut, dev, h=None):
+    if h is None:
+        h = await setup(dut)
     pins = SimPins(dut, h, half=4)            # SCK = clk/8, the fastest the driver allows
     stop, sent = [False], []
     cocotb.start_soon(dev(dut, h, stop, sent))
@@ -941,6 +977,7 @@ async def _identify_with(dut, dev):
         return rep, identify.format_report(rep)
     rep, text = await bridge(body)()
     stop[0] = True
+    await ClockCycles(dut.clk, 2000)          # let the device finish its frame
     for line in text.split("\n"):
         dut._log.info(line)
     w = rep["winner"]
@@ -966,23 +1003,29 @@ async def test_identify_uart_through_host_pins(dut):
 
 @cocotb.test()
 async def test_identify_spi_through_host_pins(dut):
-    """identify() on SPI mode 0 (CS ui_in[4], SCK ui_in[5], MOSI ui_in[6], SCK 2.5 MHz at
-    the sim clock): SPI wins over a UART guess on the CS line, because it explains every
-    active line; the bytes it captured are the ones the device sent."""
-    rep = await _identify_with(dut, _dev_spi)
-    w = rep["winner"]
-    assert w and w["protocol"] == "SPI", (w, rep["results"])
-    assert w["lines"] == {"cs": "ui_in[4]", "sck": "ui_in[5]", "mosi": "ui_in[6]"}, w
-    assert w["errors"] == 0 and w["frames"] >= 8, w
-    assert abs(w["rate"]["value"] - SIM_HZ // 40) <= SIM_HZ // 40 // 20, w["rate"]
-    assert rep["confidence"] in ("high", "medium"), rep["confidence"]
+    """identify() on SPI in each of the four modes (CS ui_in[4], SCK ui_in[5], MOSI
+    ui_in[6], SCK 2.5 MHz at the sim clock), one after the other on one chip: SPI wins over
+    a UART guess on the CS line, because it explains every active line; CPOL comes from the
+    error counts, CPHA from comparing the bytes of the two phase listeners; the captured
+    bytes are ones the device sent."""
+    h = await setup(dut)
+    for mode in range(4):
+        rep = await _identify_with(dut, _dev_spi(mode), h)
+        w = rep["winner"]
+        assert w and w["protocol"] == "SPI", (mode, w, rep["results"])
+        assert w["framing"].startswith("mode %d " % mode), (mode, w["framing"])
+        assert w["lines"] == {"cs": "ui_in[4]", "sck": "ui_in[5]", "mosi": "ui_in[6]"}, w
+        assert w["errors"] == 0 and w["frames"] >= 8, w
+        assert abs(w["rate"]["value"] - SIM_HZ // 40) <= SIM_HZ // 40 // 20, w["rate"]
+        assert rep["confidence"] in ("high", "medium"), rep["confidence"]
 
 
 @cocotb.test()
 async def test_identify_i2c_through_host_pins(dut):
-    """identify() on an I2C bus (SCL ui_in[4], SDA ui_in[5]) carrying two-byte writes:
-    the I2C listener is clean and every other guess (SPI on the same lines, UART on
-    either line) is not."""
+    """identify() on an I2C bus (SCL ui_in[4], SDA ui_in[5]) carrying writes of 1-4 bytes
+    and register reads (repeated START, NACK on the last byte) in random order: the I2C
+    sniffer is clean, every SPI guess on the same lines is not, and the bytes it captured,
+    address bytes included, are the ones on the wire."""
     rep = await _identify_with(dut, _dev_i2c)
     w = rep["winner"]
     assert w and w["protocol"] == "I2C", (w, rep["results"])

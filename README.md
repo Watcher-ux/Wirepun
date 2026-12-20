@@ -64,7 +64,8 @@ no worse (start-bit alignment already limits a frame to 10 bits).
    it: `driver/identify.py` surveys the four sniff pads with the probe, runs UART
    8N1/8E1, SPI and I2C guesses on all four engines at once and names the winner
    with its rate, lines and first bytes. `test_identify_{uart,spi,i2c}_through_host_pins`
-   run it through the host pins only against a device the chip is told nothing about.
+   run it through the host pins only against a device the chip is told nothing about
+   (SPI in all four modes, I2C with mixed writes and register reads).
 3. **The interposer that tampers with traffic in flight.** The engine-to-engine
    bridge (register 0x7C, ported from lab-c) plus one edit rule: a bridged byte
    `d` with `(d & k) == (m & k)` leaves as `r` (registers 0x78 m, 0x79 k, 0x7A r,
@@ -234,22 +235,31 @@ confidence: high
    lines; the shortest gap is the bit time (UART) or half the clock period (SPI SCK, I2C SCL).
 2. **Listen.** Up to four guesses run at once, one per engine, as passive listeners (role MON,
    pin mode 2, never drive): UART 8N1 and 8E1 at the measured bit time on each active pad,
-   SPI mode 0 (CS, SCK, MOSI on three pads in a row), I2C (SCL, SDA on two pads in a row).
+   SPI modes 0-3 (CS, SCK, MOSI on three pads in a row), I2C (SCL, SDA on two pads in a
+   row). CPOL is the SCK lane's polarity bit, so `spi_mosi.pasm` (CPHA 0) and
+   `spi_mosi1.pasm` (CPHA 1) cover the four SPI modes; `i2c_sniff.pasm` follows any I2C
+   transaction: writes of any length, repeated START, register reads ending in NACK.
    They run copies of the normal programs without RX stores, so they only count frames and
    errors and a slow host can't make a FIFO overflow. More guesses than engines run in rounds.
 3. **Decide.** A guess is clean when it has 8 frames and no error after settling (one late
    resync error is forgiven once). The clean guess that explains the most active lines wins
    (a UART listener on an SPI CS line can decode clean 0xFF bytes, but SPI explains CS and
-   SCK), then the most frames. The winner runs once more with stores to capture its first
+   SCK), then the most frames. Both SPI phases are clean on the same traffic, so the clock
+   phase comes from their bytes: each listener samples a few clocks after its edge, so on
+   CPHA 1 traffic (data changes on the leading edge) both capture the same bytes, while on
+   CPHA 0 traffic the trailing-edge listener gets every byte shifted by one bit. The winner runs once more with stores to capture its first
    bytes. Confidence is high when no other protocol was clean, medium when a guess with
    fewer lines was (UART on an I2C SCL line), low with few frames or a tie.
 
-Limits: SPI mode 0 with one byte per CS frame, I2C two-byte writes, UART 8N1/8E1 only, and
-the lines in the pad order above. The probe needs a few frames during its survey time
+Limits: SPI with one byte per CS frame (MOSI only), UART 8N1/8E1 only, I2C up to 400 kHz
+(the sniffer watches SCL-high in rows of P0 + 5 clocks), and the lines in the pad order
+above. The SPI phase step needs bytes other than 00 and ff; if every byte is one of those
+the report says the phase couldn't be told and gives low confidence. The probe needs a few frames during its survey time
 (`survey_us`, 20 ms by default). After switching the probe to another pad, the driver
 clears it a second time, because the change from the old pad's level can count as an edge.
-Tested through the host pins in cocotb (UART, SPI and I2C, each named correctly with high or
-medium confidence, and the captured bytes match what the device sent); the driver code also
+Tested through the host pins in cocotb (UART; SPI in all four modes; I2C with random writes
+of 1-4 bytes and register reads; each named correctly, and the captured bytes match what the
+device sent); the driver code also
 runs in MicroPython (WebAssembly build). Not tested on a board yet.
 
 ## AI use

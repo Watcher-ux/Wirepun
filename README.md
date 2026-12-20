@@ -216,6 +216,34 @@ burst of up to 16 bytes arrives safely at any baud. How fast a long continuous s
 read depends on how fast MicroPython bit-bangs SPI, which needs a board to measure; the demo
 uses 9600 baud on the pins as a safe default.
 
+### Faster host SPI: PIOPins and SPIPins
+
+`TTPins` bit-bangs the host SPI through the TT SDK: about six Python pin calls per bit.
+`PIOPins` runs the same SPI mode 0 in an RP2350 PIO state machine on the same pins
+(`ui_in[0..2]`, `uo_out[0]`; any GPIOs work, they need not be adjacent) at SCK = chip clock / 8,
+the host port's limit, so a transfer costs one `put` and one `get` per byte. `SPIPins` does the
+same with a `machine.SPI` block, for wiring that puts the pins on one. Both plug into the
+same `ProtoEmu` (it calls the pin object's `xfer()` when there is one), and
+`uart_demo.main()` uses PIO by default, falling back to bit-banging.
+
+```
+>>> pe = ProtoEmu(PIOPins.from_ttboard(tt, 60_000_000))
+```
+
+What long continuous streams can sustain, estimated (not measured: needs a board). Reading
+16 bytes takes two transfers, 21 bytes on the wire (level read 3, pop 2 + 16):
+
+| Host path | Cost per byte on the wire (assumed) | 16 bytes read every | Sustained UART RX |
+|---|---|---|---|
+| `TTPins` (bit-bang) | ~50 µs a bit through the SDK, ~400 µs a byte | ~8.5 ms | ~19 kbaud, so 9600 is the safe default |
+| `PIOPins` | ~15 µs (two Python calls; the bits take 1.1 µs at 7.5 MHz SCK) | ~0.4 ms | ~380 kbaud, so 115200 has margin |
+
+Bursts of up to 16 bytes are safe at any baud either way (the RX FIFO). Tested: both paths run
+the unchanged driver and the UART loopback example against the RTL in cocotb
+(`test_driver_fast_host_paths`), with stand-ins for the `rp2` module and `machine.SPI` that turn
+every PIO word into the SPI bits the hardware would send. Not tested: real PIO timing, the TT
+SDK pin objects (`tt.pins.ui_in0` and friends) and their output mode.
+
 ### Identify an unknown signal
 
 ```

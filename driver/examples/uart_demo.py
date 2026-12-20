@@ -15,8 +15,8 @@ uart_pins(): a real UART on the uio pads, e.g. to a USB-serial adapter.
   Wire adapter RX to uio[5], adapter TX to uio[0], and GND. 8N1, LSB first.
   The chip's RX FIFO holds 16 bytes and read_all() empties it in two SPI transfers, so a
   burst of up to 16 bytes arrives safely at any baud; for a long, continuous stream the
-  limit is how fast MicroPython can bit-bang SPI (not measured yet), so main uses 9600 on
-  the pins as a safe default.
+  limit is the host. main() uses the PIO host path (PIOPins) and 115200 on the pins, or
+  9600 if it has to bit-bang (estimates in the README; not measured on a board yet).
 
 Both functions take the clock the chip runs at, and a sleep_us function, so the same
 code runs in the cocotb testbench (test/test.py) and on the board.
@@ -79,11 +79,14 @@ def uart_pins(pe, clock_hz, sleep_us, baud=115200, send=b"hello", rx_wait_us=0):
     return got, pe.status(0), pe.status(3)
 
 
-def main(clock_hz=50000000, baud=115200, pin_baud=9600):
-    """On the demo board (TT SDK MicroPython). Untested on real hardware so far."""
+def main(clock_hz=50000000, baud=115200, pin_baud=None, fast=True):
+    """On the demo board (TT SDK MicroPython). Untested on real hardware so far.
+    fast=True drives the host SPI with a PIO state machine (PIOPins) and falls back to
+    bit-banging (TTPins) if that can't start; pin_baud defaults to 115200 with PIO and
+    9600 when bit-banging (see README: estimated sustained rates)."""
     import time
     from ttboard.demoboard import DemoBoard
-    from protoemu import TTPins
+    from protoemu import TTPins, PIOPins
     tt = DemoBoard.get()
     tt.shuttle.tt_um_watcher_protoemu_b.enable()
     tt.clock_project_PWM(clock_hz)
@@ -91,8 +94,18 @@ def main(clock_hz=50000000, baud=115200, pin_baud=9600):
     tt.reset_project(True)
     time.sleep_ms(1)
     tt.reset_project(False)
-    pe = ProtoEmu(TTPins(tt))
-    print("chip id 0x%02x, clock %d Hz" % (pe.chip_id(), clock_hz))
+    pins, how = None, "bit-banged"
+    if fast:
+        try:
+            pins, how = PIOPins.from_ttboard(tt, clock_hz), "PIO"
+        except Exception as e:                 # no rp2 module, or the SDK pins differ
+            print("PIO host path unavailable (%s), bit-banging instead" % e)
+    if pins is None:
+        pins = TTPins(tt)
+    if pin_baud is None:
+        pin_baud = 115200 if how == "PIO" else 9600
+    pe = ProtoEmu(pins)
+    print("chip id 0x%02x, clock %d Hz, host SPI %s" % (pe.chip_id(), clock_hz, how))
     got, mon, st = loopback(pe, clock_hz, time.sleep_us, baud)
     print("loopback:", bytes(got), "MON saw", bytes(mon),
           "errors", [s["err_count"] for s in st])

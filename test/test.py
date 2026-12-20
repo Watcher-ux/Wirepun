@@ -1129,3 +1129,116 @@ async def test_random_programs_match_isa_reference(dut):
                   "every cycle; frame and error counts on the %d that halted or stalled), start "
                   "offset %s cycles" % (N_RANDOM, frozen, sorted(offsets)[:3]))
 
+
+# ---------------- fast host paths: PIOPins and SPIPins (driver/protoemu.py) ----------------
+class _MockRP2:
+    """Stand-in for MicroPython's rp2 module: asm_pio keeps the decorator arguments, and the
+    StateMachine replays every word as SPI mode 0 bits on the simulated host pins, the way
+    the PIO program does it (MOSI set while SCK is low, MISO sampled as SCK rises, 4 state
+    machine cycles per SCK period), so PIOPins' framing, shifts and CS handling meet the
+    real host port of the RTL."""
+
+    class PIO:
+        SHIFT_LEFT, SHIFT_RIGHT, OUT_LOW, OUT_HIGH, IN_LOW = 0, 1, 0, 1, 0
+
+    def __init__(self, pins):
+        self.pins = pins
+        self.machines = []
+
+    def asm_pio(self, **kw):
+        assert kw["out_shiftdir"] == self.PIO.SHIFT_LEFT and kw["pull_thresh"] == 8
+        assert kw["in_shiftdir"] == self.PIO.SHIFT_LEFT and kw["push_thresh"] == 8
+        assert kw["autopull"] and kw["autopush"]
+        return lambda f: ("pio program", f.__name__)
+
+    def StateMachine(self, sm_id, prog, freq, sideset_base, out_base, in_base):
+        rp2 = self
+
+        class SM:
+            def __init__(self):
+                self.tx, self.rx, self.freq = [], [], freq
+                rp2.machines.append(self)
+
+            def active(self, on):
+                self.on = on
+
+            def put(self, w):
+                assert len(self.tx) < 4, "PIO TX FIFO overrun"
+                self.tx.append(w)
+
+            def get(self):
+                while not self.rx:
+                    w = self.tx.pop(0)
+                    b, r = (w >> 24) & 0xFF, 0
+                    for i in range(7, -1, -1):          # one SCK period = 4 SM cycles
+                        rp2.pins.set(mosi=(b >> i) & 1, sck=0)
+                        rp2.pins.wait()
+                        rp2.pins.set(sck=1)
+                        r = (r << 1) | rp2.pins.miso()
+                        rp2.pins.wait()
+                    rp2.pins.set(sck=0)
+                    self.rx.append(r)
+                return self.rx.pop(0)
+        return SM()
+
+
+class _SimPinObj:
+    """A machine.Pin stand-in for one host input (here: CS). A MicroPython call takes
+    microseconds, so CS never moves within a host clock of an SCK edge on the board; the
+    wait gives the simulated pin the same margin."""
+
+    def __init__(self, pins, name):
+        self.pins, self.name = pins, name
+
+    def value(self, v):
+        self.pins.wait()
+        self.pins.set(**{self.name: v})
+        self.pins.wait()
+
+
+class _SimSPI:
+    """machine.SPI stand-in: write_readinto as mode 0 bytes on the simulated pins."""
+
+    def __init__(self, pins):
+        self.pins = pins
+
+    def write_readinto(self, tx, rx):
+        for k, b in enumerate(tx):
+            r = 0
+            for i in range(7, -1, -1):
+                self.pins.set(mosi=(b >> i) & 1, sck=0)
+                self.pins.wait()
+                self.pins.set(sck=1)
+                r = (r << 1) | self.pins.miso()
+                self.pins.wait()
+            self.pins.set(sck=0)
+            rx[k] = r
+
+
+@cocotb.test()
+async def test_driver_fast_host_paths(dut):
+    """PIOPins and SPIPins run the unchanged driver and the UART loopback example at SCK =
+    clk/8 (the host port's limit), each against the RTL: chip ID, program load, FIFO bursts.
+    The rp2 module and machine.SPI are stand-ins that turn each word into the same SPI bits
+    the hardware would send (not run on a board yet)."""
+    h = await setup(dut)
+    sim = SimPins(dut, h, half=4)
+    rp2 = _MockRP2(sim)
+
+    def body():
+        out = []
+        pio = drv.PIOPins(None, None, None, _SimPinObj(sim, "cs"), SIM_HZ, rp2mod=rp2)
+        pe = drv.ProtoEmu(pio)
+        pe.check_id()
+        out.append(uart_demo.loopback(pe, SIM_HZ, sim.sleep_us, baud=2_500_000, data=b"PIO path, 20 bytes!"))
+        spi = drv.SPIPins(_SimSPI(sim), _SimPinObj(sim, "cs"))
+        pe = drv.ProtoEmu(spi)
+        pe.check_id()
+        out.append(uart_demo.loopback(pe, SIM_HZ, sim.sleep_us, baud=2_500_000, data=b"SPI path"))
+        return out, rp2.machines[0].freq
+    (pio_res, spi_res), freq = await bridge(body)()
+    assert freq == 4 * SIM_HZ // 8, freq                 # SCK = clk/8
+    for (got, mon, st), want in ((pio_res, b"PIO path, 20 bytes!"), (spi_res, b"SPI path")):
+        assert bytes(got) == want, bytes(got)
+        assert bytes(mon) == want, bytes(mon)
+        assert all(s["err_count"] == 0 for s in st), st

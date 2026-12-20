@@ -10,7 +10,10 @@ It only needs a pin object with three methods:
     pins.miso()                              # read MISO (uo_out[0]) -> 0 or 1
     pins.wait()                              # half an SCK period (keep SCK <= clk/8)
 
-TTPins below is that object for the demo board. Everything else is plain Python: no
+TTPins below is that object for the demo board (bit-banged, slow). A pin object can also
+have xfer(data) to move whole transfers in hardware: PIOPins (an RP2350 PIO state machine
+on the same pins, any GPIOs) and SPIPins (a machine.SPI peripheral, where the pins allow
+one) do that and are much faster; see their notes. Everything else is plain Python: no
 f-strings with format specs, no dataclasses, no typing, so MicroPython runs it as is.
 
 The chip's host interface (src/project.v): SPI mode 0 on ui_in[0] SCK, ui_in[1] CS_n,
@@ -56,8 +59,12 @@ class ProtoEmu:
 
     # ---------------- SPI ----------------
     def xfer(self, data):
-        """One transfer (CS low ... CS high). Returns the byte read during each byte sent."""
+        """One transfer (CS low ... CS high). Returns the byte read during each byte sent.
+        A pin object with its own xfer() (PIOPins, SPIPins) moves the bytes in hardware;
+        otherwise the bits are bit-banged through set() / miso() / wait()."""
         p = self.pins
+        if hasattr(p, "xfer"):
+            return p.xfer(data)
         out = []
         p.set(cs=0, sck=0)
         p.wait()
@@ -265,3 +272,105 @@ class TTPins:
 
     def wait(self):
         pass
+
+
+class PIOPins:
+    """Host SPI through an RP2350/RP2040 PIO state machine: SPI mode 0, MSB first, SCK =
+    chip clock / 8 by default (the fastest the chip's host port takes), CS by software.
+    The bits move in hardware, so a transfer costs one Python call per byte instead of
+    six pin writes per bit. Works on any GPIOs (sck, mosi and miso need not be adjacent).
+
+        pins = PIOPins.from_ttboard(tt, 60_000_000)    # ui_in[0..2], uo_out[0]
+        pe = ProtoEmu(pins)
+
+    Not yet run on a board: tested only against the RTL in cocotb with a stand-in for the
+    rp2 module that replays each PIO word as SPI bits on the simulated pins.
+    rp2mod: leave None on the board (the rp2 module); the testbench passes its stand-in.
+    """
+
+    def __init__(self, sck, mosi, miso, cs, chip_clock_hz, sck_div=8, sm_id=0, rp2mod=None):
+        if rp2mod is None:
+            import rp2 as rp2mod
+        self.cs = cs
+        cs.value(1)
+        PIO = rp2mod.PIO
+
+        @rp2mod.asm_pio(out_shiftdir=PIO.SHIFT_LEFT, in_shiftdir=PIO.SHIFT_LEFT,
+                        autopull=True, pull_thresh=8, autopush=True, push_thresh=8,
+                        sideset_init=PIO.OUT_LOW, out_init=PIO.OUT_LOW)
+        def spi_mode0():
+            out(pins, 1).side(0)[1]          # noqa: F821  MOSI changes while SCK is low
+            in_(pins, 1).side(1)[1]          # noqa: F821  sample MISO as SCK rises
+
+        # 4 state machine cycles per SCK period
+        self.sm = rp2mod.StateMachine(sm_id, spi_mode0, freq=4 * chip_clock_hz // sck_div,
+                                      sideset_base=sck, out_base=mosi, in_base=miso)
+        self.sm.active(1)
+
+    @classmethod
+    def from_ttboard(cls, tt, chip_clock_hz, sck_div=8, sm_id=0):
+        """The demo board's ui_in[0] SCK, ui_in[1] CS, ui_in[2] MOSI and uo_out[0] MISO, as
+        machine.Pin objects from the TT SDK (tt.pins.<name>, or its raw_pin if wrapped).
+        The SDK must leave ui_in[0..2] as RP2350 outputs (its usual mode for driving a
+        design from the RP2350)."""
+        def pin(name):
+            p = getattr(tt.pins, name)
+            return getattr(p, "raw_pin", p)
+        return cls(pin("ui_in0"), pin("ui_in2"), pin("uo_out0"), pin("ui_in1"),
+                   chip_clock_hz, sck_div, sm_id)
+
+    def set(self, sck=None, cs=None, mosi=None):
+        if cs is not None:
+            self.cs.value(cs)
+
+    def miso(self):
+        return 0
+
+    def wait(self):
+        pass
+
+    def xfer(self, data):
+        sm = self.sm
+        out = []
+        self.cs.value(0)
+        data = list(data)
+        for i in range(0, len(data), 4):     # the PIO FIFOs hold 4 words each way
+            chunk = data[i:i + 4]
+            for b in chunk:
+                sm.put(b << 24)              # left-justified: autopull shifts from bit 31
+            for _ in chunk:
+                out.append(sm.get() & 0xFF)
+        self.cs.value(1)
+        return out
+
+
+class SPIPins:
+    """Host SPI through a machine.SPI peripheral (mode 0, MSB first) and a CS pin, for a
+    board whose wiring puts SCK, MOSI and MISO on pins that SPI block can use. Keep the
+    baud rate at or below the chip clock / 8. Not run on a board yet.
+
+        spi = machine.SPI(0, baudrate=7_500_000, polarity=0, phase=0, sck=..., mosi=..., miso=...)
+        pe = ProtoEmu(SPIPins(spi, machine.Pin(..., machine.Pin.OUT)))
+    """
+
+    def __init__(self, spi, cs):
+        self.spi, self.cs = spi, cs
+        cs.value(1)
+
+    def set(self, sck=None, cs=None, mosi=None):
+        if cs is not None:
+            self.cs.value(cs)
+
+    def miso(self):
+        return 0
+
+    def wait(self):
+        pass
+
+    def xfer(self, data):
+        tx = bytearray(data)
+        rx = bytearray(len(tx))
+        self.cs.value(0)
+        self.spi.write_readinto(tx, rx)
+        self.cs.value(1)
+        return list(rx)

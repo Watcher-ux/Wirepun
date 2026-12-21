@@ -26,7 +26,7 @@ programs leave them 0, and test_usb_ls_* check them against an independent encod
 
 FL = 3                       # section 5b: engines per SRAM + 1 (hybrid: 2 + 1)
 NBW = FL - 1                 # cycles an address is held before the memory shows its row
-LB = 4                       # fast test branch: loop buffer rows per engine
+LB = 0                       # prefetch-only branch: no loop buffer (the fast branch has 4)
 
 ASSUMED = (
     "lane op '-' keeps the lane as it was (driving the same value, or released)",
@@ -126,13 +126,13 @@ class Engine:
         _, _, need = self._succ()
         pc = self.pc
         f_self = self.f_rv and pc == self.f_rpc
-        f_lb = pc in self.f_lb
+        f_lb = LB > 0 and pc in self.f_lb
         f_buf = pc in (self.f_bs, self.f_bt)
         f_mem = self.f_stab >= NBW and self.f_ma == pc
         take = self.f_age >= need and (f_self or f_lb or f_buf or f_mem)
         self._f_hold(pc)
         if take:
-            if not f_self and not f_lb:
+            if LB > 0 and not f_self and not f_lb:
                 self.f_lb[self.f_lbp] = pc
                 self.f_lbp = (self.f_lbp + 1) % LB
             self.f_bs = self.f_bt = None

@@ -19,7 +19,7 @@ module protoemu_hcore #(
     parameter FIFO_AW = 4,
     parameter EXT_MEM = 1,
     parameter PF      = 1,           // fast test branch: engines prefetch their next rows
-    parameter LB      = 4            // fast test branch: 4-row loop buffer per engine
+    parameter LB      = 0            // prefetch-only test branch: no loop buffer (claude/test-hybrid-fast has 4 rows)
 ) (
     input  wire          clk,
     input  wire          rst_n,

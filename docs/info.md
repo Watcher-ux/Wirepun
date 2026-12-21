@@ -10,7 +10,7 @@ MON. The owner of a lane drives it; everyone else checks it at a defined
 instant, so one program is a talker, a listener or a passive checker without
 changes.
 
-This is lab-b's fast test branch (hybrid plus prefetch, a 4-row loop buffer per engine and an optimizing assembler). Its four engines sit in two blocks of two,
+This is lab-b's prefetch-only test branch (hybrid plus prefetch and an optimizing assembler; the fast test branch also has a 4-row loop buffer per engine). Its four engines sit in two blocks of two,
 and each block has its own program image (256 rows of 48 bits in one IHP SRAM
 macro per block; bit 40 is a readback bit, bits 41-45 drive the USB helpers;
 the host loads both images at once by default). Each memory serves its two

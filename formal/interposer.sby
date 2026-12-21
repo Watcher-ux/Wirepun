@@ -1,7 +1,9 @@
-# P12 interposer: UART in, bridge + edit rule, UART out on the 4-engine shared-memory cluster
+# P12 interposer: UART in, bridge across the two blocks (1 -> 2; x30: 3 -> 0) + edit rule, UART out (hybrid core)
 [tasks]
 bmc
 reach
+x30
+x30_reach
 
 [options]
 bmc: mode bmc
@@ -10,15 +12,23 @@ reach: mode bmc
 reach: depth 280
 reach: aigsmt none
 reach: expect fail
+x30: mode bmc
+x30: depth 280
+x30_reach: mode bmc
+x30_reach: depth 280
+x30_reach: aigsmt none
+x30_reach: expect fail
 multiclock off
 
 [engines]
 abc bmc3
 
 [script]
-read_verilog -formal protoemu_engine.v protoemu_cluster.v
+read_verilog -formal protoemu_engine.v protoemu_cluster.v protoemu_hcore.v
 bmc: read_verilog -formal fv_interposer.v
 reach: read_verilog -formal -DREACH fv_interposer.v
+x30: read_verilog -formal -DX30 fv_interposer.v
+x30_reach: read_verilog -formal -DX30 -DREACH fv_interposer.v
 prep -top fv_interposer
 async2sync
 memory_map
@@ -32,5 +42,6 @@ setundef -zero
 [files]
 ../src/protoemu_engine.v
 ../src/protoemu_cluster.v
+../src/protoemu_hcore.v
 fv_interposer.v
 uart.mem

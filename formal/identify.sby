@@ -57,7 +57,7 @@ multiclock off
 abc bmc3
 
 [script]
-read_verilog -formal protoemu_engine.v protoemu_cluster.v
+read_verilog -formal protoemu_engine.v protoemu_cluster.v protoemu_hcore.v
 uart: read_verilog -formal -DIDF_UART fv_identify.v
 uart_reach: read_verilog -formal -DIDF_UART -DREACH fv_identify.v
 uart_tie: read_verilog -formal -DIDF_UART -DTIE fv_identify.v
@@ -83,5 +83,6 @@ setundef -zero
 [files]
 ../src/protoemu_engine.v
 ../src/protoemu_cluster.v
+../src/protoemu_hcore.v
 fv_identify.v
 identify.mem

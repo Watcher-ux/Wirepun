@@ -3,6 +3,7 @@
 ; bytes. A listener has nothing to re-align on except the data edges, so this
 ; is where per-edge re-centring (obs=track, strategy N14) pays off.
 ; Party A = sender, B = receiver, MON = checker.
+; prove: bytes_a=2 tail=1
 .lanes line
 .bitorder msb
 .period P0 520

@@ -1,5 +1,5 @@
 // P14 identify soundness (formal/identify.sby): the part of "never confidently wrong"
-// that lives in the chip. The 4-engine cluster runs the exact program image that
+// that lives in the chip. The hybrid 4-engine core (src/protoemu_hcore.v, FL = 3) runs the exact program image that
 // driver/identify.py loads for its scoring rounds (formal/identify.mem, written from the
 // driver by gen_identify_mem.py: the quiet copies of its listener programs). Engines are
 // passive listeners (role MON), set up as identify sets them up. A free traffic source
@@ -32,7 +32,7 @@
 // ACK or NACK, STOP).
 `default_nettype none
 module fv_identify (input wire clk);
-    localparam NENG = 4, FL = 5;
+    localparam NENG = 4, FL = 3;                // hybrid core: 2 engines per block, fixed turns of 2
     // image bases from gen_identify_mem.py (checked by `make identify-check`)
     localparam [7:0] B_UART = 0, B_8E1 = 4, B_SPI0 = 9, B_SPI1 = 14, B_I2C = 19;
     reg [47:0] rom [0:255];
@@ -42,9 +42,10 @@ module fv_identify (input wire clk);
     always @(posedge clk) if (step != 12'hFFF) step <= step + 1'b1;
     wire rst_n = (step != 0);
 
-    wire [7:0] prog_addr;
-    reg [47:0] prog_data = 0;
-    always @(posedge clk) prog_data <= rom[prog_addr];
+    // hybrid: two blocks, one image each (both hold the same rows here)
+    wire [15:0] prog_addr;
+    reg [95:0] prog_data = 0;
+    always @(posedge clk) prog_data <= {rom[prog_addr[15:8]], rom[prog_addr[7:0]]};
 
     (* anyconst *) wire [7:0] b0, b1;          // the traffic's data bytes, any values
     (* anyseq *) wire go;                       // the source may start a frame any time
@@ -53,9 +54,9 @@ module fv_identify (input wire clk);
 `ifdef MUT_W
     localparam [3:0] W = 0;                     // bite check: a frame may start any time
 `else
-    localparam [3:0] W = 6;                     // cycles on the waiting row = ready
+    localparam [3:0] W = 1;                     // cycles on the waiting row = ready (hybrid, FL 3: 1 is enough; W = 0 fails, MUT_W)
 `endif
-    localparam [7:0] G = 16;                    // idle cycles after a frame (UART, SPI)
+    localparam [7:0] G = 8;                     // idle cycles after a frame (UART, SPI); hybrid, FL 3: 8 passes, 7 fails (main, FL 5: 16)
     reg [3:0] at = 0;                           // (set below per traffic kind: rdy_pc)
     wire ready = (at >= W);
     // A frame may start on any of the 4 cycles from readiness on, one for each phase of
@@ -168,10 +169,11 @@ module fv_identify (input wire clk);
     // SCL low 2 x QL = 40 cycles, high QH = 20 cycles (1 MHz; I2C at 400 kHz keeps SCL
     // low 1.3 us = 78 cycles and high 0.6 us = 36 at 60 MHz, so this is faster than the
     // spec); the same QH before a STOP and after a START; around a repeated START SCL
-    // stays high QS = 36 cycles before and after SDA falls (0.6 us, the 400 kHz minimum:
-    // with 20 the sniffer takes the repeated START for a data bit, found by this proof);
+    // stays high QS = 16 cycles before and after SDA falls (hybrid, FL 3: 16 passes, 15 fails,
+    // where the sniffer takes the repeated START for a data bit; main, FL 5, needed about
+    // 25, so it used 36 = 0.6 us, the 400 kHz minimum);
     // bus free time after a STOP 60 cycles (1 us; I2C asks 1.3 us at 400 kHz)
-    localparam [5:0] QL = 6'd20, QH = 6'd20, QS = 6'd36;
+    localparam [5:0] QL = 6'd20, QH = 6'd20, QS = 6'd16;
     localparam [5:0] BUF = 6'd60;
     (* anyconst *) wire a_prev;                 // SDA left by the byte before (segments 1-3)
     (* anyconst *) wire a_this;                 // this segment's ACK (0) or NACK (1)
@@ -248,8 +250,8 @@ module fv_identify (input wire clk);
     wire [NENG*8-1:0] rx_data, pc, err_count, valid_count, err_pc;
     wire [NENG*2-1:0] err_code; wire [NENG*16-1:0] err_tick; wire [NENG*3-1:0] err_lane;
     wire [7:0] edit_count;
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(1), .EXT_MEM(1)) cl (
-        .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
+    protoemu_hcore #(.DEPTH(256), .AW(8), .FIFO_AW(1), .EXT_MEM(1)) cl (
+        .clk(clk), .rst_n(rst_n), .mem_we(2'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
         .prog_addr(prog_addr), .prog_data(prog_data),
         .run(run), .role(role), .p0(p0), .p1({4{16'd1}}), .p2({4{16'd1}}), .wdt({4{16'd0}}),
         .od(od), .inv(inv), .nrzi(16'd0), .usbcfg(8'd0), .lsb_first(lsb), .errvec(errvec),

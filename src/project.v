@@ -189,35 +189,12 @@ module tt_um_watcher_protoemu_b (
     // Each block is the cluster with NENG = 2: its SRAM either writes a loader row (every
     // engine stopped, and its bit set in 0x7F) or reads the row of the engine whose turn it
     // is (fixed turns of 2, FL = 3). Instance names sram0, sram1 are used in src/config.json.
-    //
-    // Bridge ring e -> (e + 1) mod 4. Inside a block the cluster does 0 -> 1 and 2 -> 3; its
-    // own 1 -> 0 and 3 -> 2 are masked off. 1 -> 2 and 3 -> 0 cross the blocks and are done
-    // here through the blocks' host FIFO ports, with the cluster's rules: one byte per cycle
-    // when the source has a byte and the sink has room; a host access to the source, or a
-    // host write into the sink's block (it shares the block's write data), takes the cycle
-    // and the bridge waits, so nothing is lost or doubled.
-    wire [NENG-1:0] bmask = {1'b0, bridge[2], 1'b0, bridge[0]};
-    wire xf1 = bridge[1] && !rx_empty[1] && !tx_full[2] && !(|tx_wr[3:2]) && !rx_rd[1];   // 1 -> 2
-    wire xf3 = bridge[3] && !rx_empty[3] && !tx_full[0] && !(|tx_wr[1:0]) && !rx_rd[3];   // 3 -> 0
-    wire [7:0] xs1 = rx_data[15:8], xs3 = rx_data[31:24];
-    wire xh1 = edit_en && ((xs1 & edit_k) == (edit_m & edit_k));
-    wire xh3 = edit_en && ((xs3 & edit_k) == (edit_m & edit_k));
-    wire [7:0] xd1 = xh1 ? edit_r : xs1, xd3 = xh3 ? edit_r : xs3;
-    wire [NENG-1:0] tx_wr_c = tx_wr | {1'b0, xf1, 1'b0, xf3};
-    wire [NENG-1:0] rx_rd_c = rx_rd | {xf3, 1'b0, xf1, 1'b0};
-    wire [15:0]     tx_dat_c = {xf1 ? xd1 : wr_data, xf3 ? xd3 : wr_data};    // block b: [b*8 +: 8]
-    reg  [7:0]      xcnt;                     // cross-block edits (saturates at 255)
-    wire [1:0]      xn = {1'b0, xf1 & xh1} + {1'b0, xf3 & xh3};
-    always @(posedge clk or negedge rst_n)
-        if (!rst_n) xcnt <= 8'd0;
-        else if (edit_clr) xcnt <= 8'd0;
-        else if (xn != 2'd0) xcnt <= (xcnt > 8'd255 - {6'd0, xn}) ? 8'd255 : xcnt + {6'd0, xn};
+    // The two blocks and the bridge ring between them are src/protoemu_hcore.v.
     reg men_q;                                // macros enabled out of reset (registered)
     always @(posedge clk) men_q <= rst_n;
     wire [15:0]  prog_addr;                   // block b: [b*8 +: 8]
     wire [95:0]  sram_dout;                   // block b: [b*48 +: 48]
     wire [1:0]   sw = {2{mem_we & ~|run}} & msel;   // row writes only while every engine is stopped
-    wire [15:0]  ecnts;
     RM_IHPSG13_1P_256x48_c2_bm_bist sram0 (
         .A_CLK(clk), .A_MEN(men_q), .A_WEN(sw[0]), .A_REN(~sw[0]),
         .A_ADDR(sw[0] ? mem_waddr : prog_addr[7:0]), .A_DIN(mem_wdata), .A_DLY(1'b1),
@@ -230,27 +207,19 @@ module tt_um_watcher_protoemu_b (
         .A_DOUT(sram_dout[95:48]), .A_BM({48{1'b1}}),
         .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
         .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
-    genvar b;
-    generate for (b = 0; b < 2; b = b + 1) begin : blk
-        protoemu_cluster #(.NENG(NB), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(FIFO_AW), .EXT_MEM(1)) cl (
-            .clk(clk), .rst_n(rst_n), .mem_we(mem_we & msel[b]), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
-            .prog_addr(prog_addr[b*8 +: 8]), .prog_data(sram_dout[b*48 +: 48]),
-            .bridge(bmask[b*NB +: NB]), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
-            .edit_clr(edit_clr), .edit_count(ecnts[b*8 +: 8]),
-            .run(run[b*NB +: NB]), .role(role[b*NB*2 +: NB*2]), .p0(p0[b*NB*16 +: NB*16]), .p1(p1[b*NB*16 +: NB*16]),
-            .p2(p2[b*NB*16 +: NB*16]), .wdt(wdt[b*NB*16 +: NB*16]), .od(od[b*NB*4 +: NB*4]), .inv(inv[b*NB*4 +: NB*4]),
-            .nrzi(nrzi[b*NB*4 +: NB*4]), .usbcfg(usbcfg[b*NB*2 +: NB*2]),
-            .lsb_first(lsb_first[b*NB +: NB]), .errvec(errvec[b*NB*8 +: NB*8]), .entry(entry[b*NB*8 +: NB*8]),
-            .lane_in(lane_in[b*NB*4 +: NB*4]), .lane_val(lane_val[b*NB*4 +: NB*4]), .lane_oe(lane_oe[b*NB*4 +: NB*4]),
-            .tx_wr(tx_wr_c[b*NB +: NB]), .tx_data(tx_dat_c[b*8 +: 8]), .tx_full(tx_full[b*NB +: NB]),
-            .rx_rd(rx_rd_c[b*NB +: NB]), .rx_data(rx_data[b*NB*8 +: NB*8]), .rx_empty(rx_empty[b*NB +: NB]),
-            .tx_level(tx_level[b*NB*(FIFO_AW+1) +: NB*(FIFO_AW+1)]), .rx_level(rx_level[b*NB*(FIFO_AW+1) +: NB*(FIFO_AW+1)]),
-            .pc(pc[b*NB*8 +: NB*8]), .err_count(err_count[b*NB*8 +: NB*8]), .valid_count(valid_count[b*NB*8 +: NB*8]),
-            .err_pc(err_pc[b*NB*8 +: NB*8]), .err_latched(err_latched[b*NB +: NB]), .halted(halted[b*NB +: NB]),
-            .err_code(err_code[b*NB*2 +: NB*2]), .err_tick(err_tick[b*NB*16 +: NB*16]), .err_lane(err_lane[b*NB*3 +: NB*3]));
-    end endgenerate
-    wire [9:0] edit_sum = {2'd0, ecnts[7:0]} + {2'd0, ecnts[15:8]} + {2'd0, xcnt};
-    wire [7:0] edit_count = |edit_sum[9:8] ? 8'hFF : edit_sum[7:0];   // both blocks + cross-block, saturating
+    wire [7:0] edit_count;
+    protoemu_hcore #(.DEPTH(DEPTH), .AW(AW), .FIFO_AW(FIFO_AW), .EXT_MEM(1)) hc (
+        .clk(clk), .rst_n(rst_n), .mem_we({2{mem_we}} & msel), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
+        .prog_addr(prog_addr), .prog_data(sram_dout),
+        .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2), .wdt(wdt), .od(od), .inv(inv), .nrzi(nrzi),
+        .usbcfg(usbcfg), .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
+        .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
+        .bridge(bridge), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),
+        .edit_clr(edit_clr), .edit_count(edit_count),
+        .tx_wr(tx_wr), .tx_data(wr_data), .tx_full(tx_full), .rx_rd(rx_rd), .rx_data(rx_data), .rx_empty(rx_empty),
+        .tx_level(tx_level), .rx_level(rx_level),
+        .pc(pc), .err_count(err_count), .valid_count(valid_count), .err_pc(err_pc),
+        .err_latched(err_latched), .halted(halted), .err_code(err_code), .err_tick(err_tick), .err_lane(err_lane));
 
     // ---------------- pins ----------------
     // pin mode: 0 own uio nibble (engines 0, 2: uio[3:0]; 1, 3: uio[7:4]), 1 engine 0's nibble (shared bus),

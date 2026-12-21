@@ -3,6 +3,7 @@
 ; controller's MOSI byte. Used as the receive side of the SPI interposer: the bridge
 ; hands each byte to an engine running spi_mode0.pasm as controller toward the target.
 ; Lanes cs sck mosi as in spi_mode0.pasm (lane 3 unused).
+; prove: roles=A,MON
 .lanes cs sck mosi
 .bitorder msb
 .period P0 9

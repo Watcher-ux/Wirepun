@@ -1,7 +1,7 @@
 // Formal harness for one lab-b engine (SymbiYosys, formal/engine.sby).
 // Any program: mem_dout is a free value every cycle. Host registers are free
 // constants (the register map writes them while the engine is stopped); run and
-// the FIFO ports are free every cycle. FL = 5, as with the chip's 4 engines.
+// the FIFO ports are free every cycle. FL = 3, as with the hybrid's 2-engine blocks.
 `default_nettype none
 module fv_engine (input wire clk);
     (* anyseq *)   wire        rst_n, run, tx_wr, rx_rd;
@@ -24,7 +24,7 @@ module fv_engine (input wire clk);
     wire [3:0] lane_val, lane_oe;
     wire tx_full, rx_empty, err_latched, halted;
     wire [1:0] err_code; wire [15:0] err_tick; wire [2:0] err_lane;
-    protoemu_engine #(.FIFO_AW(4), .FL(5)) dut (
+    protoemu_engine #(.FIFO_AW(4), .FL(3)) dut (
         .clk(clk), .rst_n(rst_n), .run(run), .role(role), .p0(p0), .p1(p1), .p2(p2),
         .od(od), .inv(inv), .nrzi(nrzi), .usbcfg(usbcfg), .lsb_first(lsb_first), .errvec(errvec), .entry(entry),
         .wdt(wdt), .mem_addr(mem_addr), .mem_dout(mem_dout), .lane_in(lane_in),

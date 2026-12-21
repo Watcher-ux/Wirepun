@@ -8,6 +8,7 @@
 ; Party A = sender (host or device), B = receiver, MON = checker. The receiver
 ; re-centres on every edge (obs=track, N14), which NRZI data needs.
 ; Bit stuffing is not done yet (see STRATEGIES.md N16).
+; prove: reg15=0x03 inv=2 bytes_a=3 p0=4 depth=420
 .lanes dp dm
 .bitorder lsb
 .period P0 100

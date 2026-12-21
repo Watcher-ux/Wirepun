@@ -10,9 +10,11 @@ MON. The owner of a lane drives it; everyone else checks it at a defined
 instant, so one program is a talker, a listener or a passive checker without
 changes.
 
-This is lab-b, one of two variants. It has four engines that share **one**
-program image (256 rows of 48 bits in one IHP SRAM macro; bit 40 is a readback bit, bits 41-45 drive the USB helpers). The memory serves the
-engines in fixed turns, so every row fetch takes exactly 5 cycles whatever the
+This is lab-b's hybrid test branch. Its four engines sit in two blocks of two,
+and each block has its own program image (256 rows of 48 bits in one IHP SRAM
+macro per block; bit 40 is a readback bit, bits 41-45 drive the USB helpers;
+the host loads both images at once by default). Each memory serves its two
+engines in fixed turns, so every row fetch takes exactly 3 cycles whatever the
 other engines do. Listener rows can use `obs=track`: the engine re-centres its
 bit timing on every edge of the watched lane, so it stays locked to a sender
 whose clock differs from its own (strategy N14).

@@ -1,9 +1,11 @@
-// P12 interposer round trip (formal/interposer.sby): idea 3 end to end on the chip's
-// 4-engine cluster (shared program memory, fixed turns, FL = 5), all engines running the
-// one asm/programs/uart.pasm image. Engine 0 talks (A) and engine 1 listens (B) on line 1;
-// the bridge (bit 1) moves engine 1's byte into engine 2's TX FIFO through the edit rule;
+// P12 interposer round trip (formal/interposer.sby): idea 3 end to end on the hybrid's
+// 4-engine core (src/protoemu_hcore.v: two blocks of 2 engines, one image each, fixed
+// turns of 2, FL = 3), all engines running the one asm/programs/uart.pasm image. Engine 0
+// talks (A) and engine 1 listens (B) on line 1; the bridge (bit 1) moves engine 1's byte
+// into engine 2's TX FIFO through the edit rule: this is the bridge ACROSS the two blocks;
 // engine 2 talks (A) and engine 3 listens (B) on a second line. The host preloads ONE byte
-// d into engine 0. The edit rule (match m, mask k, replacement r, on/off) is anyconst, as
+// d into engine 0. With X30 (task x30) the other cross-block path: d goes into engine 2,
+// engine 3's byte crosses to engine 0 (bridge bit 3), and engine 1 receives it. The edit rule (match m, mask k, replacement r, on/off) is anyconst, as
 // are d and the period P0 = P (4 to 6).
 // Bounded proof: no engine raises an error, and the byte engine 3 receives is exactly
 // what the rule says: r when the rule is on and (d & k) == (m & k), d otherwise; the edit
@@ -20,11 +22,19 @@ module fv_interposer (input wire clk);
     always @(posedge clk) if (step != 10'h3FF) step <= step + 1'b1;
     wire rst_n = (step != 0);
     wire [NENG-1:0] run = (step >= 2) ? 4'b1111 : 4'b0000;
-    wire [NENG-1:0] tx_wr = (step == 1) ? 4'b0001 : 4'b0000;
+`ifdef X30
+    localparam [3:0] SRC = 4'b0100, BR = 4'b1000;   // preload engine 2; bridge 3 -> 0
+    localparam integer DST = 1;                       // engine 1 receives the result
+`else
+    localparam [3:0] SRC = 4'b0001, BR = 4'b0010;   // preload engine 0; bridge 1 -> 2
+    localparam integer DST = 3;
+`endif
+    wire [NENG-1:0] tx_wr = (step == 1) ? SRC : 4'b0000;
 
-    wire [7:0] prog_addr;
-    reg [47:0] prog_data = 0;
-    always @(posedge clk) prog_data <= rom[prog_addr];
+    // hybrid: two blocks, one image each (both hold the same rows here)
+    wire [15:0] prog_addr;
+    reg [95:0] prog_data = 0;
+    always @(posedge clk) prog_data <= {rom[prog_addr[15:8]], rom[prog_addr[7:0]]};
 
     // two separate lines (lane 0 of engines 0/1, lane 0 of engines 2/3), pulled up
     wire [NENG*4-1:0] lane_val, lane_oe;
@@ -41,14 +51,14 @@ module fv_interposer (input wire clk);
 `ifdef REACH
     always @* assume (P == 16'd6);
 `endif
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
-        .clk(clk), .rst_n(rst_n), .mem_we(1'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
+    protoemu_hcore #(.DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
+        .clk(clk), .rst_n(rst_n), .mem_we(2'b0), .mem_waddr(8'd0), .mem_wdata(48'd0),
         .prog_addr(prog_addr), .prog_data(prog_data),
         .run(run), .role({2'd1, 2'd0, 2'd1, 2'd0}),
         .p0({4{P}}), .p1({4{P}}), .p2({4{P}}), .wdt({4{16'd4000}}),
         .od(16'd0), .inv(16'd0), .nrzi(16'd0), .usbcfg(8'd0), .lsb_first(4'hF), .errvec(32'd0), .entry(32'd0),
         .lane_in(lane_in), .lane_val(lane_val), .lane_oe(lane_oe),
-        .bridge(4'b0010), .edit_en(en), .edit_m(m), .edit_k(k), .edit_r(r),
+        .bridge(BR), .edit_en(en), .edit_m(m), .edit_k(k), .edit_r(r),
         .edit_clr(1'b0), .edit_count(edit_count),
         .tx_wr(tx_wr), .tx_data(d), .tx_full(tx_full), .rx_rd(4'd0), .rx_data(rx_data),
         .rx_empty(rx_empty), .pc(pc), .err_count(err_count), .valid_count(valid_count),
@@ -58,14 +68,14 @@ module fv_interposer (input wire clk);
     wire hit = en && ((d & k) == (m & k));
     always @* if (rst_n) begin
         assert (err_latched == 4'd0);
-        if (!rx_empty[3]) begin
-            assert (rx_data[31:24] == (hit ? r : d));
+        if (!rx_empty[DST]) begin
+            assert (rx_data[DST*8 +: 8] == (hit ? r : d));
             assert (edit_count == (hit ? 8'd1 : 8'd0));
         end
         assert (edit_count <= 8'd1);
     end
 `ifdef REACH
-    always @* if (rst_n) assert (rx_empty[3]);   // must FAIL: the byte gets through
+    always @* if (rst_n) assert (rx_empty[DST]);   // must FAIL: the byte gets through
 `endif
 endmodule
 `default_nettype wire

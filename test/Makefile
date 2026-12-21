@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v protoemu_spi.v protoemu_cluster.v protoemu_engine.v protoemu_probe.v sram_bb.v
+PROJECT_SOURCES = project.v protoemu_spi.v protoemu_hcore.v protoemu_cluster.v protoemu_engine.v protoemu_probe.v sram_bb.v
 
 # Behavioural model of the IHP SRAM macro (RTL and gate level simulation), as in
 # TinyTapeout/ttihp-cmos5l-sram-example. SIM also skips the macro's blackbox

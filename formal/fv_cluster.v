@@ -1,9 +1,9 @@
-// Harness for the lab-b cluster (formal/cluster.sby): 4 engines and the shared SRAM
+// Harness for the lab-b cluster (formal/cluster.sby), hybrid branch: one block of 2 engines and its SRAM
 // path (EXT_MEM = 1), every input free: any program rows, any config, any run pattern,
 // any host FIFO traffic and lane levels.
 `default_nettype none
 module fv_cluster (input wire clk);
-    localparam NENG = 4;
+    localparam NENG = 2;                       // hybrid: 2 engines per block, FL = 3
     (* anyseq *) wire rst_n;
     reg init = 1'b1;
     always @(posedge clk) init <= 1'b0;

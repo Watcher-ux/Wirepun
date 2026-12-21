@@ -1,4 +1,4 @@
-# P10 SPI round trip: controller <-> peripheral + sniffer on the 4-engine shared-memory cluster
+# P10 SPI round trip: controller <-> peripheral + sniffer on the hybrid 4-engine core (two blocks, FL = 3)
 [tasks]
 bmc
 reach
@@ -16,7 +16,7 @@ multiclock off
 abc bmc3
 
 [script]
-read_verilog -formal protoemu_engine.v protoemu_cluster.v
+read_verilog -formal protoemu_engine.v protoemu_cluster.v protoemu_hcore.v
 bmc: read_verilog -formal fv_spi.v
 reach: read_verilog -formal -DREACH fv_spi.v
 prep -top fv_spi
@@ -32,5 +32,6 @@ setundef -zero
 [files]
 ../src/protoemu_engine.v
 ../src/protoemu_cluster.v
+../src/protoemu_hcore.v
 fv_spi.v
 spi_mode0.mem

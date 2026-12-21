@@ -10,6 +10,7 @@
 ; Role MON: passive sniffer, same checks and RX bytes as B, also checks the ACK.
 ; Parity is made and checked on chip (parodd rows), as in ps2_rx.pasm.
 ; P0 = a quarter CLK period - FL. The request holds CLK low 31 rows (>= 100 us for P0 >= 200).
+; prove: p0=20 depth=1500
 .lanes clk dat
 .opendrain clk dat
 .bitorder lsb

@@ -15,8 +15,15 @@ uart-check:
 	    || { echo "formal/$$p.mem is out of date with test/programs/$$p.mem"; exit 1; }; \
 	done
 
+# per-program checks (not run by `make` or CI): every example program, then the bad ones,
+# which must each FAIL. See prove_program.py and "Checking a program" in README.md.
+programs:
+	python3 prove_program.py --all
+bad-programs:
+	python3 prove_program.py --expect-fail --out programs_bad bad_programs/*.pasm
+
 # formal/identify.mem is the image driver/identify.py loads (P14): keep them in step
 identify-check:
 	@python3 gen_identify_mem.py --check
 
-.PHONY: all uart-check identify-check $(PROOFS)
+.PHONY: all uart-check identify-check programs bad-programs $(PROOFS)

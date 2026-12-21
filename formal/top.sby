@@ -8,7 +8,7 @@ multiclock off
 smtbmc yices
 
 [script]
-read_verilog -formal -DFORMAL sram_free.v protoemu_engine.v protoemu_cluster.v protoemu_spi.v protoemu_probe.v project.v
+read_verilog -formal -DFORMAL sram_free.v protoemu_engine.v protoemu_cluster.v protoemu_hcore.v protoemu_spi.v protoemu_probe.v project.v
 prep -top tt_um_watcher_protoemu_b
 async2sync
 setundef -anyseq
@@ -17,6 +17,7 @@ setundef -anyseq
 sram_free.v
 ../src/protoemu_engine.v
 ../src/protoemu_cluster.v
+../src/protoemu_hcore.v
 ../src/protoemu_spi.v
 ../src/protoemu_probe.v
 ../src/project.v

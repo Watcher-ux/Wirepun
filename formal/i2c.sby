@@ -1,4 +1,4 @@
-# P11 I2C round trip: controller -> target (2 bytes, ACKs) + sniffer on the 4-engine shared-memory cluster
+# P11 I2C round trip: controller -> target (2 bytes, ACKs) + sniffer on the hybrid 4-engine core (two blocks, FL = 3)
 [tasks]
 bmc
 reach
@@ -16,7 +16,7 @@ multiclock off
 abc bmc3
 
 [script]
-read_verilog -formal protoemu_engine.v protoemu_cluster.v
+read_verilog -formal protoemu_engine.v protoemu_cluster.v protoemu_hcore.v
 bmc: read_verilog -formal fv_i2c.v
 reach: read_verilog -formal -DREACH fv_i2c.v
 prep -top fv_i2c
@@ -32,5 +32,6 @@ setundef -zero
 [files]
 ../src/protoemu_engine.v
 ../src/protoemu_cluster.v
+../src/protoemu_hcore.v
 fv_i2c.v
 i2c_write.mem

@@ -121,7 +121,7 @@ def _guesses(act, gaps):
         if o in act and (o + 1) & 3 in act:
             g.append(("i2c", o))
     for k in act:
-        if gaps[k] is not None and gaps[k] - FL >= 4:
+        if gaps[k] is not None and gaps[k] - FL >= 5:   # fast branch: a branch row is P + 1 only from P = 5
             g.append(("uart", k))
             g.append(("uart_8e1", k))
     return g

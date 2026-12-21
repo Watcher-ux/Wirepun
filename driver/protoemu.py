@@ -32,7 +32,7 @@ PIN_SHARED = 1     # uio[3:0] (engine 0's nibble), any engine
 PIN_SNIFF = 2      # ui_in[7:4], listen only
 PIN_LOOPBACK = 3   # internal bus, also visible on uo_out[7:4]
 NENG = 4
-FL = 3             # row fetch cycles (hybrid test branch: 2 engines per SRAM, FL = 2 + 1); a row of period P lasts P + FL clocks
+FL = 1             # fast test branch (prefetch): a row of period P lasts P + 1 clocks (P >= 2; P >= 5 for a conditional row)
 CHIP_ID = 0xB2
 
 # ctl codes whose target field is a row address (relocated by load()); ldc is an immediate

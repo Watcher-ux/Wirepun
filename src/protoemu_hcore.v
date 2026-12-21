@@ -17,7 +17,9 @@ module protoemu_hcore #(
     parameter DEPTH   = 256,
     parameter AW      = 8,
     parameter FIFO_AW = 4,
-    parameter EXT_MEM = 1
+    parameter EXT_MEM = 1,
+    parameter PF      = 1,           // fast test branch: engines prefetch their next rows
+    parameter LB      = 4            // fast test branch: 4-row loop buffer per engine
 ) (
     input  wire          clk,
     input  wire          rst_n,
@@ -75,7 +77,7 @@ module protoemu_hcore #(
     wire [15:0] ecnts;
     genvar b;
     generate for (b = 0; b < 2; b = b + 1) begin : blk
-        protoemu_cluster #(.NENG(NB), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(FIFO_AW), .EXT_MEM(EXT_MEM)) cl (
+        protoemu_cluster #(.NENG(NB), .DEPTH(DEPTH), .AW(AW), .FIFO_AW(FIFO_AW), .EXT_MEM(EXT_MEM), .PF(PF), .LB(LB)) cl (
             .clk(clk), .rst_n(rst_n), .mem_we(mem_we[b]), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
             .prog_addr(prog_addr[b*8 +: 8]), .prog_data(prog_data[b*48 +: 48]),
             .bridge(bmask[b*NB +: NB]), .edit_en(edit_en), .edit_m(edit_m), .edit_k(edit_k), .edit_r(edit_r),

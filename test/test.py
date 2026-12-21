@@ -29,7 +29,7 @@ except ImportError:                      # cocotb 2.1 keeps them in cocotb._brid
 
 PROG = os.path.join(ROOT, "asm", "programs")
 HALF = 8  # SCK half period in clk cycles (SCK = clk/16)
-FL = 3    # row fetch latency (hybrid test branch: 2 engines per SRAM in fixed turns, FL = NB + 1)
+FL = 1    # fast test branch: with prefetch a row lasts P + 1 (P >= 2, or P >= 5 for a conditional row)
 
 
 class Host:
@@ -674,7 +674,7 @@ async def test_driver_programs_export_and_relocation(dut):
                 continue
             want = load(name + ".pasm", base).rows
             assert drv.relocate(p["rows"], base) == want, (name, base)
-    assert drv.period_for_baud(60_000_000, 115200) == 518   # round(60e6 / 115200) - FL = 521 - 3
+    assert drv.period_for_baud(60_000_000, 115200) == 520   # round(60e6 / 115200) - FL = 521 - 1
 
 
 @cocotb.test()

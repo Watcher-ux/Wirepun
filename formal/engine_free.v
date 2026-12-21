@@ -2,7 +2,7 @@
 // is free every cycle. The fetch-turn proof then holds for ANY pc sequence, which covers
 // every program, jump, error and restart the real engine can make.
 `default_nettype none
-module protoemu_engine #(parameter FIFO_AW = 2, parameter FL = 2) (
+module protoemu_engine #(parameter FIFO_AW = 2, parameter FL = 2, parameter PF = 0, parameter LB = 0) (
     input  wire        clk, rst_n, run,
     input  wire [1:0]  role,
     input  wire [15:0] p0, p1, p2,

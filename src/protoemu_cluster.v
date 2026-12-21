@@ -20,7 +20,9 @@ module protoemu_cluster #(
     parameter DEPTH   = 64,          // rows (power of two, <= 256)
     parameter AW      = 6,           // log2(DEPTH)
     parameter FIFO_AW = 2,
-    parameter EXT_MEM = 0            // 1 = shared image outside (one SRAM macro)
+    parameter EXT_MEM = 0,           // 1 = shared image outside (one SRAM macro)
+    parameter PF      = 0,           // 1 = engines prefetch their next rows (fast test branch)
+    parameter LB      = 0            // loop buffer rows per engine (0 = none)
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -74,7 +76,10 @@ module protoemu_cluster #(
         if (!rst_n) turn <= 4'd0;
         else turn <= (turn == NENG - 1) ? 4'd0 : turn + 4'd1;
 
-    wire [7:0] addr_sel = pc[turn*8 +: 8];
+    // The memory serves the address each engine asks for (mem_addr): its pc while it
+    // fetches, and with PF the rows it prefetches while it runs a row.
+    wire [NENG*8-1:0] maddr;
+    wire [7:0] addr_sel = maddr[turn*8 +: 8];
     assign prog_addr = addr_sel;
     wire [47:0] dreg [0:NENG-1];
     genvar k;
@@ -138,12 +143,12 @@ module protoemu_cluster #(
 
     genvar e;
     generate for (e = 0; e < NENG; e = e + 1) begin : eng
-        protoemu_engine #(.FIFO_AW(FIFO_AW), .FL(NENG + 1)) u (
+        protoemu_engine #(.FIFO_AW(FIFO_AW), .FL(NENG + 1), .PF(PF), .LB(LB)) u (
             .clk(clk), .rst_n(rst_n), .run(run[e]),
             .role(role[e*2 +: 2]), .p0(p0[e*16 +: 16]), .p1(p1[e*16 +: 16]), .p2(p2[e*16 +: 16]),
             .od(od[e*4 +: 4]), .inv(inv[e*4 +: 4]), .nrzi(nrzi[e*4 +: 4]), .usbcfg(usbcfg[e*2 +: 2]), .lsb_first(lsb_first[e]), .errvec(errvec[e*8 +: 8]),
             .entry(entry[e*8 +: 8]), .wdt(wdt[e*16 +: 16]),
-            .mem_addr(), .mem_dout(dreg[e]),
+            .mem_addr(maddr[e*8 +: 8]), .mem_dout(dreg[e]),
             .lane_in(lane_in[e*4 +: 4]), .lane_val(lane_val[e*4 +: 4]), .lane_oe(lane_oe[e*4 +: 4]),
             .tx_wr(tx_wr_e[e]), .tx_data(tx_data_e[e*8 +: 8]), .tx_full(tx_full[e]),
             .rx_rd(rx_rd_e[e]), .rx_data(rx_data[e*8 +: 8]), .rx_empty(rx_empty[e]),
@@ -165,12 +170,12 @@ module protoemu_cluster #(
     reg [7:0] f_addr_q;
     always @(posedge clk) f_addr_q <= prog_addr;
     always @* if (f_past_valid && EXT_MEM && f_addr_q == f_a) assume (prog_data == f_w);
-    // pc history: f_stable[k] = engine k's pc has not changed for the last NENG + 1 cycles
+    // address history: f_stable[k] = engine k's mem_addr has not changed for the last NENG + 1 cycles
     reg [NENG*8*NENG-1:0] f_hist = 0;          // pc of all engines, last NENG cycles
     reg [NENG:0] f_hv = 0;                    // history valid (out of reset that long)
     always @(posedge clk) begin
         f_hv   <= {f_hv[NENG-1:0], rst_n};
-        f_hist <= {f_hist[NENG*8*(NENG-1)-1:0], pc};
+        f_hist <= {f_hist[NENG*8*(NENG-1)-1:0], maddr};
     end
     integer fk, fj;
     reg [NENG-1:0] f_stable;
@@ -178,7 +183,7 @@ module protoemu_cluster #(
         for (fk = 0; fk < NENG; fk = fk + 1) begin
             f_stable[fk] = rst_n && (&f_hv);
             for (fj = 0; fj < NENG; fj = fj + 1)
-                if (f_hist[fj*NENG*8 + fk*8 +: 8] != pc[fk*8 +: 8]) f_stable[fk] = 1'b0;
+                if (f_hist[fj*NENG*8 + fk*8 +: 8] != maddr[fk*8 +: 8]) f_stable[fk] = 1'b0;
         end
     end
     always @* if (rst_n) begin
@@ -187,7 +192,7 @@ module protoemu_cluster #(
         // of a fetch) sees exactly the row stored at its pc: the turn it needed came round,
         // and the hold register kept the row; no other engine's read disturbed it
         for (fk = 0; fk < NENG; fk = fk + 1)
-            if (EXT_MEM && f_stable[fk] && pc[fk*8 +: 8] == f_a) assert (dreg[fk] == f_w);
+            if (EXT_MEM && f_stable[fk] && maddr[fk*8 +: 8] == f_a) assert (dreg[fk] == f_w);
     end
 `endif
 endmodule

@@ -57,7 +57,7 @@ import pasm  # noqa: E402
 import isa  # noqa: E402
 
 OUT = os.path.join(HERE, "programs")
-FL = 3                       # hybrid: row fetch cycles (2 engines per block + 1)
+FL = 1                       # fast branch: prefetch, FETCH is 1 cycle (a row lasts max(P, need) + 1)
 
 
 def field(w, name):

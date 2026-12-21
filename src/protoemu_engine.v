@@ -11,7 +11,9 @@
 
 module protoemu_engine #(
     parameter FIFO_AW = 2,           // FIFO depth = 2**FIFO_AW
-    parameter FL      = 2            // fetch latency in cycles (>= 2)
+    parameter FL      = 2,           // fetch latency in cycles (>= 2)
+    parameter PF      = 0,           // 1 = prefetch the next row(s) while a row runs (fast branch)
+    parameter LB      = 0            // loop buffer: last LB rows fetched, kept in flops (0 = none)
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -89,7 +91,96 @@ module protoemu_engine #(
     reg [15:0] crc;                  // CRC5 in crc[4:0] or CRC16, MSB-first LFSR, reset to all ones
     reg        obit;                 // the observed data bit of this row (first D lane), from the sample
 
-    assign mem_addr = pc;
+    // ---------------- fetch: prefetch and loop buffer (PF, LB; fast test branch) ----------------
+    // The memory serves this engine the address on mem_addr once every FL - 1 cycles (its
+    // turn), and mem_dout keeps the row of its last turn. So once mem_addr has held one
+    // address for FL - 1 cycles, mem_dout is that address's row (dvalid). PF = 0 keeps the
+    // original fetch: mem_addr = pc, and the row is taken FL - 1 cycles into S_FETCH.
+    // PF = 1: while a row runs, mem_addr asks for the row that comes next: pc + 1 (or the
+    // jump target of a jmp row) first, then, for a conditional row, the jump target. Each
+    // lands in a buffer (bs, bt) when it is valid. At the row's end S_FETCH takes the next
+    // row from the first place that has it: the current row again (a stuff slot, or a jump
+    // to itself), the loop buffer, bs, bt, or mem_dout once valid.
+    // Fixed timing: a row's successors are both in hand NBW cycles after the row starts
+    // (one successor) or 2 NBW + 1 cycles (a conditional row: both ways), so S_FETCH waits
+    // until the row is at least that old (age) and then takes 1 cycle. A row then lasts
+    // max(dur, need) + 1 cycles, set by the row alone (not by the data or the branch taken):
+    // with FL = 3, P + 1 for P >= 2 (one successor) and P + 1 for P >= 5 (conditional).
+    // LB > 0: the last LB rows that came from the memory stay in flops (round robin), for
+    // rows the prefetch did not ask for (an error's jump to errvec).
+    localparam integer NBW = FL - 1;
+    reg  [47:0] bs, bt;
+    reg  [7:0]  bs_a, bt_a, ma_q, rpc;
+    reg         bs_v, bt_v, rv;
+    wire        in_row = (state == S_SYNC) || (state == S_EXEC) || (state == S_END);
+    wire [3:0]  rc     = row[30:27];
+    wire        p_cond = (rc == K_JNZ0) || (rc == K_JNZ1) || (rc == K_JF) || (rc == K_JNF);
+    // rpc = address of the current row (pc moves to the next row at the row's end, so the
+    // fetch decisions after it use rpc)
+    wire [7:0]  pa0    = (rc == K_JMP) ? row[38:31] : rpc + 8'd1;  // first row to prefetch
+    wire        pa1_v  = p_cond && (row[38:31] != rpc);             // a second one: the taken branch
+    wire [7:0]  pa1    = row[38:31];
+    reg  [2:0]  stab;                   // cycles (up to NBW) mem_addr has held ma_q, to last cycle
+    reg  [3:0]  age;                    // cycles since the current row started (saturates)
+    wire [3:0]  need = pa1_v ? (2 * NBW + 1) : NBW;
+    wire        age_ok = (age >= need);
+    assign mem_addr = (PF && in_row) ? ((bs_v && pa1_v) ? pa1 : pa0) : pc;
+    wire        dvalid = (stab >= NBW);
+    localparam integer LBN = (LB > 0) ? LB : 1;
+    reg  [47:0] lb_d [0:LBN-1];
+    reg  [7:0]  lb_a [0:LBN-1];
+    reg  [LBN-1:0] lb_v;
+    reg  [1:0]  lb_p;
+    reg         lb_hit;
+    reg  [47:0] lb_w;
+    integer     li;
+    always @* begin
+        lb_hit = 1'b0; lb_w = 48'd0;
+        for (li = 0; li < LBN; li = li + 1)
+            if (LB > 0 && lb_v[li] && lb_a[li] == pc) begin lb_hit = 1'b1; lb_w = lb_d[li]; end
+    end
+    // where the next row comes from this S_FETCH cycle (f_take), and which word it is (fw)
+    wire f_self = PF && rv && (pc == rpc);
+    wire f_lb   = (LB > 0) && lb_hit;
+    wire f_bs   = PF && bs_v && (bs_a == pc);
+    wire f_bt   = PF && bt_v && (bt_a == pc);
+    wire f_mem  = PF ? (dvalid && ma_q == pc) : (cnt == FL - 1);
+    wire f_take = PF ? (age_ok && (f_self || f_lb || f_bs || f_bt || f_mem)) : f_mem;
+    wire f_ins  = !f_self && !f_lb && (f_bs || f_bt || f_mem);   // a row new to the loop buffer
+    wire [47:0] fw = f_self ? row : f_lb ? lb_w : f_bs ? bs : f_bt ? bt : mem_dout;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            ma_q <= 8'd0; stab <= 3'd0; age <= 4'd0; bs_v <= 1'b0; bt_v <= 1'b0; rv <= 1'b0; lb_v <= 0; lb_p <= 2'd0;
+            bs_a <= 8'd0; bt_a <= 8'd0; rpc <= 8'd0;
+        end else if (!run) begin
+            ma_q <= mem_addr; stab <= 3'd0; age <= 4'd0; bs_v <= 1'b0; bt_v <= 1'b0; rv <= 1'b0; lb_v <= 0; lb_p <= 2'd0;
+        end else begin
+            ma_q <= mem_addr;
+            stab <= (mem_addr != ma_q) ? 3'd1 : (stab >= NBW) ? stab : stab + 3'd1;
+            age  <= (age == 4'hF) ? age : age + 4'd1;
+            if (state == S_FETCH && f_take) begin
+                bs_v <= 1'b0; bt_v <= 1'b0; rv <= 1'b1; rpc <= pc; age <= 4'd0;
+                if (LB > 0 && f_ins) begin
+                    lb_v[lb_p % LBN] <= 1'b1;
+                    lb_p <= (lb_p == LBN - 1) ? 2'd0 : lb_p + 2'd1;
+                end
+            end else if (PF && in_row && dvalid) begin
+                if (!bs_v && ma_q == pa0) begin bs_v <= 1'b1; bs_a <= pa0; end
+                else if (bs_v && pa1_v && !bt_v && ma_q == pa1) begin bt_v <= 1'b1; bt_a <= pa1; end
+            end
+        end
+    end
+    // data of the buffers: no reset needed (guarded by the valid bits)
+    always @(posedge clk) begin
+        if (run && rst_n) begin
+            if (state == S_FETCH && f_take) begin
+                if (LB > 0 && f_ins) begin lb_d[lb_p % LBN] <= fw; lb_a[lb_p % LBN] <= pc; end
+            end else if (PF && in_row && dvalid) begin
+                if (!bs_v && ma_q == pa0) bs <= mem_dout;
+                else if (bs_v && pa1_v && !bt_v && ma_q == pa1) bt <= mem_dout;
+            end
+        end
+    end
 
     // ---------------- row decode ----------------
     function [1:0] op_of(input [47:0] w, input integer i); op_of = w[3*i +: 2]; endfunction
@@ -149,8 +240,8 @@ module protoemu_engine #(
 
     wire        i_town     = me(role, r_town);
     wire        needs_sync = (r_sedge != 2'd0) && !i_town && (r_omode != 2'd3);
-    wire        f_needs_sync = (mem_dout[16:15] != 2'd0) && !me(role, mem_dout[17]) &&
-                               (mem_dout[21:20] != 2'd3);
+    wire        f_needs_sync = (fw[16:15] != 2'd0) && !me(role, fw[17]) &&
+                               (fw[21:20] != 2'd3);
     wire [15:0] P = (r_tsel == 2'd0) ? p0 : (r_tsel == 2'd1) ? p1 : (r_tsel == 2'd2) ? p2 : 16'd1;
     wire [15:0] half = {1'b0, P[15:1]};
     wire        timed_obs = (r_omode != 2'd0);
@@ -433,8 +524,8 @@ module protoemu_engine #(
             case (state)
                 S_HALT: ;
                 S_FETCH: begin
-                    if (cnt == FL - 1) begin
-                        row <= mem_dout; cnt <= 0;
+                    if (f_take) begin
+                        row <= fw; cnt <= 0;
                         state <= f_needs_sync ? S_SYNC : S_EXEC;
                     end else
                         cnt <= cnt + 16'd1;
@@ -533,9 +624,10 @@ module protoemu_engine #(
                 assert (oe_q == 4'd0 && state == S_FETCH && cnt == 16'd0);
                 assert (!err_latched && !halted && err_count == 8'd0 && valid_count == 8'd0);
             end
-            // P5 row timing: a fetch takes exactly FL cycles, an EXEC never runs past its
+            // P5 row timing: a fetch takes at most FL cycles (with PF: at most 2 FL - 1, the
+            // wait for a conditional row's second successor), an EXEC never runs past its
             // duration, and a SYNC wait never outlives the watchdog
-            if (state == S_FETCH) assert (cnt < FL);
+            if (state == S_FETCH) assert (cnt < (PF ? 2 * FL - 1 : FL));
             if (state == S_EXEC)  assert (cnt < dur || dur == 16'd0);
             if (state == S_SYNC && wdt != 16'd0 && !r_nowdt) assert (cnt < wdt);
             assert (state <= S_HALT);

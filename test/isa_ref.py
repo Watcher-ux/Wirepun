@@ -24,7 +24,9 @@ Not covered: the USB helpers (ISA.md 3b: row bits 41-45, register 15 bits 4-5); 
 programs leave them 0, and test_usb_ls_* check them against an independent encoder.
 """
 
-FL = 3                       # section 5b: engines per SRAM + 1 (hybrid test branch: 2 + 1)
+FL = 3                       # section 5b: engines per SRAM + 1 (hybrid: 2 + 1)
+NBW = FL - 1                 # cycles an address is held before the memory shows its row
+LB = 4                       # fast test branch: loop buffer rows per engine
 
 ASSUMED = (
     "lane op '-' keeps the lane as it was (driving the same value, or released)",
@@ -88,6 +90,54 @@ class Engine:
         self.errvec = errvec
         self.halted = False
         self.stalled = False
+        # fetch state (ISA.md section 4, fetch with prefetch, fast test branch)
+        self.f_ma, self.f_stab, self.f_age = entry, 0, 0
+        self.f_bs = self.f_bt = None
+        self.f_rv, self.f_rpc, self.f_row = False, 0, 0
+        self.f_lb, self.f_lbp = [None] * LB, 0
+
+    def _succ(self):
+        """The current row's prefetch addresses: first, second (or None), and need."""
+        w, rpc = self.f_row, self.f_rpc
+        ctl, tgt = field(w, 27, 4), field(w, 31, 8)
+        pa0 = tgt if ctl == JMP else (rpc + 1) & 0xFF
+        pa1 = tgt if (ctl in (JNZ0, JNZ1, JF, JNF) and tgt != rpc) else None
+        return pa0, pa1, (2 * NBW + 1) if pa1 is not None else NBW
+
+    def _f_hold(self, ma):
+        self.f_stab = 1 if ma != self.f_ma else min(self.f_stab + 1, NBW)
+        self.f_ma = ma
+        self.f_age = min(self.f_age + 1, 15)
+
+    def _f_row_tick(self):
+        """One cycle while a row runs: ask for the next row(s); catch them when valid."""
+        pa0, pa1, _ = self._succ()
+        ma = pa1 if (self.f_bs is not None and pa1 is not None) else pa0
+        if self.f_stab >= NBW:
+            if self.f_bs is None and self.f_ma == pa0:
+                self.f_bs = pa0
+            elif self.f_bs is not None and pa1 is not None and self.f_bt is None \
+                    and self.f_ma == pa1:
+                self.f_bt = pa1
+        self._f_hold(ma)
+
+    def _f_fetch_tick(self):
+        """One FETCH cycle at self.pc; True when the row is taken in this cycle."""
+        _, _, need = self._succ()
+        pc = self.pc
+        f_self = self.f_rv and pc == self.f_rpc
+        f_lb = pc in self.f_lb
+        f_buf = pc in (self.f_bs, self.f_bt)
+        f_mem = self.f_stab >= NBW and self.f_ma == pc
+        take = self.f_age >= need and (f_self or f_lb or f_buf or f_mem)
+        self._f_hold(pc)
+        if take:
+            if not f_self and not f_lb:
+                self.f_lb[self.f_lbp] = pc
+                self.f_lbp = (self.f_lbp + 1) % LB
+            self.f_bs = self.f_bt = None
+            self.f_rv, self.f_rpc, self.f_row, self.f_age = True, pc, self.rows[pc], 0
+        return take
 
     def pins(self):
         """Loopback levels of lanes 0-3 (logical drive -> pin: polarity, open drain)."""
@@ -113,7 +163,9 @@ class Engine:
 
         self.err_trace = []
 
-        def tick():
+        def tick(fetch=False):
+            if not fetch and not self.halted:
+                self._f_row_tick()
             trace.append(self.pins())
             self.halt_trace.append(self.halted)
             self.err_trace.append(self.errors > 0)
@@ -123,9 +175,12 @@ class Engine:
                 t += 1
                 continue
             r = decode(self.rows[self.pc])
-            for _ in range(FL):                         # FETCH: pins hold
-                tick()
+            while True:                                 # FETCH: pins hold
+                took = self._f_fetch_tick()
+                tick(fetch=True)
                 t += 1
+                if took:
+                    break
             # EXEC cycle 0: drives
             par_row = r["ctl"] in (PARODD, PAREVEN)
             for i, (op, own) in enumerate(r["lanes"]):

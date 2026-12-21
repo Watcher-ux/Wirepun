@@ -169,12 +169,12 @@ module fv_identify (input wire clk);
     // SCL low 2 x QL = 40 cycles, high QH = 20 cycles (1 MHz; I2C at 400 kHz keeps SCL
     // low 1.3 us = 78 cycles and high 0.6 us = 36 at 60 MHz, so this is faster than the
     // spec); the same QH before a STOP and after a START; around a repeated START SCL
-    // stays high QS = 4 cycles before and after SDA falls (fast branch: 4, 3 and 2 pass, and
+    // stays high QS = 10 cycles before and after SDA falls (prefetch: 10 passes, 9 fails, and
     // the sniffer must reach its repeated-START row, saw_sr below; hybrid, FL 3: 16 passed,
     // 15 failed, where the sniffer took the repeated START for a data bit; main, FL 5,
     // needed about 25, so it used 36 = 0.6 us, the 400 kHz minimum);
     // bus free time after a STOP 60 cycles (1 us; I2C asks 1.3 us at 400 kHz)
-    localparam [5:0] QL = 6'd20, QH = 6'd20, QS = 6'd4;
+    localparam [5:0] QL = 6'd20, QH = 6'd20, QS = 6'd10;
     localparam [5:0] BUF = 6'd60;
     (* anyconst *) wire a_prev;                 // SDA left by the byte before (segments 1-3)
     (* anyconst *) wire a_this;                 // this segment's ACK (0) or NACK (1)

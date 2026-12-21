@@ -169,11 +169,12 @@ module fv_identify (input wire clk);
     // SCL low 2 x QL = 40 cycles, high QH = 20 cycles (1 MHz; I2C at 400 kHz keeps SCL
     // low 1.3 us = 78 cycles and high 0.6 us = 36 at 60 MHz, so this is faster than the
     // spec); the same QH before a STOP and after a START; around a repeated START SCL
-    // stays high QS = 16 cycles before and after SDA falls (hybrid, FL 3: 16 passes, 15 fails,
-    // where the sniffer takes the repeated START for a data bit; main, FL 5, needed about
-    // 25, so it used 36 = 0.6 us, the 400 kHz minimum);
+    // stays high QS = 4 cycles before and after SDA falls (fast branch: 4, 3 and 2 pass, and
+    // the sniffer must reach its repeated-START row, saw_sr below; hybrid, FL 3: 16 passed,
+    // 15 failed, where the sniffer took the repeated START for a data bit; main, FL 5,
+    // needed about 25, so it used 36 = 0.6 us, the 400 kHz minimum);
     // bus free time after a STOP 60 cycles (1 us; I2C asks 1.3 us at 400 kHz)
-    localparam [5:0] QL = 6'd20, QH = 6'd20, QS = 6'd16;
+    localparam [5:0] QL = 6'd20, QH = 6'd20, QS = 6'd4;
     localparam [5:0] BUF = 6'd60;
     (* anyconst *) wire a_prev;                 // SDA left by the byte before (segments 1-3)
     (* anyconst *) wire a_this;                 // this segment's ACK (0) or NACK (1)
@@ -282,14 +283,18 @@ module fv_identify (input wire clk);
     always @(posedge clk) at2 <= (pc[7:0] != end_pc) ? 4'd0 : (at2 >= W ? at2 : at2 + 1'b1);
     wire [7:0] chk = (SEGM == 3) ? 8'd1 : {2'd0, QL} * 8'd2 - 8'd2;  // when to check (cycles after fend)
     wire done = seen && after == chk;
+    // segment 2: the sniffer must take the repeated START as one (its row 11, `jmp byte`
+    // after SDA fell with SCL high), not miss the short SCL pulse or count it as a data bit
+    reg saw_sr = 0;
+    always @(posedge clk) if (pc[7:0] == B_I2C + 8'd11) saw_sr <= 1'b1;
 `ifndef REACH
     always @* if (rst_n) begin
         assert (!err_latched[0] && r_err == 0);
         assert (r_val <= ((SEGM == 3) ? 8'd1 : 8'd0));
-        if (done) assert (at2 >= W && r_val == ((SEGM == 3) ? 8'd1 : 8'd0));
+        if (done) assert (at2 >= W && r_val == ((SEGM == 3) ? 8'd1 : 8'd0) && (SEGM != 2 || saw_sr));
     end
 `else
-    always @* if (rst_n) assert (!(done && at2 >= W));   // must FAIL: the check is reached
+    always @* if (rst_n) assert (!(done && at2 >= W && (SEGM != 2 || saw_sr)));   // must FAIL: the check is reached
 `endif
 `else
 `ifndef TIE

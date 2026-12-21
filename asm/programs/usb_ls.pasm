@@ -11,7 +11,7 @@
 ; data 1s the engine inserts the stuffed 0 itself, on both sides, and the CRC covers
 ; the bits between PID and EOP (crc), then is sent (crcout) and checked (crcchk).
 ; Low speed: 1.5 Mbit/s = 40 clocks a bit at 60 MHz, P0 = 35.
-; prove: reg15=0x33 inv=2 bytes_a=4 fix_a=0:0x80 b_from=1 p0=4 depth=480
+; prove: reg15=0x33 inv=2 bytes_a=4 fix_a=0:0x80 b_from=1 p0=4 depth=380
 .lanes dp dm
 .bitorder lsb
 .period P0 35

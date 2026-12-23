@@ -4,7 +4,7 @@ Four layers, each checking something the others can't.
 
 | Layer | Runs on | Where |
 |---|---|---|
-| **Pin tests** (cocotb): the chip as the demo board sees it | the final chip, RTL and gate level | `test/test.py`, GitHub `test` and `gds` (`gl_test`) |
+| **Pin tests** (cocotb): the chip as the demo board sees it | the final chip, RTL and gate level | `test/test.py`, `test/test_fit.py`, GitHub `test` and `gds` (`gl_test`) |
 | **Self-check** (pure Verilog): engines against independent reference devices | the final core, then the same engine with one shared memory and no prefetch | `test/tb_selfcheck.v`, GitHub `test` |
 | **Proofs** (SymbiYosys): properties for any input | the final engine, core and top | `formal/`, GitHub `formal` |
 | **Per-program proofs**: each example program on the RTL | the final core | `formal/prove_program.py`, run by hand |
@@ -13,7 +13,7 @@ The self-check runs on two setups so that no result depends on one memory layout
 
 ## What covers each feature
 
-PINS is `test/test.py`, SELF is `make selfcheck`, P1 to P14 are the proofs in [formal/README.md](../formal/README.md), PROG is the per-program proof.
+PINS is `test/test.py`, PINS2 is `test/test_fit.py`, SELF is `make selfcheck`, P1 to P15 are the proofs in [formal/README.md](../formal/README.md), PROG is the per-program proof.
 
 | Feature | Covered by |
 |---|---|
@@ -35,6 +35,7 @@ PINS is `test/test.py`, SELF is `make selfcheck`, P1 to P14 are the proofs in [f
 | Lane offset | PINS `test_lane_offset_one_binary_full_duplex`; P9 |
 | Identify | PINS `test_identify_*`; P14 |
 | Bridge and edit rule | PINS `test_interposer_*`; SELF; P12 |
+| Two messages on one wire (`fit/`) | PINS2 `test_one_wire_two_baud_rates`, `test_uart_text_inside_i2c_writes`; P15; `fit/fit.py --table`, `fit/prove.py` and `fit/sigrok_check.py`, run by hand |
 | Board driver, on-board assembler | PINS `test_driver_*`, `test_onboard_assembler_*` |
 | `ISA.md` matches the chip | PINS `test_random_programs_match_isa_reference` |
 

@@ -1,6 +1,6 @@
 # Tests
 
-Two testbenches, both run in CI (`.github/workflows/test.yaml`):
+Three testbenches, all run in CI (`.github/workflows/test.yaml`):
 
 * **`tb_selfcheck.v`**, pure Verilog and self-checking: `make selfcheck`. Round trips for every
   example program with independent reference devices written in Verilog (UART, SPI modes 0-3,
@@ -15,5 +15,7 @@ Two testbenches, both run in CI (`.github/workflows/test.yaml`):
   unchanged against the RTL, the identify helper, the interposer, the USB helpers, and random
   programs compared cycle by cycle with `isa_ref.py` (`RANDOM_PROGRAMS=n make`, default 10).
   The gds workflow runs the same tests on the gate-level netlist (`gl_test`).
+* **`test_fit.py`** (cocotb, run by the same `make`): two messages on one wire, sent by the programs in
+  `fit/programs/`. A UART receiver and an I2C target written in Python read the pads.
 
 Waveforms: `gtkwave tb.fst tb.gtkw` after `make`.

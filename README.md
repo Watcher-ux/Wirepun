@@ -17,7 +17,34 @@ stop:  line=1@A t=P0 obs=half st.A frame jmp idle              ; stop bit; liste
 
 `@A` means "party A drives this wire here". An engine told it is **A** drives the line, so these four rows are a transmitter. An engine told it is **B** lets go of the line, checks the constants and captures the data, so the same four rows are a receiver. An engine told it is **MON** never drives and checks everything, so they are also a bus checker. One register picks the role.
 
-## What that makes possible
+## Two messages on one wire at the same moment
+
+![One wire, read as "Hi" at 115200 baud and as "5" at 57600 baud](docs/one_wire_hi_5.svg)
+
+*The short version: two letters and one digit, with every moment at which a receiver looks.*
+
+This is one wire. A receiver set to 115200 baud reads "Hi" from it. A receiver set to 57600 baud, on the same wire at the same time, reads "5". Both are ordinary receivers.
+
+The same plan carries longer texts. Here the 115200 baud receiver reads "JaneStreet", and the 57600 baud receiver reads "TinyTapeout". The faster one gets two characters for every one of the slower, so it reads its word twice.
+
+![One wire, read as JaneStreet at 115200 baud and as TinyTapeout at 57600 baud](docs/one_wire.svg)
+
+*Two whole names on one wire. [`test/test_fit.py`](test/test_fit.py) sends these two through the chip's pins, and reads both back.*
+
+I give [`fit/fit.py`](fit/README.md) two protocol programs and it works out how both can talk on one wire at the same moment, or tells me why they can't. A listener only looks at the wire at certain moments, and the rows of a program already say when. The tool slides the two messages past each other until neither needs the wire while the other's listener is looking. Then it writes the two talker programs. The listeners run the programs they always run. The chip can do this because every row lasts an exact number of clocks and engines can share a pad.
+
+* **What fits:** 33 of the 55 pairs of my example programs, among them UART text on the data wire of I2C or SPI. 6 pairs clash, and the tool names the two rows. 16 need more than the four wires that all engines can share.
+* **How I checked it:** 20 of the 33 pairs are proved on the chip's Verilog for every byte value (the other 13 use a listener that follows every edge, and the solver has not finished those). All 33 pass random rounds, and [sigrok](https://sigrok.org), a separate decoder, reads both messages from one recording of each.
+* **A use:** debug text from a board with no spare pin. The I2C or SPI device sees its usual messages, and a USB-serial adapter clipped to the same data wire reads the text.
+* **A new protocol** needs only its program and the name of the wire to share.
+
+```sh
+python3 fit/fit.py uart_full:line i2c_write:sda --rate 115200 --hold 2
+```
+
+It has limits. One chip has to send both messages. It costs speed, so it is not extra bandwidth. A proof covers one round of a few bytes, and it has only run in simulation so far. The closest earlier work I found is CANflict (2022), which sends a UART, SPI or I2C waveform that is also a valid CAN frame. I have not found an earlier tool that does this for ordinary wired protocols. [fit/README.md](fit/README.md) has the full table, the limits and the earlier work.
+
+## What else the programs make possible
 
 * **It can name an unknown signal.** The chip runs up to four listener programs against the signal at once and scores them. If two explain the traffic equally well, the driver says "ambiguous" instead of picking. The chip half is proved: while its protocol is on the wire, the right listener never logs an error. The guesses are ordinary programs, so the list can grow after the chip is made.
 * **It can rewrite traffic in flight.** Two engines make an interposer: one listens, a match-and-replace rule edits the byte, the next one sends it on. UART works in both directions at once. The full UART path is proved for every byte and every rule.
@@ -33,7 +60,7 @@ You need Python 3.11+, Icarus Verilog and the packages in `test/requirements.txt
 ```sh
 pip install -r test/requirements.txt
 cd test
-make                # the chip through its pins only: 32 cocotb tests
+make                # the chip through its pins only: 34 cocotb tests
 make selfcheck      # the engine in pure Verilog, against independent reference devices
 ```
 
@@ -94,10 +121,11 @@ flowchart LR
 
 | What | Result |
 |---|---|
-| Tests through the pins (cocotb), on the RTL | 32 of 32 pass |
-| The same 32 tests on the gate-level netlist after layout | |
-| Formal proofs (SymbiYosys, 14 properties, 28 tasks) | 15 pass, and 13 that must fail do fail (they show the checks aren't empty) |
+| Tests through the pins (cocotb), on the RTL | 34 of 34 pass |
+| The same 34 tests on the gate-level netlist after layout | |
+| Formal proofs (SymbiYosys, 15 properties, 37 tasks) | 18 pass, and 19 that must fail do fail (they show the checks aren't empty) |
 | Each of the 22 example programs checked on the RTL, for every byte value | 20 by a solver (SymbiYosys). For `usb_ls` and `usb_token`, the check that both ends agree ran all 16.7 million packets through a small simulator written for this instead |
+| Two messages on one wire, 33 pairs of programs | 20 proved on the RTL for every byte value, all 33 read correctly by sigrok |
 | Four deliberately broken programs | each fails at the check it should |
 | Random programs against a second model of the engine, written from `ISA.md` | 15,000 of 15,000 match on every clock, and so do the 22 examples |
 | Layout, 8x4 tiles | |
@@ -113,6 +141,7 @@ The per-program checks take hours, so they were run by hand and are not in the G
 * **No Ethernet program is included.**
 * **The round-trip proofs are bounded:** one transaction, short bit times, no clock mismatch. The safety properties (no bus fights, FIFO order, clean reset) are unbounded.
 * **Identify** covers UART 8N1 and 8E1, SPI with one byte per frame, and I2C up to 400 kHz, with one protocol on the pads and the lines in a set order.
+* **Two messages on one wire** needs one chip to send both, costs speed, and is proved for one round at a time. Pulses can be as short as 0.4 µs, so long or slow wires would blur them.
 * **The interposer** adds one frame of delay and has one edit rule. SPI works from controller to target only, and I2C is not supported.
 * **Host link.** The host port is SPI at up to clock / 8 (7.5 Mbit/s), and FIFOs hold 16 bytes, so long streams depend on how fast the host reads.
 * **One input register, not two.** An outside signal passes one register before an engine uses it, where two is the usual practice. At 60 MHz a pin that changes just as it is sampled still has spare time in the clock to settle (I estimate at least 4 ns). A second register would delay every sample by a clock.
@@ -128,6 +157,7 @@ The per-program checks take hours, so they were run by hand and are not in the G
 | `src/protoemu_engine.v` | one engine |
 | `src/protoemu_probe.v`, `src/protoemu_spi.v`, `src/sram_bb.v` | edge probe, host SPI port, SRAM black box |
 | `asm/` | assembler (`pasm.py`), optimizer (`popt.py`), 22 example programs |
+| `fit/` | the tool that puts two messages on one wire, its checks, and three ready program sets |
 | `driver/` | MicroPython driver for the demo board, on-board assembler, identify helper, two demos |
 | `test/` | cocotb tests, pure-Verilog self-check, reference model of the instruction set |
 | `formal/` | proofs, the per-program checker, deliberately broken programs |
@@ -140,6 +170,7 @@ The per-program checks take hours, so they were run by hand and are not in the G
 * One description for both ends of a protocol is not new. Siegmund and Müller (2002) generated both controllers from one spec, and the ProtoLang work (Cornell, 2026) drives and monitors from one program. At least three other entries in this competition, Janus, RelWire and JS-ASIC, also run one program in every role and pick the role at run time.
 * Proving both ends of one stored program against each other is not new either. [Janus](https://github.com/duydat291007/Janus) has induction proofs of it for nine protocols, with no time limit, and its UART proof is older than mine. Mine are bounded to one transaction; they run on the four-engine core with its program memories. JS-ASIC has a bounded UART proof as well. Before that, receivers were proved against transmitter models (ZipCPU's UART; Brown and Pike, 2006).
 * Fixed on-chip protocol detectors exist (TI US 12,132,810, Nuvoton US 12,282,446), and other entries here name signals too. I have not found one whose guesses are loadable programs, or that comes with a proof like the one here.
+* One waveform that two protocols both accept is not new. [CANflict](https://doi.org/10.1145/3548606.3560618) (CCS 2022) makes a microcontroller's UART, SPI or I2C block send valid CAN frames, and [Fillory of PHY](https://www.usenix.org/conference/woot16/workshop-program/presentation/bratus) (WOOT 2016) does it for digital radio. CAN+ (2009) and Bosch's US 9,461,937 put extra data into the part of a CAN bit that receivers don't look at. What I have not found elsewhere is a tool that takes two ordinary programs, fits two independent messages on one wire, and refuses with a reason when it can't.
 * Interposers that edit traffic exist as tools (NCC Group's TPM Genie). Checking each program before it runs is standard for PLCs (CERN's PLCverif).
 
 ## How AI was used

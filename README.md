@@ -33,7 +33,7 @@ You need Python 3.11+, Icarus Verilog and the packages in `test/requirements.txt
 ```sh
 pip install -r test/requirements.txt
 cd test
-make                # the chip through its pins only: 30 cocotb tests
+make                # the chip through its pins only: 32 cocotb tests
 make selfcheck      # the engine in pure Verilog, against independent reference devices
 ```
 
@@ -94,16 +94,18 @@ flowchart LR
 
 | What | Result |
 |---|---|
-| Tests through the pins (cocotb), on the RTL | 30 of 30 pass |
-| The same 30 tests on the gate-level netlist after layout | 30 of 30 pass |
+| Tests through the pins (cocotb), on the RTL | 32 of 32 pass |
+| The same 32 tests on the gate-level netlist after layout | |
 | Formal proofs (SymbiYosys, 14 properties, 28 tasks) | 15 pass, and 13 that must fail do fail (they show the checks aren't empty) |
-| Each example program proved on the RTL | 21 of 22 pass, 1 still running (`usb_ls`) |
+| Each of the 22 example programs checked on the RTL, for every byte value | 20 by a solver (SymbiYosys). For `usb_ls` and `usb_token`, the check that both ends agree ran all 16.7 million packets through a small simulator written for this instead |
 | Four deliberately broken programs | each fails at the check it should |
-| Random programs against a model written from `ISA.md` | pins, halt and error flags equal on every cycle |
-| Layout, 8x4 tiles | 64.7% used, no setup or hold violations at 60 MHz, slow corner good for 79.8 MHz |
-| Tiny Tapeout precheck | pass |
+| Random programs against a second model of the engine, written from `ISA.md` | 15,000 of 15,000 match on every clock, and so do the 22 examples |
+| Layout, 8x4 tiles | |
+| Tiny Tapeout precheck | |
 
-Results are from the GitHub runs of commit 1d9db76 (Dec 21, 2026). The per-program proofs take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
+The second model found two bugs in the CRC logic after the tests and the formal proofs had passed. Both are fixed, with a test for each ([docs/verification.md](docs/verification.md#bugs-the-checks-found)).
+
+The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
 
 ## Known limits
 
@@ -113,6 +115,7 @@ Results are from the GitHub runs of commit 1d9db76 (Dec 21, 2026). The per-progr
 * **Identify** covers UART 8N1 and 8E1, SPI with one byte per frame, and I2C up to 400 kHz, with one protocol on the pads and the lines in a set order.
 * **The interposer** adds one frame of delay and has one edit rule. SPI works from controller to target only, and I2C is not supported.
 * **Host link.** The host port is SPI at up to clock / 8 (7.5 Mbit/s), and FIFOs hold 16 bytes, so long streams depend on how fast the host reads.
+* **One input register, not two.** An outside signal passes one register before an engine uses it, where two is the usual practice. At 60 MHz a pin that changes just as it is sampled still has spare time in the clock to settle (I estimate at least 4 ns). A second register would delay every sample by a clock.
 * **Not run on hardware yet.** The board driver was tested against the RTL, not on a real board.
 * **Layout warnings that remain:** 1 antenna warning, and max-slew and max-capacitance warnings. The SRAM power hookup follows Tiny Tapeout's CMOS5L example, which has not been proven in silicon.
 

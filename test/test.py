@@ -1501,7 +1501,7 @@ async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
 async def test_usb_ls_noise_on_one_wire(dut):
     """Noise flips one wire of the USB pair for one bit. The stored byte and the CRC must come
     from the same wire: a packet counted as good holds the bytes that were sent, and noise on
-    dp, the wire that is stored, is caught. (Before Dec 23 the byte came from dm and the CRC
+    dp, the wire that is stored, is caught. (Earlier builds took the byte from dm and the CRC
     from dp: noise on dm alone stored 0x1E for 0x12 in a packet with no error.)"""
     h = await setup(dut)
     prog = load("usb_ls.pasm", 0)
@@ -1559,7 +1559,7 @@ crc:  clk=1@A dat=D@A crcout sync=clk:rise OBS t=P0
 async def test_crc_when_the_sample_is_the_last_clock(dut):
     """A listener row can sample on its last clock: obs=half, or right after an edge (the
     default). The CRC must take that bit, not the one from the row before, so clean bytes
-    pass the check on chip. (Before Dec 23 the CRC ran one bit late on such rows, and every
+    pass the check on chip. (In earlier builds the CRC ran one bit late on such rows, and every
     clean byte was reported as damaged.)"""
     h = await setup(dut)
     data = [0xA6, 0x01, 0xFF]

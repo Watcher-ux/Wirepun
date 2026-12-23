@@ -31,12 +31,13 @@ Direction comes from ownership, so there are no direction registers, and a sniff
 * **A four-row loop buffer.** Under fixed timing it only shortens the jump to the error row. It costs about 72,000 µm².
 * **Speed matters only at the top.** At 115,200 baud a bit is 521 clocks and the fetch is one of them. A faster fetch raises the highest bit rates, and nothing else.
 * **Listeners re-centre on every edge** (`obs=track`). A listener that lines up only on the start of a frame drifts by the clock mismatch on every bit.
+* **One input flop before the logic.** The usual two would delay every sample by a clock. A pin that changes just as it is sampled has the rest of that clock to settle before the result is used.
 * **NRZI, polarity and parity are lane settings or row flags.** They apply to whoever runs the row, so the talker, the listener and the checker always agree on the coding.
 * **Shared pads are a wired-AND.** Low wins, so two engines on one pad can't short each other, and I2C-style arbitration works between engines.
 * **The optimizer can't pack rows.** Every row is a time step on the pins, so only rows that are truly equal can be merged. On the hand-written examples that saves 1 row of 339.
 
 ## Size
 
-Layout at commit 1d9db76: 64.7% of the 8x4 tiles. The two SRAM macros are 70,850 µm² each. Logic is about 404,000 µm² (yosys, before placement).
+Layout before the two bug fixes (commit 1d9db76): 64.7% of the 8x4 tiles. The two SRAM macros are 70,850 µm² each. Logic is about 404,000 µm² (yosys, before placement).
 
 Earlier builds, kept as tags: one SRAM shared by four engines (`fallback-main`, 39.8%, 64.0 MHz slow corner), prefetch without the loop buffer (`backup-prefetch-only`, 51.9%, 67.3 MHz), and two 8-engine tries that did not finish layout (`backup-8eng-8byte`, `backup-8eng-4byte`).

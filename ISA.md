@@ -49,7 +49,7 @@ Why two shift registers: in SPI both parties shift at the same time, and a sniff
 | 41 | crc | 1 | USB: this row's data bit goes into the CRC |
 | 42 | crcout | 1 | USB: the D lanes carry the CRC (MSB of the register, inverted) instead of shift-register bits |
 | 43 | crcclr | 1 | USB: the CRC register is set to all ones at row end |
-| 44 | crcchk | 1 | USB: listeners check the CRC residual at the sample (hard error on lane 7, or the flag with `soft`) |
+| 44 | crcchk | 1 | USB: listeners check the CRC residual at the end of the row (hard error on lane 7, or the flag with `soft`) |
 | 45 | sta | 1 | USB: also store SR_A to the RX FIFO at row end (roles other than A), so a row can load the next byte and store the last one |
 | 46-47 | reserved | 2 | write 0 |
 
@@ -61,9 +61,9 @@ Lane ops: `-` (no change, no check), `0`, `1`, `D` (data bit from the owner's sh
 
 Host register 15 bit 4 turns on bit stuffing and bit 5 picks CRC16 (else CRC5), per engine; bits 3:0 stay the NRZI lane mask. With both off a row behaves exactly as before.
 
-* **Bit stuffing.** The engine counts data 1s on its NRZI lanes: on rows that shift or send CRC bits it counts the first D lane's bit (the one it sends, or the one it saw at its sample); a row that touches an NRZI lane with constants resets the count, and so does an error. After six 1s, the next row that touches an NRZI lane runs once as a **stuff slot**: the owner drives a transition on every NRZI lane of the row, observers check that they saw a transition (a hard error on that lane otherwise, or the flag with `soft`), and nothing else happens: no shift, FIFO operation, frame count, counter or branch. Then the same row runs again for real. Both ends do this on their own, so the program never sees the stuffed bits and a stuffed packet takes one extra bit time per stuffed bit.
-* **CRC.** One 16-bit register per engine, MSB-first LFSR, all ones after `crcclr`. Rows with `crc` feed it the row's data bit (both ends), the same bit that stuffing counts. Rows with `crcout` send its MSB inverted on the D lanes and shift it (the sender) or keep feeding it (listeners), so after the last CRC bit a listener's register holds the USB residual: 0x800D for CRC16, 0b01100 for CRC5. `crcchk` compares at the sample; the timing owner (the sender) never checks. The order matches CRC-16/USB (the reflected form in the spec) because the bits go out LSB first; `test/test.py` checks it against an independent CRC-16/USB.
-* **sta.** A store of SR_A that is not a FIFO op, so one row can load the sender's next byte (`ld.A`) and store the listener's finished byte at the same time; no gap between bytes.
+* **Bit stuffing.** The engine counts data 1s on its NRZI lanes: on rows that shift or send CRC bits it counts the first D lane's bit (the one it sends, or the one it saw at its sample); a row that touches an NRZI lane with constants, or with a D it doesn't shift, resets the count, and so does an error. After six 1s, the next row that touches an NRZI lane runs once as a **stuff slot**: the owner drives a transition on every NRZI lane of the row, observers check that they saw a transition (a hard error on that lane otherwise, or the flag with `soft`), and nothing else happens: no shift, FIFO operation, frame count, counter or branch. Then the same row runs again for real. Both ends do this on their own, so the program never sees the stuffed bits and a stuffed packet takes one extra bit time per stuffed bit.
+* **CRC.** One 16-bit register per engine, MSB-first LFSR, all ones after `crcclr`. Rows with `crc` and `shift` feed it the row's data bit (both ends), the same bit that stuffing counts. Rows with `crcout` send its MSB inverted on the D lanes and shift it (the sender) or keep feeding it (listeners), so after the last CRC bit a listener's register holds the USB residual: 0x800D for CRC16, 0b01100 for CRC5. `crcchk` compares at the end of the row; the timing owner (the sender) never checks. With `soft` it sets the flag after that row's own `jf` or `jnf` was decided. The order matches CRC-16/USB (the reflected form in the spec) because the bits go out LSB first; `test/test.py` checks it against an independent CRC-16/USB.
+* **sta.** A store of SR_A that is not a FIFO op, so one row can load the sender's next byte (`ld.A`) and store the listener's finished byte at the same time; no gap between bytes. A row that has `st.A` or `st.B` ignores `sta`.
 * **A hard CRC error, an RX overflow from `sta`, or a stuff slot cancel the row's FIFO operations** (no load, no store), so FIFO counts and pointers stay consistent (`formal/engine.sby` P7 found both cases; property P13 proves the stuffing rule: the 1s count never passes six and a stuff slot always drives a transition and moves no FIFO byte).
 
 Tests: `test_usb_token_crc5_on_chip` (CRC5: an IN token with a stuffed bit inside, line vs an independent CRC5, a flipped CRC5 bit caught), `test_usb_ls_stuffing_and_crc_on_chip` (the line, sampled once per bit, equals an independent encoder bit for bit: SYNC, PID, stuffed data, CRC16, EOP), `test_usb_ls_receiver_checks_crc_and_stuffing` (a receiver at 3% clock offset: good packet stored, flipped CRC bit and missing stuffed bit caught), `test_usb_ls_noise_on_one_wire` (noise on dp or dm alone never leaves a wrong byte in a packet counted as good), `test_crc_when_the_sample_is_the_last_clock` (the CRC on rows that sample on their last clock), and the Verilog selfcheck (an independent decoder for 4 engine-made packets; a reference talker at 29 and 31 cycles a bit with good, bad-CRC and unstuffed packets). Cost: about 3,400 µm² per engine (yosys, slow corner), no extra cycle.
@@ -72,16 +72,16 @@ What this is not: a USB device stack. The engine does the line layer (SYNC, NRZI
 
 ## 4. Execution semantics (exact, the RTL matches this)
 
-Inputs go through a 2-flop synchronizer. Outputs are registered.
+Inputs are registered. A row's checks and captures use the first flop; the second one is there to detect edges. Outputs are registered.
 
 A row runs in three phases:
 
 1. **FETCH**, 1 cycle: the next row was already read while the current one ran (*Row timing* below).
-2. **SYNC** (only if `sync_edge != none` and this engine is **not** the timing owner): wait for the edge on `sync_lane`. If the watchdog is on and the row isn't `nowdt`, a wait longer than `wdt` cycles raises `TIMEOUT`.
+2. **SYNC** (only if `sync_edge != none` and this engine is **not** the timing owner): wait for the edge on `sync_lane`. If the watchdog is on and the row isn't `nowdt`, the wait raises `TIMEOUT` on its `wdt`-th cycle without an edge.
 3. **EXEC**, lasting D cycles:
    * cycle 0: apply drives. Owner lanes drive; lanes owned by the other party are released. Open-drain lanes drive 0 or release, never drive 1.
    * **Polarity.** A push-pull lane with its `inv` bit set is inverted at the pin in both directions: the program sees and drives logical levels, the pin carries the opposite. Open-drain lanes ignore `inv`. So SPI CPOL is a lane setting, not a program: modes 0-3 run from `spi_mode0` and `spi_mode1` (CPHA) plus the SCK polarity bit, and the same bit gives inverted UART or an active-high select from the unchanged programs. Host register 7 = {inv[3:0], od[3:0]}.
-   * **NRZI.** On a push-pull lane with its `nrzi` bit set (host register 15), a `D` op is line-coded by the USB rule in both directions: the owner sends a data 0 as a level change and a 1 as no change; an observer captures 1 when the level equals the one it saw at its previous sample of that lane, 0 when it changed. Constants `0`/`1` stay raw line states, so one program writes K (start), NRZI data and SE0 SE0 J (end of packet). With `inv` on the second lane of a pair, the same rows drive a differential pair (`asm/programs/usb_nrzi.pasm`). A bit row lasts P + 1 cycles, so a receiver set for a bit time T uses P = T - 1. Bit stuffing and the CRC are in hardware too (section 3b).
+   * **NRZI.** On a push-pull lane with its `nrzi` bit set (host register 15), a `D` op is line-coded by the USB rule in both directions: the owner sends a data 0 as a level change and a 1 as no change, counted from the last level this engine drove itself, so a packet should start with constants; an observer captures 1 when the level equals the one it saw at its previous sample of that lane, 0 when it changed. Constants `0`/`1` stay raw line states, so one program writes K (start), NRZI data and SE0 SE0 J (end of packet). With `inv` on the second lane of a pair, the same rows drive a differential pair (`asm/programs/usb_nrzi.pasm`). A bit row lasts P + 1 cycles, so a receiver set for a bit time T uses P = T - 1. Bit stuffing and the CRC are in hardware too (section 3b).
    * sample instant: observed lanes (other party's `0`/`1`/`D`) are checked. Constants are compared; D lanes capture into the owner party's shift register when `shift` is set. If one party owns two D lanes (a USB pair), the lowest one is stored, the same lane the CRC and the stuffing count use.
    * at the end of the last cycle: shift, FIFO, frame count, counters, branch.
 
@@ -92,7 +92,7 @@ A row runs in three phases:
 | observer, omode=half | P/2 + 1 | P/2, then ends at once (ready for the next edge) |
 | observer, omode=edge, row has sync | 1 | right after the edge |
 | observer, omode=edge, no sync | 1 | no sampling at all |
-| observer, omode=track | P | P/2; never waits for `sync_edge`. Every matching edge on `sync_lane` during EXEC re-centres the row: before the sample instant the count restarts at 0 (as if the row began at the edge); after it, the row ends at once |
+| observer, omode=track | P | P/2; never waits for `sync_edge`. Every matching edge on `sync_lane` during EXEC re-centres the row: up to and including the sample instant the count restarts at 0 (as if the row began at the edge, so this engine's own lanes are driven again too); after it, the row ends at once. An edge on the row's first clock is ignored |
 
 The last line matters: a listener only checks at a defined instant. Rows that are "the other side is setting up" (I2C data changing while SCL is low) are passed through without checks.
 
@@ -116,7 +116,7 @@ So from P = 5 up every timed row is P + 1 clocks. The other engines never change
 * The owner drives SR bit 7 (MSB first) or bit 0 (`lsb_first`); `shift` moves the register one place at row end. `ld.X` loads the register (and clears its parity flop) at row end.
 * `jnz` decrements the counter and jumps while the result is not 0 (`ldc c0,8` + `jnz c0` = 8 passes). `ldc` sets the counter at row end. `jf`/`jnf` test the flag of the last `soft` compare. `halt` stops the engine at the end of the row; the pins keep their levels.
 * The parity flop takes each bit as it is shifted out; a parity row drives XOR of those bits (`pareven`) or its inverse (`parodd`) and does not shift.
-* Drives are applied at EXEC cycle 0 and held through the next FETCH. The timing owner checks the other party's lanes at EXEC cycle P/2 and sees its own drives 2 cycles late (output register, then the synchronizer), so with P = 1 it still sees the previous row's levels. A check compares the logical level (pin XOR polarity on push-pull lanes).
+* Drives are applied at EXEC cycle 0 and held through the next FETCH. The timing owner checks the other party's lanes at EXEC cycle P/2 and sees its own drives 2 cycles late (output register, then input register), so with P = 1 it still sees the previous row's levels. A check compares the logical level (pin XOR polarity on push-pull lanes).
 * A hard error ends the row at the sample cycle; the next FETCH (of `errvec`) starts on the next cycle.
 
 ## 5. Assembler syntax (`asm/pasm.py`)
@@ -177,7 +177,7 @@ Writing a program after fabrication is just writing rows.
 
 ## 9. Programming notes
 
-* A row that samples with no edge to sync on needs P >= 4 (output register plus the 2-flop synchronizer is 2 cycles, and the sample point is P/2). The exhaustive single-row lemma test checks this boundary.
+* A row that samples with no edge to sync on needs P >= 4 (output register plus input register is 2 cycles, and the sample point is P/2). The exhaustive single-row lemma test checks this boundary.
 * UART back-to-back frames need the listener's rows after the mid-stop sample to be few (they are: 1 row). At realistic periods (520 cycles per bit) the margin is huge; at tiny test periods it was not, which is how this was found.
 * An I2C "setup" row where the other party's value isn't valid yet uses `soft`, so the early sample can't raise a false NACK. A dedicated "drive, don't check" op would be cleaner, but there are only 4 op encodings.
 * With 16-deep RX FIFOs a sniffer storing both SPI directions can hold 8 frames between host reads.

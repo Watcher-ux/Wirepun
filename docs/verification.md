@@ -56,6 +56,8 @@ Warnings that remain in the layout: 1 net with an antenna violation, max-slew vi
 * **pair:** A and B share a pulled-up bus with MON listening, and the host sends bytes of any value. No engine raises an error, B stores exactly A's bytes in order and A exactly B's, and every transfer has ended by a set cycle.
 * **reach:** must fail, which shows the transfer really completes inside the check.
 
+**The full-packet check.** For `usb_ls` and `usb_token` the solver takes days, so their pair check ran a different way: the same harness, with the same assertions and the same number of clocks, was simulated for all 16,777,216 packets (3 free bytes). Registers without a reset value are carried as unknown, and an assertion that might be broken counts as broken. The simulator is a short program written for this, not a standard tool. What backs it: with a deadline that is too short, a lane set up wrong or a program row wiped, it reports failures, and on 512 packets its failures match Icarus Verilog's. Neither way shows that the CRC check itself runs; the pin tests with damaged packets do.
+
 A program sets what it needs (bytes per side, periods, USB settings) in a `; prove: ...` comment. The checks are bounded, one transfer at short bit times. A bit lasts P0 + 1 clocks.
 
 | Programs | Roles | Host bytes (A, B) | P0 | Result |
@@ -71,8 +73,8 @@ A program sets what it needs (bytes per side, periods, USB settings) in a `; pro
 | ps2_rx | A, B, MON | 1, 0 | 4-5 | pass |
 | ps2_tx | A, B, MON | 1, 0 | 20 | pass |
 | usb_nrzi | A, B, MON | 3, 0 | 4 | pass |
-| usb_token | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | pass |
-| usb_ls | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | free passes, reach fails as it must, pair still running |
+| usb_token | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | pass, pair by the full-packet check |
+| usb_ls | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | pass, pair by the full-packet check |
 
 `ps2_tx` is checked at P0 = 20 because at 4 to 6 the device sampled the host's bit before the host had changed it (found on an earlier build). Real PS/2 runs far slower than either.
 
@@ -80,6 +82,8 @@ A program sets what it needs (bytes per side, periods, USB settings) in a `; pro
 
 ## Bugs the checks found
 
+* **The USB CRC guarded the wrong wire.** A USB pair has two wires. The stored byte came from one and the CRC from the other, so noise on a single wire could leave a wrong byte in a packet counted as good. Every test and proof had passed, because none put noise on only one wire. A second model of the engine, written from `ISA.md` and compared on random programs, found it. Now both use the same wire, and `test_usb_ls_noise_on_one_wire` covers it.
+* **The CRC ran one bit late on some rows.** When a listener sampled on the last clock of its row, the CRC took the bit of the row before. No example program had such a row. The same comparison found it, and `test_crc_when_the_sample_is_the_last_clock` covers it. With both fixes, 15,000 of 15,000 random programs match the model on every clock.
 * **FIFO bookkeeping in the first USB version.** A row with a hard CRC error, and a row whose extra store overflowed the FIFO, changed the counts without moving the pointers. P7 caught both.
 * **A lane that stayed high.** If the host made a lane open-drain while it was driven high, it stayed high until its next drive. P2 found it, and one gate per lane fixed it.
 * **A wrong timing limit.** A search script reported that the I2C sniffer needs 4 clocks around a repeated START. The formal run rejected it; the real limit is 10.

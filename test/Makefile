@@ -57,11 +57,17 @@ LAB ?= LAB_B
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-# Pure-Verilog self-check (no cocotb): UART, SPI and I2C round trips with A, B
+# Pure-Verilog self-check (no cocotb): UART, SPI, I2C and USB round trips with A, B
 # and MON engines; fails on the first mismatch. Run: make selfcheck
-selfcheck:
+# It runs twice: on the chip's own core (two SRAMs, prefetch, loop buffer), and on
+# the simplest setup of the same engine (one shared memory, no prefetch).
+SELFCHECK_SOURCES = tb_selfcheck.v $(SRC_DIR)/protoemu_engine.v $(SRC_DIR)/protoemu_cluster.v \
+  $(SRC_DIR)/protoemu_hcore.v $(SRC_DIR)/protoemu_probe.v $(SRAM_MODEL)
+selfcheck: selfcheck-chip selfcheck-one_memory
+selfcheck-chip: SETUP =
+selfcheck-one_memory: SETUP = -DONE_MEMORY
+selfcheck-chip selfcheck-one_memory:
 	mkdir -p sim_build
-	iverilog -g2012 -DMEMWE_W=$(MEMWE_W) -D$(LAB) -DFUNCTIONAL -DSIM -I. -o sim_build/selfcheck.vvp tb_selfcheck.v \
-	  $(SRC_DIR)/protoemu_engine.v $(SRC_DIR)/protoemu_cluster.v $(SRC_DIR)/protoemu_probe.v $(SRAM_MODEL)
-	vvp -n sim_build/selfcheck.vvp | tee sim_build/selfcheck.log
-	grep -q "SELFCHECK PASS" sim_build/selfcheck.log
+	iverilog -g2012 $(SETUP) -DMEMWE_W=$(MEMWE_W) -D$(LAB) -DFUNCTIONAL -DSIM -I. -o sim_build/$@.vvp $(SELFCHECK_SOURCES)
+	vvp -n sim_build/$@.vvp | tee sim_build/$@.log
+	grep -q "SELFCHECK PASS" sim_build/$@.log

@@ -44,7 +44,11 @@ module tb_selfcheck;
 `ifdef LAB_C
     localparam FL = 2;               // private memory per engine
 `else
-    localparam FL = NENG + 1;        // shared memory, fixed turns
+`ifdef ONE_MEMORY
+    localparam FL = NENG + 1;        // earlier build: one shared memory, no prefetch, a row lasts P + 5
+`else
+    localparam FL = 1;               // the chip's core: two memories and prefetch, a row lasts P + 1 (from P = 5)
+`endif
 `endif
 
     reg clk = 0, rst_n = 0, run = 0;
@@ -147,6 +151,7 @@ module tb_selfcheck;
         sn_sck_q <= bus[1]; sn_cs_q <= bus[0];
     end
 
+`ifdef ONE_MEMORY
     // ---------------- shared program memory: one IHP 256x48 SRAM ----------------
     // The cluster under test fetches from the IHP behavioural model of the
     // RM_IHPSG13_1P_256x48 macro, wired as in src/project.v (one port: a row write
@@ -159,9 +164,33 @@ module tb_selfcheck;
         .A_DOUT(sram_dout), .A_BM({48{1'b1}}),
         .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
         .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
+    `define DUT_CORE  protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1))
+    `define TWIN_CORE protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(0))
+    `define WE        {`MEMWE_W{mem_we}}
+    `define NO_IMAGE  48'd0
+`else
+    // ---------------- program memories: two IHP 256x48 SRAMs, as in src/project.v ----------------
+    // The core under test is the chip's own (src/protoemu_hcore.v: two blocks of 2 engines,
+    // prefetch, loop buffer). Both memories hold the same image, the host's default.
+    wire [15:0] prog_addr;
+    wire [95:0] sram_dout;
+    genvar gm;
+    generate for (gm = 0; gm < 2; gm = gm + 1) begin : mems
+        RM_IHPSG13_1P_256x48_c2_bm_bist sram (
+            .A_CLK(clk), .A_MEN(1'b1), .A_WEN(mem_we), .A_REN(~mem_we),
+            .A_ADDR(mem_we ? mem_waddr : prog_addr[gm*8 +: 8]), .A_DIN(mem_wdata), .A_DLY(1'b1),
+            .A_DOUT(sram_dout[gm*48 +: 48]), .A_BM({48{1'b1}}),
+            .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0),
+            .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(48'd0), .A_BIST_BM(48'd0));
+    end endgenerate
+    `define DUT_CORE  protoemu_hcore #(.DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1))
+    `define TWIN_CORE protoemu_hcore #(.DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(0))
+    `define WE        {2{mem_we}}
+    `define NO_IMAGE  96'd0
+`endif
 
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(1)) cl (
-        .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
+    `DUT_CORE cl (
+        .clk(clk), .rst_n(rst_n), .mem_we(`WE), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
         .prog_addr(prog_addr), .prog_data(sram_dout),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
         .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}), .usbcfg({NENG{usbc}}),
@@ -186,9 +215,9 @@ module tb_selfcheck;
     wire [NENG*2-1:0]  r_err_code;
     wire [NENG*16-1:0] r_err_tick;
     wire [NENG*3-1:0]  r_err_lane;
-    protoemu_cluster #(.NENG(NENG), .DEPTH(256), .AW(8), .FIFO_AW(4), .EXT_MEM(0)) twin (
-        .clk(clk), .rst_n(rst_n), .mem_we({`MEMWE_W{mem_we}}), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
-        .prog_addr(), .prog_data(48'd0),
+    `TWIN_CORE twin (
+        .clk(clk), .rst_n(rst_n), .mem_we(`WE), .mem_waddr(mem_waddr), .mem_wdata(mem_wdata),
+        .prog_addr(), .prog_data(`NO_IMAGE),
         .run(run ? run_mask : {NENG{1'b0}}), .role({role[3], role[2], role[1], role[0]}), .p0({p0e[3], p0e[2], p0e[1], p0e[0]}),
         .p1({p1e[3], p1e[2], p1e[1], p1e[0]}), .p2({NENG{16'd1}}), .wdt({NENG{wdt}}), .od({NENG{od}}), .inv({NENG{inv}}), .nrzi({{NL{1'b0}}, nrzi & {NL{nrzi_mon}}, nrzi, nrzi}), .usbcfg({NENG{usbc}}),
         .lsb_first(per_eng ? lse : {NENG{lsb}}), .errvec({ev[3], ev[2], ev[1], ev[0]}),
@@ -1087,7 +1116,7 @@ module tb_selfcheck;
         // unstuffing, CRC-16/USB); B and MON store PID and data and check the CRC on chip.
         for (m = 0; m < 4; m = m + 1) begin
             load("programs/usb_ls.mem", USB_LS_ROWS, USB_LS_OD, USB_LS_LSB, USB_LS_EV_A,
-                 USB_LS_EV_B, USB_LS_EV_M, 16'd25);
+                 USB_LS_EV_B, USB_LS_EV_M, 16'd30 - FL);
             nrzi = 4'b0011; inv = 4'b0010; usbc = 2'b11;
             usb_se1 = 0; usb_on = 1;
             ub = {$random(seed)} & 24'hFFFFFF;
@@ -1098,8 +1127,8 @@ module tb_selfcheck;
             run = 1;
             push(0, 8'h80); push(0, ub[7:0]); push(0, ub[15:8]); push(0, ub[23:16]);
             fork
-                ref_usb_ls_listen(25 + FL, ub[7:0], ub[23:8]);
-                repeat (80 * (25 + FL)) @(negedge clk);
+                ref_usb_ls_listen(30, ub[7:0], ub[23:8]);
+                repeat (80 * 30) @(negedge clk);
             join
             usb_on = 0;
             if (ul_bad != 0) begin
@@ -1118,7 +1147,7 @@ module tb_selfcheck;
         //     is caught in the stuff slot on lane dp. Engine 0 is a second listener.
         for (n = 0; n < 6; n = n + 1) begin
             load("programs/usb_ls.mem", USB_LS_ROWS, USB_LS_OD, USB_LS_LSB, USB_LS_EV_A,
-                 USB_LS_EV_B, USB_LS_EV_M, 16'd25);
+                 USB_LS_EV_B, USB_LS_EV_M, 16'd30 - FL);
             nrzi = 4'b0011; inv = 4'b0010; usbc = 2'b11;
             role[0] = 2'd2; ev[0] = USB_LS_EV_M;
             run = 1;
@@ -1421,8 +1450,8 @@ module tb_selfcheck;
 
         // ---- I2C register read (write-then-read, repeated START, controller ACK/NACK) at 400 kHz and 100 kHz ----
         for (n = 0; n < 4; n = n + 1) begin
-            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
-            if (n == 1) begin p0e[0] = 175; p0e[1] = 175; p0e[2] = 175; p1e[0] = 235; p1e[1] = 235; p1e[2] = 235; end
+            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd50 - FL);
+            if (n == 1) begin p0e[0] = 180 - FL; p0e[1] = 180 - FL; p0e[2] = 180 - FL; p1e[0] = 240 - FL; p1e[1] = 240 - FL; p1e[2] = 240 - FL; end
             scl_reset();
             if (n >= 2) begin P = 20 + ({$random(seed)} % 60); for (j = 0; j < 3; j = j + 1) begin p0e[j] = P; p1e[j] = P + ({$random(seed)} % 40); end end
             exp_q[0] = 8'hA0; exp_q[1] = (n == 0) ? 8'h10 : $random(seed); exp_q[2] = 8'hA1;
@@ -1447,9 +1476,9 @@ module tb_selfcheck;
         for (j = 0; j < 256; j = j + 1) rt_mem[j] = j * 7 + 3;
         for (n = 0; n < 2; n = n + 1) begin : rtread
             reg [7:0] rg;
-            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd50 - FL);
             role[1] = 2'd2;                                             // engine 1 only listens
-            if (n == 1) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 175; p1e[j] = 235; end end
+            if (n == 1) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 180 - FL; p1e[j] = 240 - FL; end end
             rt_reset(0); rt_addr = 7'h50;
             rg = 8'h3C + n * 40;
             push(0, 8'hA0); push(0, rg); push(0, 8'hA1);
@@ -1462,7 +1491,7 @@ module tb_selfcheck;
             rt_en = 0;
         end
         // wrong address: the device stays silent, the controller sees the missing ACK
-        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd50 - FL);
         role[1] = 2'd2; rt_reset(0); rt_addr = 7'h51;
         push(0, 8'hA0); push(0, 8'h00); push(0, 8'hA1);
         run = 1; repeat (3000) @(negedge clk);
@@ -1473,7 +1502,7 @@ module tb_selfcheck;
         // reference controller (testbench) reads from the engine target
         for (n = 0; n < 2; n = n + 1) begin : rcread
             reg [7:0] d0, d1; reg [2:0] ks;
-            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+            load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd50 - FL);
             role[0] = 2'd2;                                             // engine 0 only listens; the testbench is the controller
             exp_q[3] = $random(seed); exp_q[4] = $random(seed);
             push(1, exp_q[3]); push(1, exp_q[4]);
@@ -1493,11 +1522,11 @@ module tb_selfcheck;
         for (n = 0; n < 6; n = n + 1) begin : cs
             integer t0, t1;
             load("programs/i2c_read_cs.mem", I2C_READ_CS_ROWS, I2C_READ_CS_OD, I2C_READ_CS_LSB, I2C_READ_CS_EV_A,
-                 I2C_READ_CS_EV_B, I2C_READ_CS_EV_M, 16'd45);
+                 I2C_READ_CS_EV_B, I2C_READ_CS_EV_M, 16'd50 - FL);
             role[1] = 2'd2;
             rt_reset((n == 0) ? 0 : (n == 1) ? 120 : (n == 2) ? 300 + ({$random(seed)} % 300) : (n == 5) ? 300 : {$random(seed)} % 600);
             rt_addr = 7'h50;
-            if (n == 5) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 175; p1e[j] = 235; end end   // 100 kHz
+            if (n == 5) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 180 - FL; p1e[j] = 240 - FL; end end   // 100 kHz
             push(0, 8'hA0); push(0, 8'h05); push(0, 8'hA1);
             t0 = $time;
             run = 1;
@@ -1511,7 +1540,7 @@ module tb_selfcheck;
             rt_en = 0;
         end
         // control: the program without the wait can't follow a stretching device
-        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd50 - FL);
         role[1] = 2'd2; rt_reset(400); rt_addr = 7'h50;
         push(0, 8'hA0); push(0, 8'h05); push(0, 8'hA1);
         run = 1; repeat (40000) @(negedge clk);
@@ -1528,8 +1557,8 @@ module tb_selfcheck;
         for (n = 0; n < 4; n = n + 1) begin : ts
             integer c, d1, d2, bitc, lo_run, lo_max;
             load("programs/i2c_read_ts.mem", I2C_READ_TS_ROWS, I2C_READ_TS_OD, I2C_READ_TS_LSB, I2C_READ_TS_EV_A,
-                 I2C_READ_TS_EV_B, I2C_READ_TS_EV_M, 16'd45);
-            if (n == 2) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 175; p1e[j] = 235; end end
+                 I2C_READ_TS_EV_B, I2C_READ_TS_EV_M, 16'd50 - FL);
+            if (n == 2) begin for (j = 0; j < 3; j = j + 1) begin p0e[j] = 180 - FL; p1e[j] = 240 - FL; end end
             if (n == 3) begin P = 20 + ({$random(seed)} % 60); for (j = 0; j < 3; j = j + 1) begin p0e[j] = P; p1e[j] = P + ({$random(seed)} % 40); end end
             bitc = 2 * (p0e[0] + FL) + p1e[0] + FL + 20;
             d1 = 28 * bitc + ((n == 3) ? 500 + {$random(seed)} % 6000 : 3000);
@@ -1557,7 +1586,7 @@ module tb_selfcheck;
                      (n == 0) ? "data ready  " : (n == 1) ? "late, 400k " : (n == 2) ? "late, 100k " : "late, random", lo_max, c);
         end
         // control: plain i2c_read, where the target loads in a row the controller owns, can't stretch
-        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd45);
+        load("programs/i2c_read.mem", I2C_READ_ROWS, I2C_READ_OD, I2C_READ_LSB, I2C_READ_EV_A, I2C_READ_EV_B, I2C_READ_EV_M, 16'd50 - FL);
         push(0, 8'hA0); push(0, 8'h33); push(0, 8'hA1);
         run = 1; repeat (28 * 200 + 3000) @(negedge clk);
         push(1, 8'h5C); push(1, 8'hC5);

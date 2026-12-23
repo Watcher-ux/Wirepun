@@ -98,12 +98,12 @@ flowchart LR
 | The same 30 tests on the gate-level netlist after layout | 30 of 30 pass |
 | Formal proofs (SymbiYosys, 14 properties, 28 tasks) | 15 pass, and 13 that must fail do fail (they show the checks aren't empty) |
 | Each example program proved on the RTL | 21 of 22 pass, 1 still running (`usb_ls`) |
-| Four deliberately broken programs | each failed at the check it should, on the two earlier builds |
+| Four deliberately broken programs | each fails at the check it should |
 | Random programs against a model written from `ISA.md` | pins, halt and error flags equal on every cycle |
 | Layout, 8x4 tiles | 64.7% used, no setup or hold violations at 60 MHz, slow corner good for 79.8 MHz |
 | Tiny Tapeout precheck | pass |
 
-Results are from the GitHub runs of commit 1d9db76 (Dec 21, 2026). The per-program proofs take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs the same engine with a simpler memory setup (one shared memory, no prefetch), so it checks the engine's logic; the pin tests and the proofs run the final setup. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
+Results are from the GitHub runs of commit 1d9db76 (Dec 21, 2026). The per-program proofs take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
 
 ## Known limits
 

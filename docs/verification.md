@@ -5,11 +5,11 @@ Four layers, each checking something the others can't.
 | Layer | Runs on | Where |
 |---|---|---|
 | **Pin tests** (cocotb): the chip as the demo board sees it | the final chip, RTL and gate level | `test/test.py`, GitHub `test` and `gds` (`gl_test`) |
-| **Self-check** (pure Verilog): engines against independent reference devices | the same engine with one shared memory and no prefetch | `test/tb_selfcheck.v`, GitHub `test` |
+| **Self-check** (pure Verilog): engines against independent reference devices | the final core, then the same engine with one shared memory and no prefetch | `test/tb_selfcheck.v`, GitHub `test` |
 | **Proofs** (SymbiYosys): properties for any input | the final engine, core and top | `formal/`, GitHub `formal` |
 | **Per-program proofs**: each example program on the RTL | the final core | `formal/prove_program.py`, run by hand |
 
-The self-check's setup matters: its rows last P + 5 clocks, the final chip's last P + 1. It covers the engine's logic, not the final row timing. The other three layers cover that.
+The self-check runs on two setups so that no result depends on one memory layout: rows last P + 1 clocks on the final core, and P + 5 with one shared memory.
 
 ## What covers each feature
 
@@ -76,7 +76,7 @@ A program sets what it needs (bytes per side, periods, USB settings) in a `; pro
 
 `ps2_tx` is checked at P0 = 20 because at 4 to 6 the device sampled the host's bit before the host had changed it (found on an earlier build). Real PS/2 runs far slower than either.
 
-`cd formal && make bad-programs` runs four deliberately broken programs. On the two earlier builds each failed at the check it should : a stray drive on an undeclared lane, 7 data bits instead of 8, a receiver that stores after every bit, and a receiver that waits for an edge that never comes.
+`cd formal && make bad-programs` runs four deliberately broken programs. Each fails at the check it should: a stray drive on an undeclared lane, 7 data bits instead of 8, a receiver that stores after every bit, and a receiver that waits for an edge that never comes.
 
 ## Bugs the checks found
 

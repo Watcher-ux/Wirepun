@@ -353,7 +353,7 @@ def main():
         paths += sorted(glob.glob(os.path.join(ROOT, "asm", "programs", "*.pasm")))
     if not paths:
         ap.error("give a program, or --all")
-    bad = good = 0
+    bad = missed = 0
     for p in paths:
         info = analyse(p)
         st = info["settings"]
@@ -367,7 +367,9 @@ def main():
         res, why, _ = run(d, jobs=a.j)
         v = verdict(res)
         bad += v != "PASS"
-        good += v == "PASS"
+        # a bad program is caught only if a check really failed; a tool error proves nothing
+        caught = "ERROR" not in res.values() and "FAIL" in (res["free"], res["pair"])
+        missed += not caught
         print("%-14s %s  free %s, pair %s, reach %s (must FAIL); A sends %d, B sends %d; checks %d + %d stored bytes" % (
             info["name"], v, res["free"], res["pair"], res["reach"], meta["na"], meta["nb"],
             meta["exp_b"], meta["exp_a"]))
@@ -375,8 +377,9 @@ def main():
             print("    " + why.strip().replace("\n", "\n    "))
         sys.stdout.flush()
     if a.expect_fail:
-        print("every program failed, as it must" if not good else "%d program(s) passed that must fail" % good)
-        sys.exit(1 if good else 0)
+        print("every program failed, as it must" if not missed else
+              "%d program(s) were not shown to fail (passed, or a tool error)" % missed)
+        sys.exit(1 if missed else 0)
     sys.exit(1 if bad else 0)
 
 

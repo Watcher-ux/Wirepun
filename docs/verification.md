@@ -41,13 +41,11 @@ PINS is `test/test.py`, PINS2 is `test/test_fit.py`, SELF is `make selfcheck`, P
 
 ## Results
 
-GitHub, commit 2664ffa, Dec 23, 2026. It has the same chip code as this version. The two one-wire pin tests and P15 were added after it.
+GitHub, commit 04d437d, Dec 23, 2026. Only documents changed after it.
 
-* `test`: self-check passes, 32 of 32 pin tests pass.
-* `gds`: layout done, 64.9% used, LVS clean, routing DRC clean, no antenna violations, no setup or hold violations at 60 MHz, slow corner good for 75.8 MHz; precheck passes; 32 of 32 pin tests pass on the gate-level netlist.
-* `formal`: 28 tasks. 15 must pass and do. 13 must fail and do: they show that a transfer really finishes inside the check, or that a tie between two guesses is possible.
-
-Run by hand on this version: 34 of 34 pin tests, the self-check on both setups, and the nine P15 tasks (3 pass, 6 fail as they must).
+* `test`: self-check passes on both setups, 34 of 34 pin tests pass.
+* `gds`: layout done, 64.9% used, LVS clean, routing DRC clean, no antenna violations, no setup or hold violations at 60 MHz, slow corner good for 75.8 MHz; precheck passes; 34 of 34 pin tests pass on the gate-level netlist.
+* `formal`: 37 tasks. 18 must pass and do. 19 must fail and do: they show that a transfer really finishes inside the check, that a tie between two guesses is possible, or that a wrong talker speed is caught.
 
 Warnings that remain in the layout: max-slew and max-capacitance violations. The power-grid warnings before the SRAM hookup step are expected, because the flow checks the grid before that step connects the macros.
 
@@ -59,11 +57,11 @@ Warnings that remain in the layout: max-slew and max-capacitance violations. The
 * **pair:** A and B share a pulled-up bus with MON listening, and the host sends bytes of any value. No engine raises an error, B stores exactly A's bytes in order and A exactly B's, and every transfer has ended by a set cycle.
 * **reach:** must fail, which shows the transfer really completes inside the check.
 
-**The full-packet check.** For `usb_ls` and `usb_token` the solver takes hours to days, so their pair check on the fixed chip ran a different way: the same harness, with the same assertions and the same number of clocks, was simulated for all 16,777,216 packets (3 free bytes). Registers without a reset value are carried as unknown, and an assertion that might be broken counts as broken. The simulator is a short program written for this, not a standard tool. What backs it: with a deadline that is too short, a lane set up wrong or a program row wiped, it reports failures, and on 512 packets its failures match Icarus Verilog's. Neither way shows that the CRC check itself runs; the pin tests with damaged packets do.
+**The full-packet check.** For `usb_ls` and `usb_token` the solver takes hours to days, so their pair check ran a different way: the same harness, with the same assertions and the same number of clocks, was simulated for all 16,777,216 packets (3 free bytes). Registers without a reset value are carried as unknown, and an assertion that might be broken counts as broken. The simulator is a short program written for this, not a standard tool. What backs it: with a deadline that is too short, a lane set up wrong or a program row wiped, it reports failures, and on 512 packets its failures match Icarus Verilog's. Neither way shows that the CRC check itself runs; the pin tests with damaged packets do.
 
 A program sets what it needs (bytes per side, periods, USB settings) in a `; prove: ...` comment. The checks are bounded, one transfer at short bit times. A bit lasts P0 + 1 clocks.
 
-The results below are from the version before the two bug fixes (commit 1d9db76). The rerun on the fixed chip is not complete yet; `usb_ls` and `usb_token` have passed their pair check on it.
+All 22 programs pass on the chip with both bug fixes (run on commit 2664ffa, Dec 23, 2026, same chip code and program rows). Each of them passes free and pair, and fails reach as it must. The solver (SymbiYosys) did everything except the pair check of `usb_ls` and `usb_token`.
 
 | Programs | Roles | Host bytes (A, B) | P0 | Result |
 |---|---|---|---|---|
@@ -78,7 +76,7 @@ The results below are from the version before the two bug fixes (commit 1d9db76)
 | ps2_rx | A, B, MON | 1, 0 | 4-5 | pass |
 | ps2_tx | A, B, MON | 1, 0 | 20 | pass |
 | usb_nrzi | A, B, MON | 3, 0 | 4 | pass |
-| usb_token | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | pass |
+| usb_token | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | pass, pair by the full-packet check |
 | usb_ls | A, B, MON | 4, 0 (first byte fixed, the sync) | 4 | pass, pair by the full-packet check |
 
 `ps2_tx` is checked at P0 = 20 because at 4 to 6 the device sampled the host's bit before the host had changed it (found on an earlier build). Real PS/2 runs far slower than either.

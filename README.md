@@ -122,9 +122,9 @@ flowchart LR
 | What | Result |
 |---|---|
 | Tests through the pins (cocotb), on the RTL | 34 of 34 pass |
-| The same tests on the gate-level netlist after layout | 32 of 32 pass. The two one-wire tests were added after that run |
+| The same tests on the gate-level netlist after layout | 34 of 34 pass |
 | Formal proofs (SymbiYosys, 15 properties, 37 tasks) | 18 pass, and 19 that must fail do fail (they show the checks aren't empty) |
-| Each of the 22 example programs checked on the RTL, for every byte value | All 22 passed before the two bug fixes below: 21 by a solver (SymbiYosys), and `usb_ls` by running all 16.7 million packets through a small simulator written for this. The rerun on the fixed chip is not complete yet |
+| Each of the 22 example programs checked on the RTL, for every byte value | 22 of 22 pass. The check that both ends agree: 20 programs by a solver (SymbiYosys), `usb_ls` and `usb_token` by running all 16.7 million packets through a small simulator written for this |
 | Two messages on one wire, 33 pairs of programs | 20 proved on the RTL for every byte value, all 33 read correctly by sigrok |
 | Four deliberately broken programs | each fails at the check it should |
 | Random programs against a second model of the engine, written from `ISA.md` (run by hand, the model is not in this repo) | 15,000 of 15,000 match on every clock, and so do the 22 examples |
@@ -133,7 +133,7 @@ flowchart LR
 
 The second model found two bugs in the CRC logic after the tests and the formal proofs had passed. Both are fixed, with a test for each ([docs/verification.md](docs/verification.md#bugs-the-checks-found)).
 
-The gate-level, layout and precheck results are from the GitHub runs of commit 2664ffa (Dec 23, 2026), which has the same chip code. The badges at the top show the latest runs. The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
+The test, proof, layout and precheck results are from the GitHub runs of commit 04d437d (Dec 23, 2026), which has the same chip, tests and proofs. The badges at the top show the latest runs. The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
 
 ## Known limits
 

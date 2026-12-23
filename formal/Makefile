@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Formal proofs (SymbiYosys). Needs sby, yosys, yices, bitwuzla and abc,
 # e.g. from the OSS CAD Suite. `make` runs all of them; each prints PASS or FAIL.
-PROOFS = engine cluster top roundtrip spi i2c interposer identify
+PROOFS = engine cluster top roundtrip spi i2c interposer identify onewire
 
-all: uart-check identify-check $(PROOFS)
+all: uart-check identify-check onewire-check $(PROOFS)
 
 $(PROOFS):
 	sby -f $@.sby
@@ -28,4 +28,8 @@ bad-programs:
 identify-check:
 	@python3 gen_identify_mem.py --check
 
-.PHONY: all uart-check identify-check programs bad-programs $(PROOFS)
+# the onewire proofs are what fit/prove.py writes from the example programs (P15): keep them in step
+onewire-check:
+	@python3 ../fit/prove.py --formal --check
+
+.PHONY: all uart-check identify-check onewire-check programs bad-programs $(PROOFS)

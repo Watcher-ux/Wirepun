@@ -1,0 +1,15 @@
+One time slot is 52 clocks (0.87 us at 60 MHz). Wires: cs, line, miso, sck = uio[0] to uio[3], pulled up, never driven high.
+Program memory 0 holds engines 0 and 1, memory 1 holds 2 and 3.
+
+engine 0  uart_full talker       role A  row   0 (7 rows)  P0=51 P1=207 P2=311  error row 0  lsb first  open drain on all wires
+engine 1  uart_full listener     role B  row   7 (4 rows)  P0=519 P1=4 P2=4  error row 7  lsb first  open drain on all wires
+engine 2  spi_mode0 talker       role A  row   0 (13 rows)  P0=51 P1=311 P2=363  error row 0  msb first  open drain on all wires
+engine 3  spi_mode0 listener     role B  row  13 (8 rows)  P0=4 P1=4 P2=4  error row 13  msb first  open drain on all wires
+
+Each round, in this order (the last one starts it):
+  1 byte to engine 3
+  1 byte to engine 0
+  1 byte to engine 2
+A round takes 5252 clocks (87.5 us).
+uart_full: 520 clocks for its shortest row, 115385 a second at 60 MHz.
+Compare with the data sheet of the device (--hold makes these longer): cs, shortest low 71.07 us; sck, shortest low 6.93 us, shortest high 1.73 us.

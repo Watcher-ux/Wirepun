@@ -1,0 +1,14 @@
+One time slot is 26 clocks (0.43 us at 60 MHz). Wires: line, scl = uio[0] to uio[1], pulled up, never driven high.
+Program memory 0 holds engines 0 and 1, memory 1 holds 2 and 3.
+
+engine 0  uart_full talker       role A  row   0 (20 rows)  P0=25 P1=207 P2=311  error row 0  lsb first  open drain on all wires
+engine 1  uart_full listener     role B  row  20 (4 rows)  P0=519 P1=4 P2=4  error row 20  lsb first  open drain on all wires
+engine 2  i2c_write talker       role A  row   0 (58 rows)  P0=25 P1=51 P2=233  error row 0  msb first  open drain on all wires
+engine 3  i2c_write listener     role B  row  58 (21 rows)  P0=4 P1=4 P2=4  error row 77  msb first  open drain on all wires
+
+Each round, in this order (the last one starts it):
+  2 bytes to engine 2
+  2 bytes to engine 0
+A round takes 10452 clocks (174.2 us).
+uart_full: 520 clocks for its shortest row, 115385 a second at 60 MHz.
+Compare with the data sheet of the device (--hold makes these longer): scl, shortest low 1.73 us, shortest high 0.87 us.

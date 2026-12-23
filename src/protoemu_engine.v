@@ -312,8 +312,9 @@ module protoemu_engine #(
                     if (r_soft) soft_mm = 1'b1;
                     else begin hard_mm = 1'b1; mm_lane = i[2:0]; end
                 end
-        // DAT captures: the model processes lanes 0..3 in order, last one wins
-        for (i = 0; i < 4; i = i + 1) begin
+        // DAT captures: with two D lanes of one party (a USB pair) the lowest one is kept,
+        // the same lane the CRC and the stuffing count use (fd), so the CRC covers what is stored
+        for (i = 3; i >= 0; i = i - 1) begin
             if (op_of(row, i) == DAT && r_shift && !r_par && !stf && !me(role, own_of(row, i)) && !hard_mm) begin
                 if (own_of(row, i) == 1'b0) begin cap_a_v = 1'b1; cap_a = dcur[i]; end
                 else begin cap_b_v = 1'b1; cap_b = dcur[i]; end
@@ -365,8 +366,10 @@ module protoemu_engine #(
     wire [7:0] push_val = (st_do && st_p) ? sr_b_sh : sr_a_sh;
 
     // USB helpers: the row's data bit (sent by us, or observed at the sample), stuffing
-    // count and CRC at row end
-    wire rbit = me(role, own_of(row, fd)) ? (own_of(row, fd) ? dbit_b : dbit_a) : obit;
+    // count and CRC at row end. A sample on the row's last clock (obs=half, or right after
+    // an edge) isn't in obit yet, so take it directly, as inbit_*_eff does for the store.
+    wire obit_eff = do_sample ? dcur[fd] : obit;
+    wire rbit = me(role, own_of(row, fd)) ? (own_of(row, fd) ? dbit_b : dbit_a) : obit_eff;
     wire brow = fd_v && !stf && !r_par && (r_shift || r_crcout);
     wire [2:0] ones_nx = stf ? 3'd0 :
                          (brow && nz[fd]) ? (rbit ? ((ones == 3'd7) ? ones : ones + 3'd1) : 3'd0) :

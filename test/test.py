@@ -1497,6 +1497,87 @@ async def test_usb_ls_receiver_checks_crc_and_stuffing(dut):
                 await h.pop(1, 1)
 
 
+@cocotb.test()
+async def test_usb_ls_noise_on_one_wire(dut):
+    """Noise flips one wire of the USB pair for one bit. The stored byte and the CRC must come
+    from the same wire: a packet counted as good holds the bytes that were sent, and noise on
+    dp, the wire that is stored, is caught. (Before Dec 23 the byte came from dm and the CRC
+    from dp: noise on dm alone stored 0x1E for 0x12 in a packet with no error.)"""
+    h = await setup(dut)
+    prog = load("usb_ls.pasm", 0)
+    await h.write_rows(0, prog.rows)
+    bit = 30
+    pid, data = 0xC3, [0x12, 0x34]
+    line = _usb_ls_line(pid, data) + ["J"] * 4
+    level = {"J": (1, 0), "K": (0, 1), "SE0": (0, 0)}
+    for wire, k in [(None, 0)] + [(w, k) for w in (0, 1) for k in (18, 21, 30)]:
+        await h.run(1, 0)
+        h.ui = (h.ui & ~0x30) | 0x10             # idle J
+        dut.ui_in.value = h.ui
+        await _usb_engine(h, 1, "B", 2, p0=bit - FL)
+        await h.run(1, 1)
+        await ClockCycles(dut.clk, 100)
+        for n, s in enumerate(line):
+            pair = list(level[s])
+            for noise, clocks in ((0, 7), (1, 16), (0, bit - 23)):     # around mid-bit
+                p = list(pair)
+                if noise and n == k and wire is not None:
+                    p[wire] ^= 1
+                h.ui = (h.ui & ~0x30) | (p[0] << 4) | (p[1] << 5)
+                dut.ui_in.value = h.ui
+                await ClockCycles(dut.clk, clocks)
+        await ClockCycles(dut.clk, 100)
+        st = await h.status(1)
+        name = "%s, bit %d" % ({None: "clean", 0: "noise on dp", 1: "noise on dm"}[wire], k)
+        got = []
+        while not (await h.status(1))["rx_empty"]:
+            got += await h.pop(1, 1)
+        if wire is None:
+            assert st["valid"] == 1 and st["err_count"] == 0, (name, st)
+        if wire == 0:
+            assert st["valid"] == 0 and st["err_count"] >= 1, (name, st, got)
+        if st["valid"]:
+            assert got == [pid] + data, (name, st, [hex(b) for b in got])
+
+
+# A clocked byte with a CRC16. The listener samples on the last clock of its row.
+CLOCKED_CRC = """
+.lanes clk dat
+.bitorder msb
+.errvec idle
+idle: clk=0@A ld.A ldc c0,8 crcclr t=P0
+      ldc c1,16
+bit:  clk=1@A dat=D@A shift crc sync=clk:rise OBS t=P0 nowdt
+      clk=0@A sync=clk:fall t=P0 jnz c0,bit
+crc:  clk=1@A dat=D@A crcout sync=clk:rise OBS t=P0
+      clk=0@A sync=clk:fall t=P0 jnz c1,crc
+      crcchk frame st.A obs=full t=P0 jmp idle
+"""
+
+
+@cocotb.test()
+async def test_crc_when_the_sample_is_the_last_clock(dut):
+    """A listener row can sample on its last clock: obs=half, or right after an edge (the
+    default). The CRC must take that bit, not the one from the row before, so clean bytes
+    pass the check on chip. (Before Dec 23 the CRC ran one bit late on such rows, and every
+    clean byte was reported as damaged.)"""
+    h = await setup(dut)
+    data = [0xA6, 0x01, 0xFF]
+    for obs in ("obs=half", "obs=edge"):
+        prog = pasm.assemble(CLOCKED_CRC.replace("OBS", obs))
+        await h.write_regs(0x7E, [0])
+        await h.write_rows(0, prog.rows)
+        for eng, role in ((1, "B"), (0, "A")):
+            await config_program(h, eng, prog, 0, role, 8, pmode=3)
+            await h.write_regs(0x20 * eng + 15, [0x20])       # CRC16
+        await h.push(0, data)
+        await h.write_regs(0x7E, [0b0011])
+        await ClockCycles(dut.clk, len(data) * 60 * (8 + FL) + 200)
+        st = await h.status(1)
+        assert st["err_count"] == 0 and st["valid"] == len(data), (obs, st)
+        assert await h.pop(1, len(data)) == data, obs
+
+
 # ---------------- gate-level coverage for programs tested only in the selfcheck (Dec 20) ----------------
 
 def _usb_crc5(bits):

@@ -7,7 +7,7 @@
     python3 formal/prove_program.py asm/programs/uart.pasm --dry    # write files, run nothing
 
 For a program it assembles the source (asm/pasm.py), writes the rows as a memory image and
-a harness on the chip's own 4-engine core (hybrid branch: src/protoemu_hcore.v, two
+a harness on the chip's own 4-engine core (src/protoemu_hcore.v, two
 blocks of 2 engines, one program image each, fixed fetch turns of 2), and runs three bounded model checks (sby, abc bmc3):
 
   free   Each running engine (role A, role B, a MON listener) gets its own free pins and
@@ -57,7 +57,7 @@ import pasm  # noqa: E402
 import isa  # noqa: E402
 
 OUT = os.path.join(HERE, "programs")
-FL = 1                       # fast branch: prefetch, FETCH is 1 cycle (a row lasts max(P, need) + 1)
+FL = 1                       # prefetch: FETCH is 1 cycle (a row lasts max(P, need) + 1)
 
 
 def field(w, name):

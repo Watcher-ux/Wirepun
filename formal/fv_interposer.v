@@ -1,4 +1,4 @@
-// P12 interposer round trip (formal/interposer.sby): idea 3 end to end on the hybrid's
+// P12 interposer round trip (formal/interposer.sby): listener, bridge, edit rule and talker end to end on the
 // 4-engine core (src/protoemu_hcore.v: two blocks of 2 engines, one image each, fixed
 // turns of 2, FL = 3), all engines running the one asm/programs/uart.pasm image. Engine 0
 // talks (A) and engine 1 listens (B) on line 1; the bridge (bit 1) moves engine 1's byte
@@ -31,7 +31,7 @@ module fv_interposer (input wire clk);
 `endif
     wire [NENG-1:0] tx_wr = (step == 1) ? SRC : 4'b0000;
 
-    // hybrid: two blocks, one image each (both hold the same rows here)
+    // two blocks, one image each (both hold the same rows here)
     wire [15:0] prog_addr;
     reg [95:0] prog_data = 0;
     always @(posedge clk) prog_data <= {rom[prog_addr[15:8]], rom[prog_addr[7:0]]};

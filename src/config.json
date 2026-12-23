@@ -16,7 +16,7 @@
   "PL_TARGET_DENSITY_PCT": 60,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
-  "//": "The value is in nanoseconds, so 20ns == 50MHz. lab-b runs at the board's 60 MHz (16.667 ns).",
+  "//": "The value is in nanoseconds, so 20ns == 50MHz. This design runs at the board's 60 MHz (16.667 ns).",
   "CLOCK_PERIOD": 16.667,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
@@ -36,13 +36,13 @@
   "//": "Insert the Project.ExtendPowerStripes step (librelane_plugin_sram_pdn.py) after the PDN generator.",
   "//": "SramClassic (librelane_plugin_sram_lef.py, from Ken Pettit's PRISM) is Classic with the SRAM LEF's Metal4",
   "//": "obstruction band between VDD! and VDDARRAY! trimmed (no metal there in the GDS): without it the IR-drop",
-  "//": "step reports every stripe across the band as a short (PSM-0043 / PSM-0069), as the Dec 17 first runs did.",
+  "//": "step reports every stripe across the band as a short (PSM-0043 / PSM-0069).",
   "meta": {
     "flow": "SramClassic",
     "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
   },
 
-  "//": "lab-b 8-engine test branch: two 256x48 SRAMs, sram0 shared by engines 0-3 and sram1 by engines 4-7 (fixed turns each).",
+  "//": "Two 256x48 SRAMs: sram0 for engines 0-1, sram1 for engines 2-3 (fixed turns each).",
   "//": "sram1 sits 56 x 11.24 = 14 x 44.96 um to the right of sram0, so its power columns line up with the stripes too.",
   "//": "Macro views straight from the PDK (sg13cmos5l_sram is a link to sg13g2_sram).",
   "//": "The instance sits at the bottom left, flipped (FS) so that its pins (on its bottom edge) face up",

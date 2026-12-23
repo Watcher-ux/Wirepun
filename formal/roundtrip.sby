@@ -1,4 +1,4 @@
-# P1 round trip: UART talker -> listener on the hybrid 4-engine core (two blocks, FL = 3)
+# P1 round trip: UART talker -> listener on the 4-engine core (two blocks, FL = 3)
 [tasks]
 bmc
 reach

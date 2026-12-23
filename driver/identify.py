@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: © 2026 Ansh Choubey
 # SPDX-License-Identifier: Apache-2.0
-"""Identify an unknown signal on the sniff pads (idea 2, "several listeners at once").
+"""Identify an unknown signal on the sniff pads (several listeners at once).
 
 Wire the unknown lines to ui_in[4..7] (pads 0-3 here). identify() then:
 
@@ -31,7 +31,7 @@ proves that the listener of the true protocol never logs an error, so if the tru
 is among those identify runs and sees a frame, any other guess that is also clean ties
 with it or explains fewer pads, and a tie is reported as ambiguous. Scope: one protocol
 on the pads, listeners start while its lines are idle, and the probe saw one bit time
-(UART) or the clock (SPI, I2C); README.md (Identify an unknown signal) has the full statement.
+(UART) or the clock (SPI, I2C); docs/driver.md (Never confidently wrong) has the full statement.
 
 Same rules as protoemu.py: plain Python that MicroPython runs unchanged. The chip does
 the listening and checking; this file only picks guesses and reads counters.
@@ -121,7 +121,7 @@ def _guesses(act, gaps):
         if o in act and (o + 1) & 3 in act:
             g.append(("i2c", o))
     for k in act:
-        if gaps[k] is not None and gaps[k] - FL >= 5:   # fast branch: a branch row is P + 1 only from P = 5
+        if gaps[k] is not None and gaps[k] - FL >= 5:   # a branch row is P + 1 only from P = 5
             g.append(("uart", k))
             g.append(("uart_8e1", k))
     return g

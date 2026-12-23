@@ -24,9 +24,9 @@ Not covered: the USB helpers (ISA.md 3b: row bits 41-45, register 15 bits 4-5); 
 programs leave them 0, and test_usb_ls_* check them against an independent encoder.
 """
 
-FL = 3                       # section 5b: engines per SRAM + 1 (hybrid: 2 + 1)
+FL = 3                       # section 6: engines per SRAM + 1
 NBW = FL - 1                 # cycles an address is held before the memory shows its row
-LB = 4                       # fast test branch: loop buffer rows per engine
+LB = 4                       # loop buffer rows per engine
 
 ASSUMED = (
     "lane op '-' keeps the lane as it was (driving the same value, or released)",
@@ -90,7 +90,7 @@ class Engine:
         self.errvec = errvec
         self.halted = False
         self.stalled = False
-        # fetch state (ISA.md section 4, fetch with prefetch, fast test branch)
+        # fetch state (ISA.md section 4, row timing)
         self.f_ma, self.f_stab, self.f_age = entry, 0, 0
         self.f_bs = self.f_bt = None
         self.f_rv, self.f_rpc, self.f_row = False, 0, 0

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: © 2026 Ansh Choubey
 # SPDX-License-Identifier: Apache-2.0
-"""UART with protoemu lab-b from the demo board's RP2350.
+"""UART with protoemu from the demo board's RP2350.
 
 Copy driver/protoemu.py, driver/programs.py and this file to the board, then run
 uart_demo.main() in the REPL. Two demos, both using the one uart.pasm image:
@@ -16,7 +16,7 @@ uart_pins(): a real UART on the uio pads, e.g. to a USB-serial adapter.
   The chip's RX FIFO holds 16 bytes and read_all() empties it in two SPI transfers, so a
   burst of up to 16 bytes arrives safely at any baud; for a long, continuous stream the
   limit is the host. main() uses the PIO host path (PIOPins) and 115200 on the pins, or
-  9600 if it has to bit-bang (estimates in the README; not measured on a board yet).
+  9600 if it has to bit-bang (estimates in docs/driver.md; not measured on a board yet).
 
 Both functions take the clock the chip runs at, and a sleep_us function, so the same
 code runs in the cocotb testbench (test/test.py) and on the board.
@@ -83,7 +83,7 @@ def main(clock_hz=50000000, baud=115200, pin_baud=None, fast=True):
     """On the demo board (TT SDK MicroPython). Untested on real hardware so far.
     fast=True drives the host SPI with a PIO state machine (PIOPins) and falls back to
     bit-banging (TTPins) if that can't start; pin_baud defaults to 115200 with PIO and
-    9600 when bit-banging (see README: estimated sustained rates)."""
+    9600 when bit-banging (see docs/driver.md: estimated sustained rates)."""
     import time
     from ttboard.demoboard import DemoBoard
     from protoemu import TTPins, PIOPins

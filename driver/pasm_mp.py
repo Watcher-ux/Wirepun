@@ -9,7 +9,7 @@ asm/programs. Written for MicroPython: no re, no dataclasses, no typing.
     import pasm_mp, protoemu
     prog = pasm_mp.assemble_file("uart.pasm")      # or pasm_mp.assemble(text)
     pe.load(prog, 0)                               # the driver's normal load()
-    pe.setup_engine(0, prog, 0, "A", 516)
+    pe.setup_engine(0, prog, 0, "A", 520)
 
 assemble() returns the same dict as an entry of programs.PROGRAMS (rows, od, lsb,
 errvec, role_errvec, lanes, periods), so everything in the driver takes it unchanged.

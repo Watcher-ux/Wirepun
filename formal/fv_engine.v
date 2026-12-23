@@ -1,7 +1,7 @@
-// Formal harness for one lab-b engine (SymbiYosys, formal/engine.sby).
+// Formal harness for one engine (SymbiYosys, formal/engine.sby).
 // Any program: mem_dout is a free value every cycle. Host registers are free
 // constants (the register map writes them while the engine is stopped); run and
-// the FIFO ports are free every cycle. FL = 3, as with the hybrid's 2-engine blocks.
+// the FIFO ports are free every cycle. FL = 3, as in the chip's 2-engine blocks.
 `default_nettype none
 module fv_engine (input wire clk);
     (* anyseq *)   wire        rst_n, run, tx_wr, rx_rd;

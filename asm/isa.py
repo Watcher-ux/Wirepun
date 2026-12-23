@@ -17,7 +17,7 @@ ROLE_NAMES = {"A": A, "B": B, "M": MON, "MON": MON}
 E_NONE, E_RISE, E_FALL, E_ANY = 0, 1, 2, 3
 # observer timing modes
 O_EDGE, O_FULL, O_HALF, O_TRACK = 0, 1, 2, 3
-# O_TRACK (lab-b, strategy N14): like O_FULL, but the observer never waits for
+# O_TRACK : like O_FULL, but the observer never waits for
 # sync_edge; instead every matching edge on sync_lane during EXEC re-centres
 # the row: before the sample instant it restarts the row count, after it the
 # row ends at once. One bit = one row, so this tracks the talker's bit clock.
@@ -25,7 +25,7 @@ O_EDGE, O_FULL, O_HALF, O_TRACK = 0, 1, 2, 3
 F_NONE, F_LD_A, F_LD_B, F_ST_A, F_ST_B = 0, 1, 2, 3, 4
 # control ops
 K_NEXT, K_JMP, K_JNZ0, K_JNZ1, K_LDC0, K_LDC1, K_JF, K_JNF, K_HALT = range(9)
-# parity rows (lab-b): every D lane in the row carries the parity bit of the bits
+# parity rows : every D lane in the row carries the parity bit of the bits
 # shifted through its party's register since the last clear; observers check it
 K_PARO, K_PARE = 9, 10
 
@@ -49,7 +49,7 @@ FIELDS = [  # name, lsb, width
     ("target", 31, 8),
     ("nowdt", 39, 1),     # SYNC wait in this row never times out (frame start)
     ("rb", 40, 1),        # readback: at the sample instant also check the lanes this engine drives
-    # USB helpers (Dec 20): CRC5/CRC16 (width from engine register 15 bit 5) and an extra store
+    # USB helpers : CRC5/CRC16 (width from engine register 15 bit 5) and an extra store
     ("crc", 41, 1),       # this row's data bit also goes through the CRC
     ("crcout", 42, 1),    # D lanes carry the CRC, MSB first, inverted; listeners feed it through the CRC
     ("crcclr", 43, 1),    # CRC = all ones at row end

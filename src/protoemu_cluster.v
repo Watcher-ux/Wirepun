@@ -1,12 +1,12 @@
-// lab-b: NENG engines sharing ONE program memory with fixed turns.
+//
+// NENG engines sharing ONE program memory with fixed turns.
 // Every cycle the memory serves one engine (turn = cycle mod NENG) and
 // registers the row into that engine's read register. An engine samples its
 // read register FL = NENG + 1 cycles after its fetch starts, which always
 // covers one full round of turns, so row timing never depends on what the
 // other engines do (cycle-exact round trips stay possible).
 // EXT_MEM = 0: the image is flip-flops in here (reference model, and the
-//   testbench's lockstep twin). EXT_MEM = 1 (plan step B5/D1, phase 2 "one shared
-//   program copy with fixed turns"): the image is ONE IHP RM_IHPSG13_1P_256x48
+//   testbench's lockstep twin). EXT_MEM = 1: the image is ONE IHP RM_IHPSG13_1P_256x48
 //   SRAM in the top. This module puts the address of the engine whose turn it is
 //   on prog_addr; the SRAM latches that row at the same edge as the flop version's
 //   read register, and its output holds it for one cycle. hold[e] keeps it after
@@ -21,7 +21,7 @@ module protoemu_cluster #(
     parameter AW      = 6,           // log2(DEPTH)
     parameter FIFO_AW = 2,
     parameter EXT_MEM = 0,           // 1 = shared image outside (one SRAM macro)
-    parameter PF      = 0,           // 1 = engines prefetch their next rows (fast test branch)
+    parameter PF      = 0,           // 1 = engines prefetch their next rows
     parameter LB      = 0            // loop buffer rows per engine (0 = none)
 ) (
     input  wire                 clk,
@@ -38,18 +38,18 @@ module protoemu_cluster #(
     input  wire [NENG*2-1:0]    role,
     input  wire [NENG*16-1:0]   p0, p1, p2, wdt,
     input  wire [NENG*4-1:0]    od,
-    input  wire [NENG*4-1:0]    inv,         // N15 lane polarity (push-pull lanes)
-    input  wire [NENG*4-1:0]    nrzi,        // N16 NRZI data lanes (push-pull lanes)
+    input  wire [NENG*4-1:0]    inv,         // lane polarity (push-pull lanes)
+    input  wire [NENG*4-1:0]    nrzi,        // NRZI data lanes (push-pull lanes)
     input  wire [NENG*2-1:0]    usbcfg,      // USB helpers per engine: {CRC16, bit stuffing}
     input  wire [NENG-1:0]      lsb_first,
     input  wire [NENG*8-1:0]    errvec, entry,
     // lanes
     input  wire [NENG*4-1:0]    lane_in,
     output wire [NENG*4-1:0]    lane_val, lane_oe,
-    // N17 bridge (ported from lab-c): bridge[e] moves engine e's RX bytes into the TX
+    // Bridge: bridge[e] moves engine e's RX bytes into the TX
     // FIFO of engine (e+1) mod NENG, with no host in the loop
     input  wire [NENG-1:0]      bridge,
-    // Interposer edit rule (idea 3): while edit_en, a bridged byte d with
+    // Interposer edit rule: while edit_en, a bridged byte d with
     // (d & edit_k) == (edit_m & edit_k) is replaced by edit_r on its way through.
     input  wire                 edit_en,
     input  wire [7:0]           edit_m, edit_k, edit_r,
@@ -110,7 +110,7 @@ module protoemu_cluster #(
         wire _unused = &{1'b0, prog_data};
     end endgenerate
 
-    // N17 bridge: one byte per cycle from engine e's RX FIFO to the next engine's
+    // Bridge: one byte per cycle from engine e's RX FIFO to the next engine's
     // TX FIFO when the source has a byte and the sink has room. Host accesses to
     // either FIFO take the cycle (the bridge waits), so nothing is lost or doubled.
     wire [NENG-1:0]   fwd, tx_wr_e, rx_rd_e;

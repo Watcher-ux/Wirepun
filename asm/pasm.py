@@ -10,7 +10,7 @@ Row items:    shift | soft | frame | nowdt (frame-start wait, no watchdog)
               by=A|B                         timing owner (default A)
               t=P0|P1|P2|1                   period select (default 1)
               obs=edge|full|half|track       observer timing (default edge); track = re-centre
-                                             on every sync= edge (N14), never waits
+                                             on every sync= edge, never waits
               ld.A ld.B st.A st.B            FIFO
 Control:      jmp L | jnz c0,L | jnz c1,L | ldc c0,N | ldc c1,N | jf L | jnf L | halt
               parodd | pareven   (D lanes carry the odd/even parity bit; no shift)

@@ -1,8 +1,7 @@
 /*
- * protoemu lab-b, hybrid test branch: 4 engines in two blocks of 2, each block sharing
- * its own program image (one SRAM per block, fixed turns of 2, FL = 3), edge tracking,
- * NRZI lanes, the engine-to-engine bridge with an edit rule (interposer) and an
- * edge-timing probe.
+ * protoemu, chip top: 4 engines in two blocks of 2, each block with its own program image
+ * (one SRAM per block, fixed turns of 2, prefetch), edge tracking, NRZI lanes, the
+ * engine-to-engine bridge with an edit rule (interposer) and an edge-timing probe.
  * Copyright (c) 2026 Ansh Choubey
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -30,7 +29,7 @@
  *   8 lsb_first, 9 errvec, 10 entry, 11-12 watchdog, 13 bit0 run,
  *   14 {lane offset[3:2], pin mode[1:0]} (lane offset k: the engine's lane i uses pad lane
  *   (i + k) mod 4 of its pad group, both directions),
- *   15 NRZI lane mask[3:0] (N16: D ops on these push-pull lanes are NRZI-coded both ways).
+ *   15 NRZI lane mask[3:0] (D ops on these push-pull lanes are NRZI-coded both ways).
  *      bit 4: USB bit stuffing on NRZI lanes; bit 5: CRC16 (else CRC5) for row bits 41-44.
  *   Engines sharing a pad combine as a wired-AND: low wins, never a short.
  * Global registers: 0x77 probe pad (0-7 uio, 8-15 ui_in; a write also clears the probe),
@@ -39,18 +38,19 @@
  *   FIFO, mod 4) + bit 7 edit rule on (a bridged byte d with (d & mask) == (match & mask)
  *   goes out as the replacement byte); a write also clears the edit count,
  *   0x7E (write) run mask: bit e = run engine e (starts several engines on the same cycle).
- * Hybrid test branch (Dec 20): 4 engines in two blocks of 2, one SRAM per block, 2-way
- *   fixed turns (row fetch FL = 3 instead of 5). Same register map as main, plus 0x7F
- *   row-write memory mask (default both: the host loads one image into both SRAMs),
- *   0xFE engine count (4), 0xFD row fetch cycles (3). The bridge (0x7C) is the same ring
- *   as main, engine e -> (e + 1) mod 4: 0 -> 1 and 2 -> 3 inside a block (the cluster's
- *   own bridge), 1 -> 2 and 3 -> 0 across the two blocks (here in the top level, same
- *   rules and edit rule). Built from the 8-engine branch's two-block glue.
+ *   0x7F row-write memory mask (default both: the host loads one image into both SRAMs),
+ *   0xFE engine count (4), 0xFD memory read cycles (3; a row adds only 1, see ISA.md).
+ *   The bridge (0x7C) is a ring, engine e -> (e + 1) mod 4: 0 -> 1 and 2 -> 3 inside a
+ *   block, 1 -> 2 and 3 -> 0 across the two blocks (src/protoemu_hcore.v).
+ *
  * Status (read only, 0x80 + 0x20*e): 0 pc, 1 err_count, 2 valid_count,
  *   3 {err_latched, err_code[1:0], err_lane[2:0], halted, rx_empty}, 4 err_pc,
- *   5-6 err_tick, 7 {tx_full, run}, 8 RX FIFO level, 9 TX FIFO level (bytes).  0xF8 probe edge count, 0xF9-0xFA probe shortest gap
- *   between edges in cycles (0xFFFF = fewer than 2 edges), 0xFB edit count, 0xFC FIFO depth (16 bytes, TX and RX per engine). 0xFF reads the
- *   ID byte 0xB2.
+ *   5-6 err_tick, 7 {tx_full, run}, 8 RX FIFO level, 9 TX FIFO level (bytes).
+ *   0xF8 probe edge count, 0xF9-0xFA probe shortest gap between edges in cycles
+ *   (0xFFFF = fewer than 2 edges),
+ *   0xFB edit count,
+ *   0xFC FIFO depth (16 bytes, TX and RX per engine),
+ *   0xFF ID byte 0xB2.
  */
 
 `default_nettype none
@@ -65,9 +65,9 @@ module tt_um_watcher_protoemu_b (
     input  wire       clk,      // clock
     input  wire       rst_n     // reset_n - low to reset
 );
-    localparam NENG = 4;              // hybrid test branch: two blocks of NB
+    localparam NENG = 4;              // two blocks of NB
     localparam NB   = 2;              // engines per block (one SRAM each, fixed turns, FL = NB + 1 = 3)
-    localparam DEPTH = 256, AW = 8;   // one shared IHP 256x48 SRAM (plan B5/D1)
+    localparam DEPTH = 256, AW = 8;   // rows of each IHP 256x48 SRAM
     localparam FIFO_AW = 4;           // TX and RX FIFO depth per engine = 2**FIFO_AW bytes (16), flip-flops;
                                       // everything else (levels, status, register 0xFC) follows it
 
@@ -99,7 +99,7 @@ module tt_um_watcher_protoemu_b (
             cfg[{wsel, wr_ptr[3:0]}] <= wr_data;
     end
 
-    // ---------------- bridge mask, edit rule (idea 3), probe pad (idea 2) ----------------
+    // ---------------- bridge mask, edit rule, probe pad ----------------
     reg [NENG-1:0] bridge;
     reg            edit_en;
     reg [7:0]      edit_m, edit_k, edit_r;
@@ -162,7 +162,7 @@ module tt_um_watcher_protoemu_b (
         assign p1[g*16 +: 16]    = {cfg[g*16+4], cfg[g*16+3]};
         assign p2[g*16 +: 16]    = {cfg[g*16+6], cfg[g*16+5]};
         assign od[g*4 +: 4]      = cfg[g*16+7][3:0];
-        assign inv[g*4 +: 4]     = cfg[g*16+7][7:4];   // N15 lane polarity
+        assign inv[g*4 +: 4]     = cfg[g*16+7][7:4];   // lane polarity
         assign lsb_first[g]      = cfg[g*16+8][0];
         assign errvec[g*8 +: 8]  = cfg[g*16+9];
         assign entry[g*8 +: 8]   = cfg[g*16+10];
@@ -170,7 +170,7 @@ module tt_um_watcher_protoemu_b (
         assign run[g]            = cfg[g*16+13][0];
         assign pmode[g*2 +: 2]   = cfg[g*16+14][1:0];
         assign lsh[g*2 +: 2]     = cfg[g*16+14][3:2];  // lane offset
-        assign nrzi[g*4 +: 4]    = cfg[g*16+15][3:0];  // N16 NRZI data lanes
+        assign nrzi[g*4 +: 4]    = cfg[g*16+15][3:0];  // NRZI data lanes
         assign usbcfg[g*2 +: 2]  = cfg[g*16+15][5:4];  // USB helpers: [4] bit stuffing, [5] CRC16
     end endgenerate
 
@@ -273,7 +273,7 @@ module tt_um_watcher_protoemu_b (
     assign uio_oe  = {oe_n1, oe_n0};
     assign uo_out  = {lb_level, |halted, err_latched[1], err_latched[0], miso};
 
-    // ---------------- edge-timing probe (idea 2) ----------------
+    // ---------------- edge-timing probe ----------------
     wire [15:0] probe_lv = {ui_in, uio_in};
     wire [7:0]  probe_edges;
     wire [15:0] probe_gap;
@@ -296,13 +296,13 @@ module tt_um_watcher_protoemu_b (
         else if (ptr == 8'h7B) rd_data = {7'd0, bank};
         else if (ptr == 8'h7C) rd_data = {edit_en, 3'd0, bridge[3:0]};
         else if (ptr == 8'h7F) rd_data = {6'd0, msel};
-        else if (ptr == 8'hFE) rd_data = NENG;            // engine count (a 4-engine chip reads 0)
-        else if (ptr == 8'hFD) rd_data = NB + 1;          // row fetch cycles FL (a 4-engine chip reads 0)
+        else if (ptr == 8'hFE) rd_data = NENG;            // engine count
+        else if (ptr == 8'hFD) rd_data = NB + 1;          // memory read cycles FL
         else if (ptr == 8'hF8) rd_data = probe_edges;
         else if (ptr == 8'hF9) rd_data = probe_gap[7:0];
         else if (ptr == 8'hFA) rd_data = probe_gap[15:8];
         else if (ptr == 8'hFB) rd_data = edit_count;
-        else if (ptr == 8'hFC) rd_data = 1 << FIFO_AW;     // FIFO depth in bytes (an older chip reads 0)
+        else if (ptr == 8'hFC) rd_data = 1 << FIFO_AW;     // FIFO depth in bytes
         else if (!ptr[7] && re && !ptr[4])
             rd_data = cfg[{ee, ptr[3:0]}];
         else if (ptr[7] && re)

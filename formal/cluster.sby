@@ -1,4 +1,4 @@
-# P6 shared-memory fetch turns (lab-b's one-SRAM, fixed-turn program memory)
+# P6 shared-memory fetch turns (one SRAM, two engines, fixed turns)
 [options]
 mode prove
 depth 7

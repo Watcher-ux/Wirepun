@@ -1,5 +1,5 @@
 // P11 I2C round trip (formal/i2c.sby): the chip's 4-engine cluster with its shared program
-// memory (hybrid core: two blocks of 2 engines, fixed turns of 2, FL = 3) runs asm/programs/i2c_write.pasm on open-drain SCL and SDA.
+// memory (two blocks of 2 engines, fixed turns of 2, FL = 3) runs asm/programs/i2c_write.pasm on open-drain SCL and SDA.
 // Engine 0 is the controller (role A), engine 1 the target (role B), engine 2 a sniffer
 // (MON), engine 3 stopped. The host preloads the controller with two bytes, x (address+W)
 // and y (data), any values (anyconst); all engines use P0 = P, 4 or 5 (anyconst).
@@ -21,7 +21,7 @@ module fv_i2c (input wire clk);
     wire [NENG-1:0] tx_wr = (step == 1 || step == 2) ? 4'b0001 : 4'b0000;
     wire [7:0] tx_data = (step == 1) ? x : y;
 
-    // hybrid: two blocks, one image each (both hold the same rows here)
+    // two blocks, one image each (both hold the same rows here)
     wire [15:0] prog_addr;
     reg [95:0] prog_data = 0;
     always @(posedge clk) prog_data <= {rom[prog_addr[15:8]], rom[prog_addr[7:0]]};

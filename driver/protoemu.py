@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: © 2026 Ansh Choubey
 # SPDX-License-Identifier: Apache-2.0
-"""MicroPython driver for tt_um_watcher_protoemu_b (protoemu lab-b).
+"""MicroPython driver for tt_um_watcher_protoemu_b.
 
 Runs on the RP2350 of the Tiny Tapeout demo board (TT SDK MicroPython) and, unchanged,
 on a PC (CPython), where test/test.py drives it against the Verilog in cocotb.
@@ -32,7 +32,7 @@ PIN_SHARED = 1     # uio[3:0] (engine 0's nibble), any engine
 PIN_SNIFF = 2      # ui_in[7:4], listen only
 PIN_LOOPBACK = 3   # internal bus, also visible on uo_out[7:4]
 NENG = 4
-FL = 1             # fast test branch (prefetch): a row of period P lasts P + 1 clocks (P >= 2; P >= 5 for a conditional row)
+FL = 1             # clocks a row adds to its period: a row of period P lasts P + 1 clocks (P >= 2; P >= 5 for a conditional row)
 CHIP_ID = 0xB2
 
 # ctl codes whose target field is a row address (relocated by load()); ldc is an immediate

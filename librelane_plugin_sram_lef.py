@@ -10,7 +10,7 @@ The IHP SRAM LEFs carry a Metal4 obstruction across the gap between the
 VDD! and VDDARRAY! segments of every bit-cell array column; the macro GDS has
 no metal there. OpenROAD's IR-drop check (LibreLane 3.1 and later) reports
 every power stripe that crosses it as a short (PSM-0043, then PSM-0069) and the
-flow stops, as the Dec 17 runs of this repo did. This flow gives each macro a
+flow stops. This flow gives each macro a
 trimmed copy of its LEF in <run dir>/trimmed_lef/ (PIN sections unchanged)
 before the first step reads it. Select it with "flow": "SramClassic" in the
 meta object of src/config.json; LibreLane imports this module automatically

@@ -1,5 +1,5 @@
 // P14 identify soundness (formal/identify.sby): the part of "never confidently wrong"
-// that lives in the chip. The hybrid 4-engine core (src/protoemu_hcore.v, FL = 3) runs the exact program image that
+// that lives in the chip. The 4-engine core (src/protoemu_hcore.v, FL = 3) runs the exact program image that
 // driver/identify.py loads for its scoring rounds (formal/identify.mem, written from the
 // driver by gen_identify_mem.py: the quiet copies of its listener programs). Engines are
 // passive listeners (role MON), set up as identify sets them up. A free traffic source
@@ -32,7 +32,7 @@
 // ACK or NACK, STOP).
 `default_nettype none
 module fv_identify (input wire clk);
-    localparam NENG = 4, FL = 1;                // fast branch: prefetch, a row lasts P + 1 (P >= 5 for every row kind)
+    localparam NENG = 4, FL = 1;                // prefetch: a row lasts P + 1 (P >= 5 for every row kind)
     // image bases from gen_identify_mem.py (checked by `make identify-check`)
     localparam [7:0] B_UART = 0, B_8E1 = 4, B_SPI0 = 9, B_SPI1 = 14, B_I2C = 19;
     reg [47:0] rom [0:255];
@@ -42,7 +42,7 @@ module fv_identify (input wire clk);
     always @(posedge clk) if (step != 12'hFFF) step <= step + 1'b1;
     wire rst_n = (step != 0);
 
-    // hybrid: two blocks, one image each (both hold the same rows here)
+    // two blocks, one image each (both hold the same rows here)
     wire [15:0] prog_addr;
     reg [95:0] prog_data = 0;
     always @(posedge clk) prog_data <= {rom[prog_addr[15:8]], rom[prog_addr[7:0]]};
@@ -56,7 +56,7 @@ module fv_identify (input wire clk);
 `else
     localparam [3:0] W = 1;                     // cycles on the waiting row = ready (1 is enough; W = 0 fails, MUT_W)
 `endif
-    localparam [7:0] G = 2;                     // idle cycles after a frame (UART, SPI); fast branch: 2, the smallest the check can state (G = 1 is vacuous); hybrid, FL 3: 8; main, FL 5: 16
+    localparam [7:0] G = 2;                     // idle cycles after a frame (UART, SPI); 2 is the smallest the check can state (G = 1 is vacuous)
     reg [3:0] at = 0;                           // (set below per traffic kind: rdy_pc)
     wire ready = (at >= W);
     // A frame may start on any of the 4 cycles from readiness on, one for each phase of
@@ -68,7 +68,7 @@ module fv_identify (input wire clk);
     // ---------------- UART: a frame is start, 8 data bits LSB first, [even parity], stop
     (* anyconst *) wire even;                   // true framing: 0 = 8N1, 1 = 8E1
     (* anyconst *) wire [15:0] P;               // listeners' P0; a bit is P + FL clocks
-    always @* assume (P >= 16'd5 && P <= 16'd7);   // fast branch: P >= 5, where every row lasts exactly P + 1
+    always @* assume (P >= 16'd5 && P <= 16'd7);   // P >= 5, where every row lasts exactly P + 1
     wire [15:0] T = P + FL;
     reg busy = 0; reg [3:0] bitn = 0; reg [15:0] tc = 0;
     wire [10:0] frame = even ? {1'b1, ^cur, cur, 1'b0} : {2'b11, cur, 1'b0};
@@ -170,7 +170,7 @@ module fv_identify (input wire clk);
     // low 1.3 us = 78 cycles and high 0.6 us = 36 at 60 MHz, so this is faster than the
     // spec); the same QH before a STOP and after a START; around a repeated START SCL
     // stays high QS = 10 cycles before and after SDA falls (prefetch: 10 passes, 9 fails, and
-    // the sniffer must reach its repeated-START row, saw_sr below; hybrid, FL 3: 16 passed,
+    // the sniffer must reach its repeated-START row, saw_sr below; an earlier build with FL 3: 16 passed,
     // 15 failed, where the sniffer took the repeated START for a data bit; main, FL 5,
     // needed about 25, so it used 36 = 0.6 us, the 400 kHz minimum);
     // bus free time after a STOP 60 cycles (1 us; I2C asks 1.3 us at 400 kHz)

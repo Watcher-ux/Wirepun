@@ -1,6 +1,6 @@
-// protoemu engine, lab-b variant (ISA v0.1 + obs=track / strategy N14).
-// Cycle-exact against model/protoemu.py with fetch_latency=FL. In lab-b two
-// engines share one program memory with fixed turns, so FL = engines + 1 = 3.
+//
+// protoemu engine (instruction set: ISA.md). Two engines share one memory in fixed turns, so a read
+// takes FL = 3 cycles; with prefetch (PF = 1, as in the chip) a row adds only 1 cycle to its period.
 // Async active-low reset (rst_n); `run` low holds the engine in its reset state (FIFOs excepted)
 // synchronously, so the host can stop and restart it.
 //
@@ -12,8 +12,8 @@
 module protoemu_engine #(
     parameter FIFO_AW = 2,           // FIFO depth = 2**FIFO_AW
     parameter FL      = 2,           // fetch latency in cycles (>= 2)
-    parameter PF      = 0,           // 1 = prefetch the next row(s) while a row runs (fast branch)
-    parameter LB      = 0            // loop buffer: last LB rows fetched, kept in flops (0 = none)
+    parameter PF      = 0,           // 1 = prefetch the next row(s) while a row runs (the chip uses 1)
+    parameter LB      = 0            // loop buffer: last LB rows fetched, kept in flops (0 = none; the chip uses 4)
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -22,9 +22,9 @@ module protoemu_engine #(
     input  wire [1:0]  role,         // 0 = A, 1 = B, 2 = MON
     input  wire [15:0] p0, p1, p2,   // period registers (>= 1); P3 is fixed at 1
     input  wire [3:0]  od,           // open-drain lanes
-    input  wire [3:0]  inv,          // N15 lane polarity: push-pull lanes are inverted at the pin
+    input  wire [3:0]  inv,          // lane polarity: push-pull lanes are inverted at the pin
                                      // (both directions); ignored on open-drain lanes
-    input  wire [3:0]  nrzi,         // N16 line coding: D ops on these push-pull lanes are NRZI
+    input  wire [3:0]  nrzi,         // line coding: D ops on these push-pull lanes are NRZI
                                      // (0 = transition, 1 = no transition, USB rule); constants
                                      // 0/1 stay raw line states (SE0, J, K)
     input  wire [1:0]  usbcfg,       // USB helpers: [0] bit stuffing on NRZI lanes, [1] CRC16
@@ -35,7 +35,7 @@ module protoemu_engine #(
     input  wire [15:0] wdt,          // 0 = watchdog off
     // program memory read port (synchronous read, 1 cycle)
     output wire [7:0]  mem_addr,
-    input  wire [47:0] mem_dout,     // one SRAM row: bits 0-40 used, 41-47 spare
+    input  wire [47:0] mem_dout,     // one SRAM row: bits 0-45 used, 46-47 spare
     // lanes
     input  wire [3:0]  lane_in,      // physical pin levels after the pin map
     output wire [3:0]  lane_val,     // physical level (logical value ^ polarity)
@@ -76,10 +76,10 @@ module protoemu_engine #(
     // lane was driven high as push-pull (found by formal/engine.sby with od free).
     // For od lanes lane_val == lv, so this is one gate per lane after the flop.
     assign lane_oe = oe_q & ~(od & lv);
-    wire [3:0] pol = inv & ~od;      // N15: effective polarity, push-pull lanes only
+    wire [3:0] pol = inv & ~od;      // effective polarity, push-pull lanes only
     assign lane_val = lv ^ pol;
-    wire [3:0] nz = nrzi & ~od;      // N16: effective NRZI lanes, push-pull only
-    reg  [3:0] nl;                   // N16: logical line level at this lane's last sample or drive
+    wire [3:0] nz = nrzi & ~od;      // effective NRZI lanes, push-pull only
+    reg  [3:0] nl;                   // logical line level at this lane's last sample or drive
     reg [7:0]  sr_a, sr_b;
     reg        par_a, par_b;         // XOR of the bits shifted through sr_a / sr_b since the last clear
     reg        inbit_a, inbit_b;
@@ -91,7 +91,7 @@ module protoemu_engine #(
     reg [15:0] crc;                  // CRC5 in crc[4:0] or CRC16, MSB-first LFSR, reset to all ones
     reg        obit;                 // the observed data bit of this row (first D lane), from the sample
 
-    // ---------------- fetch: prefetch and loop buffer (PF, LB; fast test branch) ----------------
+    // ---------------- fetch: prefetch and loop buffer (PF, LB) ----------------
     // The memory serves this engine the address on mem_addr once every FL - 1 cycles (its
     // turn), and mem_dout keeps the row of its last turn. So once mem_addr has held one
     // address for FL - 1 cycles, mem_dout is that address's row (dvalid). PF = 0 keeps the
@@ -198,7 +198,7 @@ module protoemu_engine #(
     wire [7:0]  r_tgt    = row[38:31];
     wire        r_nowdt  = row[39];
     wire        r_rb     = row[40];   // readback: also check the lanes this engine drives
-    // USB helpers (Dec 20, spare row bits 41-45; rows that use them need host command 0x06)
+    // USB helpers (row bits 41-45; rows that use them need host command 0x06)
     wire        r_crc    = row[41];   // this row's data bit also goes through the CRC
     wire        r_crcout = row[42];   // D lanes carry the CRC, MSB first, inverted (the sender shifts
                                       // it out; listeners feed what they receive through the LFSR)
@@ -247,20 +247,20 @@ module protoemu_engine #(
     wire        timed_obs = (r_omode != 2'd0);
     wire [15:0] dur = (i_town || r_omode == 2'd1 || r_omode == 2'd3) ? P :
                       (r_omode == 2'd2) ? half + 16'd1 : 16'd1;
-    // obs=track (N14): observer re-centres on every sync edge during EXEC
+    // obs=track: observer re-centres on every sync edge during EXEC
     wire        tracks = (r_omode == 2'd3) && (r_sedge != 2'd0) && !i_town;
     wire        has_sample = i_town || timed_obs || needs_sync;
     wire [15:0] sample_at = (i_town || timed_obs) ? half : 16'd0;
 
     // ---------------- synchronizer view ----------------
     // cur = value the model calls s2 this cycle; prv = last cycle's.
-    // N15: the synchronizer holds physical levels (reset to idle-high); the
+    // the synchronizer holds physical levels (reset to idle-high); the
     // program sees logical levels, so polarity is applied after it.
     wire [3:0] cur = s1 ^ pol;
     wire [3:0] prv = s2 ^ pol;
     wire [3:0] e_r = cur & ~prv;
     wire [3:0] e_f = ~cur & prv;
-    // N16: NRZI view for D captures: 1 = no change since the last sample of the lane
+    // NRZI view for D captures: 1 = no change since the last sample of the lane
     wire [3:0] dcur = (cur & ~nz) | (~(cur ^ nl) & nz);
     wire sync_hit = ((r_sedge == 2'd1 || r_sedge == 2'd3) && e_r[r_slane]) ||
                     ((r_sedge == 2'd2 || r_sedge == 2'd3) && e_f[r_slane]);
@@ -451,7 +451,7 @@ module protoemu_engine #(
                     end else begin
                         drv_val[d] = (op_of(row, d) == C1) ||
                                      (op_of(row, d) == DAT && (own_of(row, d) ? dbit_b : dbit_a));
-                        // N16: an NRZI data bit is a transition (0) or a hold (1)
+                        // an NRZI data bit is a transition (0) or a hold (1)
                         if (op_of(row, d) == DAT && nz[d])
                             drv_val[d] = (own_of(row, d) ? dbit_b : dbit_a) ? lv[d] : ~lv[d];
                         // stuff slot: a 0 (transition) on every NRZI lane the row touches
@@ -464,7 +464,7 @@ module protoemu_engine #(
         end
     end
 
-    // N16: lanes this row observes (other party's op) take the sampled level
+    // lanes this row observes (other party's op) take the sampled level
     reg [3:0] obs_m;
     always @* begin
         obs_m = 4'd0;
@@ -517,7 +517,7 @@ module protoemu_engine #(
                 lv <= drv_val;
                 oe_q     <= drv_oe;
             end
-            // N16 line level per lane: drivers take what they drive, observers what they sample
+            // line level per lane: drivers take what they drive, observers what they sample
             nl <= nl_nxt;
             if (do_sample && cap_a_v) inbit_a <= cap_a;
             if (do_sample && cap_b_v) inbit_b <= cap_b;
@@ -634,7 +634,7 @@ module protoemu_engine #(
             if (state == S_EXEC)  assert (cnt < dur || dur == 16'd0);
             if (state == S_SYNC && wdt != 16'd0 && !r_nowdt) assert (cnt < wdt);
             assert (state <= S_HALT);
-            // P13 USB bit stuffing (Dec 20): with stuffing on, the 1s counter never passes six,
+            // P13 USB bit stuffing: with stuffing on, the 1s counter never passes six,
             // because the next row that touches an NRZI lane after six 1s is a stuff slot, in
             // which the owner drives a transition on every NRZI lane of the row and does no
             // FIFO operation; so the line never holds one level for seven bit rows

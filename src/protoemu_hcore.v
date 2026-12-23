@@ -1,6 +1,6 @@
-// lab-b hybrid test branch: the 4-engine core as two blocks of 2 engines. Each block is
-// protoemu_cluster with NENG = 2 and its own program image (one IHP SRAM each, in the
-// top level), fixed turns of 2, so a row fetch takes FL = NB + 1 = 3 cycles.
+//
+// The 4-engine core: two blocks of 2 engines. Each block is protoemu_cluster with NENG = 2 and its
+// own program image (one IHP SRAM, in the top level). Fixed turns of 2, prefetch (ISA.md section 4).
 // The ports are those of a 4-engine protoemu_cluster, except that each block has its own
 // image port: block b uses prog_addr[b*8 +: 8], prog_data[b*48 +: 48], mem_we[b].
 //
@@ -18,8 +18,8 @@ module protoemu_hcore #(
     parameter AW      = 8,
     parameter FIFO_AW = 4,
     parameter EXT_MEM = 1,
-    parameter PF      = 1,           // fast test branch: engines prefetch their next rows
-    parameter LB      = 4            // fast test branch: 4-row loop buffer per engine
+    parameter PF      = 1,           // engines prefetch their next rows
+    parameter LB      = 4            // 4-row loop buffer per engine
 ) (
     input  wire          clk,
     input  wire          rst_n,

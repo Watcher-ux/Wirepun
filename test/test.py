@@ -29,7 +29,7 @@ except ImportError:                      # cocotb 2.1 keeps them in cocotb._brid
 
 PROG = os.path.join(ROOT, "asm", "programs")
 HALF = 8  # SCK half period in clk cycles (SCK = clk/16)
-FL = 1    # fast test branch: with prefetch a row lasts P + 1 (P >= 2, or P >= 5 for a conditional row)
+FL = 1    # with prefetch a row lasts P + 1 (P >= 2, or P >= 5 for a conditional row)
 
 
 class Host:

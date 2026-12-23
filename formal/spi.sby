@@ -1,4 +1,4 @@
-# P10 SPI round trip: controller <-> peripheral + sniffer on the hybrid 4-engine core (two blocks, FL = 3)
+# P10 SPI round trip: controller <-> peripheral + sniffer on the 4-engine core (two blocks, FL = 3)
 [tasks]
 bmc
 reach

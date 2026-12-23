@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: © 2026 Ansh Choubey
 # SPDX-License-Identifier: Apache-2.0
-"""popt.py: a pin-exact optimizer for assembled pasm programs (fast test branch).
+"""popt.py: a pin-exact optimizer for assembled pasm programs.
 
     python3 asm/popt.py asm/programs/i2c_read.pasm         # print the optimized rows
     python3 asm/popt.py --stats                            # rows saved over every program

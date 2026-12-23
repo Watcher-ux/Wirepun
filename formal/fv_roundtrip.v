@@ -1,5 +1,5 @@
 // P1 round trip (formal/roundtrip.sby): the chip's 4-engine cluster with its shared
-// program memory (hybrid core: two blocks of 2 engines, fixed turns of 2, FL = 3) runs the UART program from asm/programs/uart.pasm.
+// program memory (two blocks of 2 engines, fixed turns of 2, FL = 3) runs the UART program from asm/programs/uart.pasm.
 // Engine 0 is the talker (role A), engine 1 the listener (role B), engines 2-3 stopped.
 // The host pushes ONE byte d (any of the 256 values: anyconst) into engine 0's TX FIFO;
 // both engines use the same period P0 = P, any value from 4 to 8 (anyconst).
@@ -19,7 +19,7 @@ module fv_roundtrip (input wire clk);
     wire [NENG-1:0] tx_wr = (step == 1) ? 4'b0001 : 4'b0000;   // preload while stopped
 
     // the SRAM: registered read of the address on prog_addr, every cycle
-    // hybrid: two blocks, one image each (both hold the same rows here)
+    // two blocks, one image each (both hold the same rows here)
     wire [15:0] prog_addr;
     reg [95:0] prog_data = 0;
     always @(posedge clk) prog_data <= {rom[prog_addr[15:8]], rom[prog_addr[7:0]]};

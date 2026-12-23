@@ -1,6 +1,6 @@
-// Edge-timing probe (idea 2, "several listeners at once to identify unknown
-// signals"): watches one pad and keeps the number of edges seen and the
-// shortest time between two edges, in clock cycles. On a UART line the
+//
+// Edge-timing probe (helps identify unknown signals): watches one pad, counts its edges
+// and keeps the shortest time between two edges, in clock cycles. On a UART line the
 // shortest gap is one bit time, so the host gets the baud directly; the
 // engines then run protocol guesses side by side and the host reads which
 // guess decodes cleanly. Clear restarts the measurement.

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: © 2026 Ansh Choubey
 # SPDX-License-Identifier: Apache-2.0
-"""Identify an unknown signal with protoemu lab-b from the demo board's RP2350.
+"""Identify an unknown signal with protoemu from the demo board's RP2350.
 
 Copy driver/protoemu.py, driver/programs.py, driver/identify.py and this file to the
 board, wire the unknown lines to ui_in[4..7] (and GND), then run identify_demo.main().

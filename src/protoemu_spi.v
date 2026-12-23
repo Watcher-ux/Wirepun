@@ -1,5 +1,5 @@
-// Host interface: SPI target, mode 0 (CPOL=0, CPHA=0), MSB first.
-// The pins are oversampled in the clk domain (SCK up to about clk/8).
+//
+// Host interface: SPI target, mode 0 (CPOL=0, CPHA=0), MSB first, oversampled (SCK <= clk/8).
 // A frame (CS low) is: command byte, address byte, then data bytes.
 //   For every data byte received: wr_stb with (cmd, addr, ptr, wr_data).
 //   ptr starts at the address byte and advances by one per data byte.

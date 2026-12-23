@@ -1,4 +1,4 @@
-# P12 interposer: UART in, bridge across the two blocks (1 -> 2; x30: 3 -> 0) + edit rule, UART out (hybrid core)
+# P12 interposer: UART in, bridge across the two blocks (1 -> 2; x30: 3 -> 0) + edit rule, UART out 
 [tasks]
 bmc
 reach

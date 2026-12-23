@@ -1,12 +1,14 @@
-# Tests for protoemu lab-b
+# Tests
 
 Two testbenches, both run in CI (`.github/workflows/test.yaml`):
 
 * **`tb_selfcheck.v`**, pure Verilog and self-checking: `make selfcheck`. Round trips for every
   example program with independent reference devices written in Verilog (UART, SPI modes 0-3,
   I2C targets and controllers, PS/2, NRZI and USB low-speed decoders), broken waveforms, the
-  single-row lemmas, ideas 2 and 3, and the SRAM build checked against a flip-flop twin on
+  single-row lemmas, identify, the interposer, and the SRAM build checked against a flip-flop twin on
   every clock edge. It stops at the first wrong byte and prints `SELFCHECK PASS` at the end.
+  It builds four engines on one shared memory without prefetch (rows last P + 5 clocks), so it checks
+  the engine's logic. The final chip's row timing (P + 1) is checked by `test.py` and `formal/`.
 * **`test.py`** (cocotb, with `tb.v`): `make`. Everything through the chip's pins only, as the
   demo board would see it: the host SPI, the MicroPython driver and examples running
   unchanged against the RTL, the identify helper, the interposer, the USB helpers, and random

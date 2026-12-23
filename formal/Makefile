@@ -16,7 +16,7 @@ uart-check:
 	done
 
 # per-program checks (not run by `make` or CI): every example program, then the bad ones,
-# which must each FAIL. See prove_program.py and "Checking a program" in README.md.
+# which must each FAIL. See prove_program.py and docs/verification.md.
 programs:
 	python3 prove_program.py --all
 bad-programs:

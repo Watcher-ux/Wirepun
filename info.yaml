@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "protoemu lab-b: shared-image protocol engines with edge tracking"
+  title:        "protoemu: protocol engines that talk, listen or check from one program"
   author:       "Ansh Choubey"
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Four programmable protocol engines (talk, listen or check from one program) sharing one program image in an IHP 256x48 SRAM"
+  description:  "Four programmable protocol engines that talk, listen or check from one program, on two IHP 256x48 SRAMs"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000 # Clock frequency in Hz (matches CLOCK_PERIOD 16.667 ns in src/config.json)
 

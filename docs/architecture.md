@@ -38,6 +38,6 @@ Direction comes from ownership, so there are no direction registers, and a sniff
 
 ## Size
 
-Layout before the two bug fixes (commit 1d9db76): 64.7% of the 8x4 tiles. The two SRAM macros are 70,850 µm² each. Logic is about 404,000 µm² (yosys, before placement).
+Layout: 64.9% of the 8x4 tiles. The two SRAM macros are 70,850 µm² each. Logic is about 404,000 µm² (yosys, before placement).
 
 Earlier builds, kept as tags: one SRAM shared by four engines (`fallback-main`, 39.8%, 64.0 MHz slow corner), prefetch without the loop buffer (`backup-prefetch-only`, 51.9%, 67.3 MHz), and two 8-engine tries that did not finish layout (`backup-8eng-8byte`, `backup-8eng-4byte`).

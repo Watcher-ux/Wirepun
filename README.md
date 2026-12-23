@@ -122,18 +122,18 @@ flowchart LR
 | What | Result |
 |---|---|
 | Tests through the pins (cocotb), on the RTL | 34 of 34 pass |
-| The same 34 tests on the gate-level netlist after layout | |
+| The same tests on the gate-level netlist after layout | 32 of 32 pass. The two one-wire tests were added after that run |
 | Formal proofs (SymbiYosys, 15 properties, 37 tasks) | 18 pass, and 19 that must fail do fail (they show the checks aren't empty) |
-| Each of the 22 example programs checked on the RTL, for every byte value | 20 by a solver (SymbiYosys). For `usb_ls` and `usb_token`, the check that both ends agree ran all 16.7 million packets through a small simulator written for this instead |
+| Each of the 22 example programs checked on the RTL, for every byte value | All 22 passed before the two bug fixes below: 21 by a solver (SymbiYosys), and `usb_ls` by running all 16.7 million packets through a small simulator written for this. The rerun on the fixed chip is not complete yet |
 | Two messages on one wire, 33 pairs of programs | 20 proved on the RTL for every byte value, all 33 read correctly by sigrok |
 | Four deliberately broken programs | each fails at the check it should |
-| Random programs against a second model of the engine, written from `ISA.md` | 15,000 of 15,000 match on every clock, and so do the 22 examples |
-| Layout, 8x4 tiles | |
-| Tiny Tapeout precheck | |
+| Random programs against a second model of the engine, written from `ISA.md` (run by hand, the model is not in this repo) | 15,000 of 15,000 match on every clock, and so do the 22 examples |
+| Layout, 8x4 tiles | 64.9% used, no setup or hold violations at 60 MHz, slow corner good for 75.8 MHz |
+| Tiny Tapeout precheck | pass |
 
 The second model found two bugs in the CRC logic after the tests and the formal proofs had passed. Both are fixed, with a test for each ([docs/verification.md](docs/verification.md#bugs-the-checks-found)).
 
-The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
+The gate-level, layout and precheck results are from the GitHub runs of commit 2664ffa (Dec 23, 2026), which has the same chip code. The badges at the top show the latest runs. The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
 
 ## Known limits
 
@@ -144,9 +144,9 @@ The per-program checks take hours, so they were run by hand and are not in the G
 * **Two messages on one wire** needs one chip to send both, costs speed, and is proved for one round at a time. Pulses can be as short as 0.4 µs, so long or slow wires would blur them.
 * **The interposer** adds one frame of delay and has one edit rule. SPI works from controller to target only, and I2C is not supported.
 * **Host link.** The host port is SPI at up to clock / 8 (7.5 Mbit/s), and FIFOs hold 16 bytes, so long streams depend on how fast the host reads.
-* **One input register, not two.** An outside signal passes one register before an engine uses it, where two is the usual practice. At 60 MHz a pin that changes just as it is sampled still has spare time in the clock to settle (I estimate at least 4 ns). A second register would delay every sample by a clock.
+* **One input register, not two.** An outside signal passes one register before an engine uses it, where two is the usual practice. At 60 MHz a pin that changes just as it is sampled still has spare time in the clock to settle (I estimate at least 3.4 ns). A second register would delay every sample by a clock.
 * **Not run on hardware yet.** The board driver was tested against the RTL, not on a real board.
-* **Layout warnings that remain:** 1 antenna warning, and max-slew and max-capacitance warnings. The SRAM power hookup follows Tiny Tapeout's CMOS5L example, which has not been proven in silicon.
+* **Layout warnings that remain:** max-slew and max-capacitance warnings. The SRAM power hookup follows Tiny Tapeout's CMOS5L example, which has not been proven in silicon.
 
 ## What's in the repo
 
@@ -175,7 +175,7 @@ The per-program checks take hours, so they were run by hand and are not in the G
 
 ## How AI was used
 
-The three core ideas are mine: programs that run both ways, several listeners at once to identify a signal, and the interposer. I also came up with the memory layout, two memories with two engines each, and later with adding cache optimisation techniques: the prefetch and the loop buffer. I set the plan and the constraints, and I decided which variants to build, keep or drop. I worked with Claude (Anthropic) as the implementer. From my design notes and strategy log it drafted the RTL, the assembler, the programs, the testbenches, the proofs and this documentation, and it suggested further ideas that I accepted or rejected.
+The three core ideas are mine: programs that run both ways, several listeners at once to identify a signal, and the interposer. I also came up with the memory layout, two memories with two engines each, and later with adding cache optimisation techniques: the prefetch and the loop buffer. I set the plan and the constraints, and I decided which variants to build, keep or drop. I worked with Claude (Anthropic) as the implementer. From my design notes and strategy log it drafted the RTL, the assembler, the programs, the testbenches, the proofs and this documentation, and it suggested further ideas that I accepted or rejected. Two messages on one wire is one that I accepted.
 
 Because an AI wrote most of the code, the checks don't take its word for it. The proofs run on the chip's RTL. The testbenches use separate reference devices and decoders. The reference model was written from `ISA.md` alone. Deliberately broken programs have to fail. This caught real mistakes: the proofs found two FIFO bugs in the first USB version, and a wrong I2C timing limit that came from a broken search script was rejected by the formal run.
 

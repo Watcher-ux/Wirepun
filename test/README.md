@@ -1,47 +1,21 @@
-# Sample testbench for a Tiny Tapeout project
+# Tests
 
-This is a sample testbench for a Tiny Tapeout project. It uses [cocotb](https://docs.cocotb.org/en/stable/) to drive the DUT and check the outputs.
-See below to get started or for more information, check the [website](https://tinytapeout.com/hdl/testing/).
+Three testbenches, all run in CI (`.github/workflows/test.yaml`):
 
-## Setting up
+* **`tb_selfcheck.v`**, pure Verilog and self-checking: `make selfcheck`. Round trips for every
+  example program with independent reference devices written in Verilog (UART, SPI modes 0-3,
+  I2C targets and controllers, PS/2, NRZI and USB low-speed decoders), broken waveforms, the
+  single-row lemmas, identify, the interposer, and the SRAM build checked against a flip-flop twin on
+  every clock edge. It stops at the first wrong byte and prints `SELFCHECK PASS` at the end.
+  It runs twice: on the chip's own core (two memories, prefetch, rows last P + 1 clocks), and on the
+  simplest setup of the same engine (one shared memory, no prefetch, rows last P + 5). To run one
+  of them: `make selfcheck-chip` or `make selfcheck-one_memory`.
+* **`test.py`** (cocotb, with `tb.v`): `make`. Everything through the chip's pins only, as the
+  demo board would see it: the host SPI, the MicroPython driver and examples running
+  unchanged against the RTL, the identify helper, the interposer, the USB helpers, and random
+  programs compared cycle by cycle with `isa_ref.py` (`RANDOM_PROGRAMS=n make`, default 10).
+  The gds workflow runs the same tests on the gate-level netlist (`gl_test`).
+* **`test_fit.py`** (cocotb, run by the same `make`): two messages on one wire, sent by the programs in
+  `fit/programs/`. A UART receiver and an I2C target written in Python read the pads.
 
-1. Edit [Makefile](Makefile) and modify `PROJECT_SOURCES` to point to your Verilog files.
-2. Edit [tb.v](tb.v) and replace `tt_um_example` with your module name.
-
-## How to run
-
-To run the RTL simulation:
-
-```sh
-make -B
-```
-
-To run gatelevel simulation, first harden your project and copy `../runs/wokwi/results/final/verilog/gl/{your_module_name}.v` to `gate_level_netlist.v`.
-
-Then run:
-
-```sh
-make -B GATES=yes
-```
-
-If you wish to save the waveform in VCD format instead of FST format, edit tb.v to use `$dumpfile("tb.vcd");` and then run:
-
-```sh
-make -B FST=
-```
-
-This will generate `tb.vcd` instead of `tb.fst`.
-
-## How to view the waveform file
-
-Using GTKWave
-
-```sh
-gtkwave tb.fst tb.gtkw
-```
-
-Using Surfer
-
-```sh
-surfer tb.fst
-```
+Waveforms: `gtkwave tb.fst tb.gtkw` after `make`.

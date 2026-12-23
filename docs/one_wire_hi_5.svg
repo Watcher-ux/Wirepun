@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 298" font-family="sans-serif">
+<rect width="1270" height="298" fill="#fff"/>
+<text x="20" y="32" font-size="20" fill="#111">One wire, read at two speeds: <tspan font-weight="bold" fill="#c2410c">Hi</tspan> and <tspan font-weight="bold" fill="#1d4ed8">5</tspan></text>
+<text x="20" y="54" font-size="12" fill="#555">From a simulation of the chip's own Verilog. Dots mark the moments each receiver looks. </text>
+<path d="M124.1 150 H130.0 V205 H141.1 V150 H146.6 V205 H168.4 V150 H171.0 V205 H198.2 V150 H201.0 V205 H222.8 V150 H255.5 V205 H277.2 V150 H309.9 V205 H331.6 V150 H388.7 V205 H415.9 V150 H418.7 V205 H440.5 V150 H473.1 V205 H494.9 V150 H581.9 V205 H603.7 V150 H606.3 V205 H633.5 V150 H677.2 V205 H682.6 V150 H693.5 V205 H715.2 V150 H802.3 V205 H824.1 V150 H856.7 V205 H878.5 V150 H932.8 V205 H960.0 V150 H965.5 V205 H987.3 V150 H1041.6 V205 H1068.8 V150 H1128.8 V205 H1150.5 V150 H1245.5" fill="none" stroke="#222" stroke-width="1.8"/>
+<text x="20" y="110" font-size="13" fill="#c2410c">at 115200 baud</text>
+<text x="402.1" y="88" font-size="20" font-weight="bold" fill="#c2410c" text-anchor="middle">H</text>
+<line x1="157.2" x2="157.2" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="157.2" y="110" font-size="10" fill="#c2410c" text-anchor="middle">start</text>
+<circle cx="157.2" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="211.6" x2="211.6" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="211.6" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="211.6" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="266.0" x2="266.0" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="266.0" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="266.0" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="320.4" x2="320.4" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="320.4" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="320.4" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="374.9" x2="374.9" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="374.9" y="110" font-size="13" fill="#c2410c" text-anchor="middle">1</text>
+<circle cx="374.9" cy="150" r="3.5" fill="#c2410c"/>
+<line x1="429.3" x2="429.3" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="429.3" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="429.3" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="483.7" x2="483.7" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="483.7" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="483.7" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="538.1" x2="538.1" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="538.1" y="110" font-size="13" fill="#c2410c" text-anchor="middle">1</text>
+<circle cx="538.1" cy="150" r="3.5" fill="#c2410c"/>
+<line x1="592.5" x2="592.5" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="592.5" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="592.5" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="646.9" x2="646.9" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="646.9" y="110" font-size="10" fill="#c2410c" text-anchor="middle">stop</text>
+<circle cx="646.9" cy="150" r="3.5" fill="#c2410c"/>
+<text x="949.2" y="88" font-size="20" font-weight="bold" fill="#c2410c" text-anchor="middle">i</text>
+<line x1="704.4" x2="704.4" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="704.4" y="110" font-size="10" fill="#c2410c" text-anchor="middle">start</text>
+<circle cx="704.4" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="758.8" x2="758.8" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="758.8" y="110" font-size="13" fill="#c2410c" text-anchor="middle">1</text>
+<circle cx="758.8" cy="150" r="3.5" fill="#c2410c"/>
+<line x1="813.2" x2="813.2" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="813.2" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="813.2" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="867.6" x2="867.6" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="867.6" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="867.6" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="922.0" x2="922.0" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="922.0" y="110" font-size="13" fill="#c2410c" text-anchor="middle">1</text>
+<circle cx="922.0" cy="150" r="3.5" fill="#c2410c"/>
+<line x1="976.4" x2="976.4" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="976.4" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="976.4" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="1030.8" x2="1030.8" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="1030.8" y="110" font-size="13" fill="#c2410c" text-anchor="middle">1</text>
+<circle cx="1030.8" cy="150" r="3.5" fill="#c2410c"/>
+<line x1="1085.2" x2="1085.2" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="1085.2" y="110" font-size="13" fill="#c2410c" text-anchor="middle">1</text>
+<circle cx="1085.2" cy="150" r="3.5" fill="#c2410c"/>
+<line x1="1139.7" x2="1139.7" y1="116" y2="205" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="1139.7" y="110" font-size="13" fill="#c2410c" text-anchor="middle">0</text>
+<circle cx="1139.7" cy="205" r="3.5" fill="#c2410c"/>
+<line x1="1194.1" x2="1194.1" y1="116" y2="150" stroke="#c2410c" stroke-width=".6" stroke-dasharray="2 3"/><text x="1194.1" y="110" font-size="10" fill="#c2410c" text-anchor="middle">stop</text>
+<circle cx="1194.1" cy="150" r="3.5" fill="#c2410c"/>
+<text x="20" y="257" font-size="13" fill="#1d4ed8">at 57600 baud</text>
+<text x="674.1" y="279" font-size="20" font-weight="bold" fill="#1d4ed8" text-anchor="middle">5</text>
+<line x1="184.4" x2="184.4" y1="243" y2="205" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="184.4" y="257" font-size="10" fill="#1d4ed8" text-anchor="middle">start</text>
+<circle cx="184.4" cy="205" r="4.5" fill="#1d4ed8"/>
+<line x1="293.2" x2="293.2" y1="243" y2="150" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="293.2" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">1</text>
+<circle cx="293.2" cy="150" r="4.5" fill="#1d4ed8"/>
+<line x1="402.1" x2="402.1" y1="243" y2="205" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="402.1" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">0</text>
+<circle cx="402.1" cy="205" r="4.5" fill="#1d4ed8"/>
+<line x1="510.9" x2="510.9" y1="243" y2="150" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="510.9" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">1</text>
+<circle cx="510.9" cy="150" r="4.5" fill="#1d4ed8"/>
+<line x1="619.7" x2="619.7" y1="243" y2="205" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="619.7" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">0</text>
+<circle cx="619.7" cy="205" r="4.5" fill="#1d4ed8"/>
+<line x1="728.5" x2="728.5" y1="243" y2="150" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="728.5" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">1</text>
+<circle cx="728.5" cy="150" r="4.5" fill="#1d4ed8"/>
+<line x1="837.4" x2="837.4" y1="243" y2="150" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="837.4" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">1</text>
+<circle cx="837.4" cy="150" r="4.5" fill="#1d4ed8"/>
+<line x1="946.2" x2="946.2" y1="243" y2="205" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="946.2" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">0</text>
+<circle cx="946.2" cy="205" r="4.5" fill="#1d4ed8"/>
+<line x1="1055.0" x2="1055.0" y1="243" y2="205" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="1055.0" y="257" font-size="13" fill="#1d4ed8" text-anchor="middle">0</text>
+<circle cx="1055.0" cy="205" r="4.5" fill="#1d4ed8"/>
+<line x1="1163.8" x2="1163.8" y1="243" y2="150" stroke="#1d4ed8" stroke-width=".6" stroke-dasharray="2 3"/><text x="1163.8" y="257" font-size="10" fill="#1d4ed8" text-anchor="middle">stop</text>
+<circle cx="1163.8" cy="150" r="4.5" fill="#1d4ed8"/>
+<text x="20" y="181" font-size="13" fill="#222">the wire</text>
+</svg>

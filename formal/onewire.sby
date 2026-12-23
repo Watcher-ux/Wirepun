@@ -1,0 +1,77 @@
+# P15 two messages on one wire at the same moment (fit/): for every byte value both listeners, running the
+# repo's own programs, hand over exactly the bytes sent to them, and no engine logs an error. One round.
+# speeds: one wire that reads as two UART texts, at two speeds in the ratio 2:1. The reach tasks (the end
+# is never reached) and the slow tasks (second talker 25% slow) must FAIL. Written by fit/prove.py --formal.
+[tasks]
+speeds
+speeds_reach
+speeds_slow
+uart_i2c
+uart_i2c_reach
+uart_i2c_slow
+uart_spi
+uart_spi_reach
+uart_spi_slow
+
+[options]
+mode bmc
+aigsmt none
+speeds: depth 3314
+speeds_reach: depth 3314
+speeds_slow: depth 3314
+uart_i2c: depth 3314
+uart_i2c_reach: depth 3314
+uart_i2c_slow: depth 3314
+uart_spi: depth 906
+uart_spi_reach: depth 906
+uart_spi_slow: depth 906
+speeds_reach: expect fail
+speeds_slow: expect fail
+uart_i2c_reach: expect fail
+uart_i2c_slow: expect fail
+uart_spi_reach: expect fail
+uart_spi_slow: expect fail
+
+[engines]
+abc bmc3
+
+[script]
+read_verilog -formal protoemu_engine.v protoemu_cluster.v protoemu_hcore.v
+speeds: read_verilog -formal fv_onewire_speeds.v
+speeds_reach: read_verilog -formal -DREACH fv_onewire_speeds.v
+speeds_slow: read_verilog -formal -DSLOW fv_onewire_speeds.v
+uart_i2c: read_verilog -formal fv_onewire_uart_i2c.v
+uart_i2c_reach: read_verilog -formal -DREACH fv_onewire_uart_i2c.v
+uart_i2c_slow: read_verilog -formal -DSLOW fv_onewire_uart_i2c.v
+uart_spi: read_verilog -formal fv_onewire_uart_spi.v
+uart_spi_reach: read_verilog -formal -DREACH fv_onewire_uart_spi.v
+uart_spi_slow: read_verilog -formal -DSLOW fv_onewire_uart_spi.v
+speeds: prep -top fv_onewire_speeds
+speeds_reach: prep -top fv_onewire_speeds
+speeds_slow: prep -top fv_onewire_speeds
+uart_i2c: prep -top fv_onewire_uart_i2c
+uart_i2c_reach: prep -top fv_onewire_uart_i2c
+uart_i2c_slow: prep -top fv_onewire_uart_i2c
+uart_spi: prep -top fv_onewire_uart_spi
+uart_spi_reach: prep -top fv_onewire_uart_spi
+uart_spi_slow: prep -top fv_onewire_uart_spi
+async2sync
+memory_map
+opt_clean
+techmap
+opt -fast
+setundef -zero
+
+[files]
+../src/protoemu_engine.v
+../src/protoemu_cluster.v
+../src/protoemu_hcore.v
+fv_onewire_speeds.v
+onewire_speeds_0.mem
+onewire_speeds_1.mem
+fv_onewire_uart_i2c.v
+onewire_uart_i2c_0.mem
+onewire_uart_i2c_1.mem
+fv_onewire_uart_spi.v
+onewire_uart_spi_0.mem
+onewire_uart_spi_1.mem

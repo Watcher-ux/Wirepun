@@ -1,0 +1,28 @@
+name: formal
+on: [push, workflow_dispatch]
+jobs:
+  formal:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      # sby, yosys, yices, bitwuzla and abc
+      - name: Install the OSS CAD Suite
+        uses: YosysHQ/setup-oss-cad-suite@v3
+
+      # P1 round trip, P2 bus safety, P3 one driver per pad, P4 clean reset,
+      # P5 row timing and watchdog, P6 shared-memory fetch turns, P7 FIFO order.
+      # See formal/README.md. Every task must end PASS, except roundtrip_reach,
+      # which is expected to FAIL (it shows the byte really arrives) and returns 0.
+      - name: SymbiYosys proofs
+        run: cd formal && make
+
+      - name: Upload proof logs
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: formal-logs
+          path: |
+            formal/*/logfile.txt
+            formal/*/status

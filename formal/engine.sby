@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
+# P2 bus safety, P4 clean stop, P5 row timing and watchdog, P7 FIFO order (one engine, any program)
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 40
+multiclock off
+
+[engines]
+prove: smtbmc yices
+cover: smtbmc yices
+
+[script]
+read_verilog -formal -DFORMAL_ENGINE protoemu_engine.v
+read_verilog -formal fv_engine.v
+prep -top fv_engine
+async2sync
+
+[files]
+../src/protoemu_engine.v
+fv_engine.v

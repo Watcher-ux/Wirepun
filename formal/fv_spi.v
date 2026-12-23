@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // P10 SPI round trip (formal/spi.sby): the chip's 4-engine cluster with its shared program
 // memory (two blocks of 2 engines, fixed turns of 2, FL = 3) runs asm/programs/spi_mode0.pasm. Engine 0 is the controller
 // (role A), engine 1 the peripheral (role B), engine 2 a sniffer (MON), engine 3 stopped,

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; I2C sniffer for role MON (passive): any transaction. After a START it takes bytes of
 ; 8 bits plus ACK or NACK, until a STOP or a repeated START, so writes of any length and
 ; register reads (repeated START, NACK on the last byte) both pass. Every byte, address

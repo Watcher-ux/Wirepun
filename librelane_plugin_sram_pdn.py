@@ -3,7 +3,7 @@ LibreLane plugin: extend the tile's Metal4 power stripes over the IHP SRAM
 macro (see odb_stripes.py for what the step does and why).
 
 Based on Ken Pettit's librelane_plugin_prism_pdn.py from
-https://github.com/kdp1965/ihp-um-janestreet-prism.
+https://github.com/kdp1965/ihp-um-janestreet-prism (Apache-2.0, (c) Ken Pettit).
 
 LibreLane loads this file automatically, as it imports any librelane_plugin_*
 module from the directory it runs in (the repository root). The "meta" block

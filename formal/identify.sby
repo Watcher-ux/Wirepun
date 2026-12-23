@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # P14 identify soundness: the listener of the true protocol never errs, counts its frame
 # and is ready for the next one at once (uart, spi, i2c: one frame from any ready state,
 # so any number of frames); the reach tasks show the end of the frame is reached; a wrong

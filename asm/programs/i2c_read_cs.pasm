@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; I2C register read with clock stretching: the same transaction as i2c_read.pasm, but
 ; before every SCL-high row the controller lets SCL go and then polls the line every
 ; a few cycles (a soft check of SCL plus jf) until it is really high. A target that holds

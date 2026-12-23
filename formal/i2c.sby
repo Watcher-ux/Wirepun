@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # P11 I2C round trip: controller -> target (2 bytes, ACKs) + sniffer on the 4-engine core (two blocks, FL = 3)
 [tasks]
 bmc

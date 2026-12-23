@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; UART 8N1 on lane 1: uart.pasm with the line on the engine's second lane, so two UART
 ; engines can share one pad nibble (a lane offset does the same with uart.pasm itself). Used by the
 ; full-duplex interposer: one engine talks on lane 0 of a nibble, another on lane 1.

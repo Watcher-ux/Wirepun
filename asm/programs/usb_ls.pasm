@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; USB low-speed packet with bit stuffing and CRC16 done by the engine:
 ; SYNC, PID, two data bytes, CRC16, EOP on a differential pair. dp and dm are both NRZI
 ; lanes and dm has its polarity bit set, as in usb_nrzi.pasm. Engine register 15 =

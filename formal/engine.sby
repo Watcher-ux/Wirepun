@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # P2 bus safety, P4 clean stop, P5 row timing and watchdog, P7 FIFO order (one engine, any program)
 [tasks]
 prove

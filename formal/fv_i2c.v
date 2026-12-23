@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // P11 I2C round trip (formal/i2c.sby): the chip's 4-engine cluster with its shared program
 // memory (two blocks of 2 engines, fixed turns of 2, FL = 3) runs asm/programs/i2c_write.pasm on open-drain SCL and SDA.
 // Engine 0 is the controller (role A), engine 1 the target (role B), engine 2 a sniffer

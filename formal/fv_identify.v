@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // P14 identify soundness (formal/identify.sby): the part of "never confidently wrong"
 // that lives in the chip. The 4-engine core (src/protoemu_hcore.v, FL = 3) runs the exact program image that
 // driver/identify.py loads for its scoring rounds (formal/identify.mem, written from the

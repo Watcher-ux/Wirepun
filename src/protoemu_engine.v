@@ -1,4 +1,4 @@
-//
+// Copyright (c) 2026 Ansh Choubey, SPDX-License-Identifier: Apache-2.0
 // protoemu engine (instruction set: ISA.md). Two engines share one memory in fixed turns, so a read
 // takes FL = 3 cycles; with prefetch (PF = 1, as in the chip) a row adds only 1 cycle to its period.
 // Async active-low reset (rst_n); `run` low holds the engine in its reset state (FIFOs excepted)

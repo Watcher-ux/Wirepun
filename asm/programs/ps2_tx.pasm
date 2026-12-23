@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; PS/2 host-to-device frame (host sending a command such as 0xFF reset or 0xED LEDs):
 ; the host holds CLK low, pulls DATA low (request to send, which is the start bit) and
 ; lets CLK go. The DEVICE then makes 12 clocks: start, 8 data bits LSB first, odd

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; SPI mode 0 listener for MOSI only: spi_mode0.pasm without the MISO lane and its FIFO
 ; ops, so a passive engine (role MON) stores exactly one byte per CS frame: the
 ; controller's MOSI byte. Used as the receive side of the SPI interposer: the bridge

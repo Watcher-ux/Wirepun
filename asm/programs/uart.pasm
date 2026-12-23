@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; UART 8N1, LSB first. Party A = transmitter, party B = receiver.
 ; Role A: transmits bytes from the TX FIFO.
 ; Role B: receives into the RX FIFO, checks start and stop bits.

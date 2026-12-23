@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; SPI mode 1 (CPOL=0, CPHA=1), MSB first, one byte per CS frame, full duplex.
 ; Data changes on the leading (rising) SCK edge and is sampled on the trailing one.
 ; Party A = controller (owns CS, SCK, MOSI), party B = peripheral (owns MISO).

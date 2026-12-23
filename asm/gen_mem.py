@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 """Assemble the example programs into files the Verilog testbenches load:
 test/programs/<name>.mem ($readmemh, one row per line) and
 test/programs/programs.vh (per-program open-drain mask, bit order, error vectors).

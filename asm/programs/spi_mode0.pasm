@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; SPI mode 0 (CPOL=0, CPHA=0), MSB first, one byte per CS frame, full duplex.
 ; Party A = controller (owns CS, SCK, MOSI), party B = peripheral (owns MISO).
 ; Role A: controller. Role B: peripheral. Role MON: sniffs both directions.

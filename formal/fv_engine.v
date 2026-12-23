@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // Formal harness for one engine (SymbiYosys, formal/engine.sby).
 // Any program: mem_dout is a free value every cycle. Host registers are free
 // constants (the register map writes them while the engine is stopped); run and

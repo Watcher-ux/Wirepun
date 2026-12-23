@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // Harness for the cluster (formal/cluster.sby): one block of 2 engines and its SRAM
 // path (EXT_MEM = 1), every input free: any program rows, any config, any run pattern,
 // any host FIFO traffic and lane levels.

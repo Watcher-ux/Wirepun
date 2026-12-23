@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; I2C register read (write-then-read): START, addr+W, ACK, register, ACK, repeated START,
 ; addr+R, ACK, then N bytes from the target. The controller ACKs every byte but the last
 ; and NACKs the last, then STOP. MSB first, open-drain SCL and SDA.

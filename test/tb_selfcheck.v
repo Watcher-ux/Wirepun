@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // Pure-Verilog self-checking testbench for the protoemu cluster RTL.
 // Three engines on one wired bus with pull-ups; the testbench can also pull
 // lanes low itself (ext_pull) to act as an independent reference device.

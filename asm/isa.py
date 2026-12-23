@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 """protoemu instruction set: row fields and encoding, used by the assembler.
 The hardware itself is defined by src/protoemu_engine.v; this file only packs rows."""
 from __future__ import annotations

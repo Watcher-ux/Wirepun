@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // P1 round trip (formal/roundtrip.sby): the chip's 4-engine cluster with its shared
 // program memory (two blocks of 2 engines, fixed turns of 2, FL = 3) runs the UART program from asm/programs/uart.pasm.
 // Engine 0 is the talker (role A), engine 1 the listener (role B), engines 2-3 stopped.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // P12 interposer round trip (formal/interposer.sby): listener, bridge, edit rule and talker end to end on the
 // 4-engine core (src/protoemu_hcore.v: two blocks of 2 engines, one image each, fixed
 // turns of 2, FL = 3), all engines running the one asm/programs/uart.pasm image. Engine 0

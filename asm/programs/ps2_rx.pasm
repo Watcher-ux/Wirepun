@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; PS/2 device-to-host frame (keyboard or mouse sending a byte): start 0, 8 data
 ; bits LSB first, odd parity, stop 1. CLK and DATA are open drain; the DEVICE makes
 ; the clock. Data changes while CLK is high and is read on the CLK fall.

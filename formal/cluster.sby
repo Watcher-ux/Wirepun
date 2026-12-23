@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # P6 shared-memory fetch turns (one SRAM, two engines, fixed turns)
 [options]
 mode prove

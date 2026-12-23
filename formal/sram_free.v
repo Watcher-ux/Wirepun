@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // Formal stand-in for the IHP SRAM macro (formal/top.sby): its output is free every
 // cycle, so the top-level proofs hold whatever program rows the macro returns.
 `default_nettype none

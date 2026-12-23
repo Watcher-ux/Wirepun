@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; Continuous NRZ stream (no start/stop per byte): one falling edge starts the
 ; frame, then bytes follow back to back, MSB first, with a 1-row gap between
 ; bytes. A listener has nothing to re-align on except the data edges, so this

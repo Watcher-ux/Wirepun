@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; USB-shaped packet on a differential pair.
 ; dp and dm both carry the same NRZI-coded data (set both lanes in the engine's
 ; NRZI mask); dm also has its polarity bit set, so the pair is

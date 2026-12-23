@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; Deliberately bad (formal/prove_program.py must FAIL it): uart.pasm, but the talker also
 ; pulls lane 1 low while idle, a lane the program never declared (.lanes names only
 ; `line`). Expected: free and pair fail at the declared-lanes check.

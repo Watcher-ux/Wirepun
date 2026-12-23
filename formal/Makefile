@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # Formal proofs (SymbiYosys). Needs sby, yosys, yices, bitwuzla and abc,
 # e.g. from the OSS CAD Suite. `make` runs all of them; each prints PASS or FAIL.
 PROOFS = engine cluster top roundtrip spi i2c interposer identify

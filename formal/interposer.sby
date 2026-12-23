@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # P12 interposer: UART in, bridge across the two blocks (1 -> 2; x30: 3 -> 0) + edit rule, UART out 
 [tasks]
 bmc

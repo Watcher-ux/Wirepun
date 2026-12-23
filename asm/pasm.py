@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 """pasm: protoemu assembler (ISA v0.3, see ISA.md).
 
 One row per line:   [label:] item item ... [; comment]

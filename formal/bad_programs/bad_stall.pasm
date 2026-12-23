@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; Deliberately bad: the receiver waits for the line to rise after the stop bit, but the
 ; line is already high, so it waits forever and never stores the byte (nowdt: no
 ; watchdog either). Expected: pair fails at the no-stall check.

@@ -1,4 +1,4 @@
-//
+// Copyright (c) 2026 Ansh Choubey, SPDX-License-Identifier: Apache-2.0
 // The 4-engine core: two blocks of 2 engines. Each block is protoemu_cluster with NENG = 2 and its
 // own program image (one IHP SRAM, in the top level). Fixed turns of 2, prefetch (ISA.md section 4).
 // The ports are those of a 4-engine protoemu_cluster, except that each block has its own

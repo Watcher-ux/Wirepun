@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; I2C-style clock generation with clock stretching (uses readback, rb).
 ; Party A = controller. It releases SCL, then reads it back: while a target
 ; holds SCL low the soft readback sets the flag and `jf` retries, so the high

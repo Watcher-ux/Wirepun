@@ -1,4 +1,4 @@
-//
+// Copyright (c) 2026 Ansh Choubey, SPDX-License-Identifier: Apache-2.0
 // Edge-timing probe (helps identify unknown signals): watches one pad, counts its edges
 // and keeps the shortest time between two edges, in clock cycles. On a UART line the
 // shortest gap is one bit time, so the host gets the baud directly; the

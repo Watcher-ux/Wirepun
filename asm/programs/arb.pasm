@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; Multi-controller arbitration on one open-drain line (uses readback, rb).
 ; Two engines both run role A and send a byte at the same time, MSB first.
 ; Every bit reads back: an engine that releases the line (sends 1) but sees 0

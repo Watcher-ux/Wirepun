@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; SPI mode 1 listener for MOSI only (CPHA=1: data changes on the leading SCK edge and is
 ; sampled on the trailing one): spi_mode1.pasm without the MISO lane and its FIFO ops, so a
 ; passive engine (role MON) stores exactly one byte per CS frame. With the SCK lane's

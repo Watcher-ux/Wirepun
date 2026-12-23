@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # Needs yosys (or yowasp-yosys) and downloads the IHP SG13G2 liberty once.
 set -e
 cd "$(dirname "$0")"

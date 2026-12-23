@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; I2C register read where an engine TARGET stretches the clock (needs readback, row bit 40).
 ; Same transaction as i2c_read_cs.pasm. Two changes:
 ; 1. Before each data byte the target takes SCL low itself (a row owned by B and timed

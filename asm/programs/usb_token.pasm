@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; USB low-speed token packet (IN, OUT, SETUP) with bit stuffing and CRC5 done by the engine
 ; : SYNC, PID, 7 address bits and 4 endpoint bits (11 bits, LSB first), CRC5, EOP.
 ; Engine register 15 = 0x13: NRZI lanes 0 and 1, bit 4 bit stuffing, bit 5 clear = CRC5.

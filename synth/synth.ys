@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Ansh Choubey
+# SPDX-License-Identifier: Apache-2.0
 # Area estimate (not the TT flow): yosys + abc against the IHP SG13G2 typical
 # liberty (CMOS5L uses the same standard-cell family). No placement, no buffering.
 # The shared IHP 256x48 SRAM macro is a black box here: add 70,850 um2 for each of the two.

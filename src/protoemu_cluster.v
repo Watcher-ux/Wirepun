@@ -1,4 +1,4 @@
-//
+// Copyright (c) 2026 Ansh Choubey, SPDX-License-Identifier: Apache-2.0
 // NENG engines sharing ONE program memory with fixed turns.
 // Every cycle the memory serves one engine (turn = cycle mod NENG) and
 // registers the row into that engine's read register. An engine samples its

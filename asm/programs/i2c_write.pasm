@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; I2C write transaction: START, N bytes from the controller each ACKed by the
 ; target, STOP. MSB first, open-drain SCL and SDA.
 ; Party A = controller (owns SCL and the data bits), party B = target (owns ACK).

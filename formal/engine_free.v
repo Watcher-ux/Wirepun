@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: © 2026 Ansh Choubey
+// SPDX-License-Identifier: Apache-2.0
 // Formal stand-in for protoemu_engine (formal/cluster.sby): every output, pc included,
 // is free every cycle. The fetch-turn proof then holds for ANY pc sequence, which covers
 // every program, jump, error and restart the real engine can make.

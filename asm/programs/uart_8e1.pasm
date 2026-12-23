@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; UART 8E1 (even parity), LSB first. Same as uart.pasm plus one parity row: the
 ; transmitter sends the even-parity bit, the receivers check it on chip (pareven).
 ; Change pareven to parodd for 8O1. Party A = transmitter, party B = receiver.

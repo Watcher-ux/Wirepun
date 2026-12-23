@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: © 2026 Ansh Choubey
+; SPDX-License-Identifier: Apache-2.0
 ; Deliberately bad: the receiver stores after every bit, eight bytes per frame, so a host
 ; that empties its RX FIFO once per transfer would see it overrun after two frames.
 ; Expected: pair fails (more bytes stored than were sent).

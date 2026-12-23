@@ -1,4 +1,4 @@
-//
+// Copyright (c) 2026 Ansh Choubey, SPDX-License-Identifier: Apache-2.0
 // Host interface: SPI target, mode 0 (CPOL=0, CPHA=0), MSB first, oversampled (SCK <= clk/8).
 // A frame (CS low) is: command byte, address byte, then data bytes.
 //   For every data byte received: wr_stb with (cmd, addr, ptr, wr_data).

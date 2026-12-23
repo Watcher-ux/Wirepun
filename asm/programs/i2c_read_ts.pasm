@@ -11,8 +11,8 @@
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb
-.period P0 40
-.period P1 40
+.period P0 49
+.period P1 49
 .errvec resync          ; listeners: wait for a real STOP, then idle
 .errvec.A abort         ; controller: clean STOP, then idle
 

@@ -11,5 +11,5 @@
 
 idle:  line=1@A ld.A ldc c0,8                 ; A: idle high, wait for a byte
 start: line=0@A sync=line:fall nowdt t=P0 obs=full  ; B/MON re-centre on the start edge
-bit:   line=D@A shift t=P0 obs=track sync=line:any jnz c0,bit  ; N14: re-centre on every data edge
+bit:   line=D@A shift t=P0 obs=track sync=line:any jnz c0,bit  ; re-centre on every data edge
 stop:  line=1@A t=P0 obs=half st.A frame jmp idle  ; listeners end mid-stop

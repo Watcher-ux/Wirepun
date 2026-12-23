@@ -1,7 +1,7 @@
 ; UART 8E1 (even parity), LSB first. Same as uart.pasm plus one parity row: the
 ; transmitter sends the even-parity bit, the receivers check it on chip (pareven).
 ; Change pareven to parodd for 8O1. Party A = transmitter, party B = receiver.
-; P0 = cycles per bit - FL, as in uart.pasm.
+; P0 = cycles per bit - 1, as in uart.pasm.
 .lanes line
 .bitorder lsb
 .period P0 520

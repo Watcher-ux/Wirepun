@@ -1,4 +1,4 @@
-; I2C-style clock generation with clock stretching (lab-c readback demo).
+; I2C-style clock generation with clock stretching (uses readback, rb).
 ; Party A = controller. It releases SCL, then reads it back: while a target
 ; holds SCL low the soft readback sets the flag and `jf` retries, so the high
 ; phase only starts once SCL is really high. Each completed clock is a frame.

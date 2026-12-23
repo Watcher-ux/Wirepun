@@ -1,7 +1,7 @@
 ; SPI mode 1 (CPOL=0, CPHA=1), MSB first, one byte per CS frame, full duplex.
 ; Data changes on the leading (rising) SCK edge and is sampled on the trailing one.
 ; Party A = controller (owns CS, SCK, MOSI), party B = peripheral (owns MISO).
-; Modes 2 and 3 need no program of their own (strategy N15): load spi_mode0 or
+; Modes 2 and 3 need no program of their own: load spi_mode0 or
 ; this program and set the SCK lane's polarity bit (register 7 bit 5), so CPOL
 ; is a pin property and the 64-row shared image keeps one copy per phase.
 ; P0 = half SCK period - 1.

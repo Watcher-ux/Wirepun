@@ -4,7 +4,7 @@
 ; Role A: controller (TX FIFO holds address+W byte, then data bytes).
 ; Role B: target (RX FIFO gets every byte, drives ACK).
 ; Role MON: passive sniffer, checks START/STOP framing and that every ACK is low.
-; P0 = half SCL period - 1. No clock stretching in v0.1.
+; P0 = half SCL period - 1. No clock stretching here: see i2c_read_cs.pasm.
 ; Byte count comes from c1 (here 2: address byte + one data byte).
 ; prove: bytes_a=2 p0=4-5 depth=700
 .lanes scl sda

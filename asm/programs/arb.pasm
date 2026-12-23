@@ -1,4 +1,4 @@
-; Multi-controller arbitration on one open-drain line (lab-c readback demo).
+; Multi-controller arbitration on one open-drain line (uses readback, rb).
 ; Two engines both run role A and send a byte at the same time, MSB first.
 ; Every bit reads back: an engine that releases the line (sends 1) but sees 0
 ; has lost, lets go at once and halts. The winner's byte arrives intact at a

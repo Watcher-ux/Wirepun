@@ -6,8 +6,8 @@
 ; Role B: PS/2 host. Checks start, odd parity and stop on the CLK falls; RX FIFO gets the byte.
 ; Role MON: passive sniffer, same checks and RX bytes as B.
 ; Parity is made and checked on chip (parodd rows); ldc clears it at the start of a frame.
-; P0 = a quarter CLK period - FL (CLK low 1 row, high 2 rows). Real PS/2 (10-16.7 kHz)
-; at 60 MHz: P0 about 900-1500. No inhibit check: lab-b has no readback.
+; P0 = a quarter CLK period - 1 (CLK low 1 row, high 2 rows). Real PS/2 (10-16.7 kHz)
+; at 60 MHz: P0 about 900-1500. No inhibit check.
 ; prove: p0=4-5 depth=450
 .lanes clk dat
 .opendrain clk dat

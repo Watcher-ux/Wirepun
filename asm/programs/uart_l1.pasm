@@ -1,5 +1,5 @@
 ; UART 8N1 on lane 1: uart.pasm with the line on the engine's second lane, so two UART
-; engines can share one pad nibble (lab-b has no per-lane pin map). Used by the
+; engines can share one pad nibble (a lane offset does the same with uart.pasm itself). Used by the
 ; full-duplex interposer: one engine talks on lane 0 of a nibble, another on lane 1.
 ; Roles and P0 as in uart.pasm.
 .lanes spare line

@@ -5,7 +5,7 @@
 ; The first bit of each byte can also be the SDA level just before a STOP or a repeated
 ; START, so after sampling it the engine watches both lines while SCL stays high: SCL
 ; falling means it was a data bit, SDA rising is a STOP, SDA falling a repeated START.
-; Each watch row lasts P0 + FL clocks; at P0 = 4 that is well inside the 0.6 us that I2C
+; Each watch row lasts P0 + 1 clocks; at P0 = 4 that is well inside the 0.6 us that I2C
 ; keeps SCL high at 400 kHz. ACK/NACK is not checked (a read ends in NACK).
 ; Errors: SDA falling while SCL is low where a START is expected.
 .lanes scl sda

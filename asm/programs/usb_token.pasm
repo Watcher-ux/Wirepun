@@ -1,5 +1,5 @@
 ; USB low-speed token packet (IN, OUT, SETUP) with bit stuffing and CRC5 done by the engine
-; (Dec 20): SYNC, PID, 7 address bits and 4 endpoint bits (11 bits, LSB first), CRC5, EOP.
+; : SYNC, PID, 7 address bits and 4 endpoint bits (11 bits, LSB first), CRC5, EOP.
 ; Engine register 15 = 0x13: NRZI lanes 0 and 1, bit 4 bit stuffing, bit 5 clear = CRC5.
 ;   Party A = sender: TX FIFO holds 0x80 (SYNC), PID, addr | endp[0] << 7, endp >> 1.
 ;   Party B = receiver, MON = checker: RX FIFO gets PID, the first 8 token bits, then the
@@ -9,7 +9,7 @@
 ; prove: reg15=0x13 inv=2 bytes_a=4 fix_a=0:0x80 b_from=1 check_b=2 p0=4 depth=480
 .lanes dp dm
 .bitorder lsb
-.period P0 35
+.period P0 39
 .errvec init
 
 init:  dp=1@A dm=1@A t=P0 ld.A ldc c0,6                         ; idle J; A loads SYNC

@@ -1,6 +1,6 @@
 ; I2C register read with clock stretching: the same transaction as i2c_read.pasm, but
 ; before every SCL-high row the controller lets SCL go and then polls the line every
-; FL+1 cycles (a soft check of SCL plus jf) until it is really high. A target that holds
+; a few cycles (a soft check of SCL plus jf) until it is really high. A target that holds
 ; SCL low therefore stretches the clock, for as long as it likes (no watchdog here).
 ; The high row then times the high phase from the moment SCL was seen high; listeners
 ; use obs=half there, so a poll that saw SCL a few cycles late can't miss the next fall.
@@ -12,8 +12,8 @@
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb
-.period P0 40
-.period P1 40
+.period P0 49
+.period P1 49
 .errvec resync          ; listeners: wait for a real STOP, then idle
 .errvec.A abort         ; controller: clean STOP, then idle
 

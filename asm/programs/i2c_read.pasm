@@ -7,9 +7,9 @@
 ; Role B: target. TX FIFO: the N data bytes. RX FIFO: addr+W, register, addr+R.
 ; Role MON: passive sniffer: checks START, repeated START, every ACK, the final NACK and
 ;   STOP; RX FIFO gets all 3 + N bytes in order.
-; SCL low = 2 rows of P0, SCL high = 1 row of P1 (both + FL cycles):
-;   100 kHz: P0 = 175, P1 = 235 (low 6.0 us, high 4.0 us: 600 cycles, 100 kHz at most)
-;   400 kHz: P0 = 45,  P1 = 45  (low 1.67 us, high 0.83 us: 150 cycles, 400 kHz at most)
+; SCL low = 2 rows of P0, SCL high = 1 row of P1 (each + 1 clock):
+;   100 kHz: P0 = 179, P1 = 239 (low 6.0 us, high 4.0 us: 600 cycles, 100 kHz at most)
+;   400 kHz: P0 = 49,  P1 = 49  (low 1.67 us, high 0.83 us: 150 cycles, 400 kHz at most)
 ; I2C needs low >= 4.7 / 1.3 us and high >= 4.0 / 0.6 us at 100 / 400 kHz (60 MHz clock).
 ; N (bytes to read) is the immediate of `ldc c1` in the row marked N below.
 ; No clock stretching: see i2c_read_cs.pasm for a controller that waits for it.
@@ -17,8 +17,8 @@
 .lanes scl sda
 .opendrain scl sda
 .bitorder msb
-.period P0 45
-.period P1 45
+.period P0 49
+.period P1 49
 .errvec resync          ; listeners: wait for a real STOP, then idle
 .errvec.A abort         ; controller: clean STOP, then idle
 

@@ -1,7 +1,7 @@
-; Same as stream.pasm but with fixed-timing listener rows (no N14). Continuous NRZ stream (no start/stop per byte): one falling edge starts the
+; Same as stream.pasm but with fixed-timing listener rows (no obs=track). Continuous NRZ stream (no start/stop per byte): one falling edge starts the
 ; frame, then bytes follow back to back, MSB first, with a 1-row gap between
 ; bytes. A listener has nothing to re-align on except the data edges, so this
-; is where per-edge re-centring (obs=track, strategy N14) pays off.
+; is where per-edge re-centring (obs=track) pays off.
 ; Party A = sender, B = receiver, MON = checker.
 ; prove: bytes_a=2 tail=1
 .lanes line

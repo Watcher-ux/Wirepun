@@ -1,13 +1,13 @@
-; USB-shaped packet on a differential pair (strategy #10 / N16, plan C3).
+; USB-shaped packet on a differential pair.
 ; dp and dm both carry the same NRZI-coded data (set both lanes in the engine's
-; NRZI mask); dm also has its polarity bit set (N15), so the pair is
+; NRZI mask); dm also has its polarity bit set, so the pair is
 ; differential with no extra rows. Constants are raw line states:
 ;   J = dp 1, dm 1 (dm pin low)    K = dp 0, dm 0 (dm pin high)
 ;   SE0 = dp 0, dm 1 (both pins low)
 ; Packet: K (start), 3 bytes NRZI LSB first, SE0 SE0 J (end of packet).
 ; Party A = sender (host or device), B = receiver, MON = checker. The receiver
-; re-centres on every edge (obs=track, N14), which NRZI data needs.
-; Bit stuffing is not done yet (see STRATEGIES.md N16).
+; re-centres on every edge (obs=track), which NRZI data needs.
+; No bit stuffing here: usb_ls.pasm and usb_token.pasm have it.
 ; prove: reg15=0x03 inv=2 bytes_a=3 p0=4 depth=420
 .lanes dp dm
 .bitorder lsb

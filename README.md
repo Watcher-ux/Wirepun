@@ -1,10 +1,10 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/formal/badge.svg) ![](../../workflows/docs/badge.svg)
 
-# protoemu
+# Wirepun
 
 **A chip that speaks wire protocols from small programs, and can put two different messages on one wire at the same moment.**
 
-I designed protoemu for fun, as my entry for the Jane Street Protocol Emulator ASIC competition: 8x4 Tiny Tapeout tiles, IHP 130 nm CMOS5L, 60 MHz. It has four small engines. Each one runs a program of wide rows, and each row says what every wire does for one step of the protocol. UART, SPI, I2C, PS/2 and the low-speed USB line layer are all programs, loaded over SPI after the chip is made. One program can talk, listen or check, and a tool [fits two of them onto one wire](#two-messages-on-one-wire-at-the-same-moment).
+I designed Wirepun for fun, as my entry for the Jane Street Protocol Emulator ASIC competition: 8x4 Tiny Tapeout tiles, IHP 130 nm CMOS5L, 60 MHz. It has four small engines. Each one runs a program of wide rows, and each row says what every wire does for one step of the protocol. UART, SPI, I2C, PS/2 and the low-speed USB line layer are all programs, loaded over SPI after the chip is made. One program can talk, listen or check, and a tool [fits two of them onto one wire](#two-messages-on-one-wire-at-the-same-moment). My code still uses the working name, protoemu.
 
 ## The architecture changes
 

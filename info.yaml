@@ -1,6 +1,6 @@
 # Tiny Tapeout project information
 project:
-  title:        "protoemu: protocol engines that can put two messages on one wire"
+  title:        "Wirepun: protocol engines that can put two messages on one wire"
   author:       "Ansh Choubey"
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "Four programmable protocol engines on two IHP 256x48 SRAMs, able to put two different messages on one wire at the same moment"

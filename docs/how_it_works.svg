@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 960" font-family="sans-serif">
-<title>How protoemu is built</title>
+<title>How Wirepun is built</title>
 <desc>The host talks SPI to the registers, the program loader and the byte FIFOs. Programs go into two SRAMs of 256 rows of 48 bits. SRAM 0 serves engines 0 and 1, SRAM 1 serves engines 2 and 3. Bytes go between the FIFOs and the engines. A bridge with an edit rule passes bytes from each engine to the next, in a ring. The engines drive and read the pins, and an edge probe times one pin.</desc>
 <defs>
 <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#444"/></marker>

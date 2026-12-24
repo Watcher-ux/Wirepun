@@ -1,0 +1,2 @@
+{"talk":   {"wires": {"key": 0}, "engines": [{"engine": 0, "file": "uart.pasm", "role": "A", "p0": 6249, "inv": 1}]},
+ "listen": {"wires": {"key": 4}, "engines": [{"engine": 1, "file": "uart.pasm", "role": "B", "p0": 6249, "inv": 1}], "read": [1]}}

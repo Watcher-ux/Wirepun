@@ -1,0 +1,16 @@
+{
+ "id": "lin",
+ "frozen": true,
+ "card": "1b7d98be4cd435e87e452e5bdabe7992ec1cb054fe698657fa7eed45e4e5a044",
+ "program": "5abbc3b90e5c2f4b37edc5d2cd5690809aeac68bbd1c5642255d1b1865eff0b7",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 40,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 6.0
+}

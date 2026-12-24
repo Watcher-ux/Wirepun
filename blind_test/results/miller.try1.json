@@ -1,0 +1,16 @@
+{
+ "id": "miller",
+ "frozen": true,
+ "card": "19eefc0a48d75fc262e39cfb9d4df38b6e020e38b2332b420f9fd1f8d430f7f0",
+ "program": "dc6d0020c81a3397e797fa29fa6c6bab1f7e411652e764e05c00a3b2b25e8b11",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 37,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": false,
+ "seconds": 8.3
+}

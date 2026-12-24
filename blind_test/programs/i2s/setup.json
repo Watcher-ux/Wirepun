@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 49152000, "wires": {"sck": 0, "ws": 1, "sd": 2}, "engines": [{"engine": 0, "file": "i2s.pasm", "role": "A"}]},
+ "listen": {"clock_hz": 49152000, "wires": {"sck": 0, "ws": 1, "sd": 2}, "engines": [{"engine": 0, "file": "i2s.pasm", "role": "MON", "entry": 26}], "read": [0]}}

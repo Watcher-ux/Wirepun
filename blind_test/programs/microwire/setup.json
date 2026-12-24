@@ -1,0 +1,2 @@
+{"talk": {"wires": {"cs": 0, "sk": 1, "si": 2, "so": 3}, "engines": [{"engine": 0, "file": "microwire.pasm", "role": "A"}]},
+ "listen": {"wires": {"cs": 4, "sk": 5, "si": 6, "so": 7}, "engines": [{"engine": 1, "file": "microwire.pasm", "role": "B"}], "read": [1]}}

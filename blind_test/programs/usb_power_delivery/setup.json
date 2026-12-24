@@ -1,0 +1,9 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"cc1": 0}, "helper_wires": [1, 2, 3], "engines": [
+            {"engine": 0, "file": "pd.pasm", "role": "A", "entry": 3, "p0": 166, "p1": 199, "p2": 1808},
+            {"engine": 1, "file": "pd.pasm", "role": "A", "pin_mode": 1, "entry": 82, "line_code": 9, "p0": 93, "p2": 99},
+            {"engine": 3, "file": "pd.pasm", "role": "A", "pin_mode": 1, "entry": 75, "p0": 166, "p1": 199, "p2": 1808}]},
+ "listen": {"clock_hz": 60000000, "wires": {"cc1": 0}, "helper_wires": [1, 2, 3], "engines": [
+            {"engine": 0, "file": "pd.pasm", "role": "A", "entry": 0, "p0": 166, "p1": 199, "p2": 1808},
+            {"engine": 1, "file": "pd.pasm", "role": "A", "pin_mode": 1, "entry": 81, "line_code": 9, "p0": 93, "p2": 99},
+            {"engine": 2, "file": "pd.pasm", "role": "B", "entry": 104, "line_code": 1, "p0": 260, "p1": 11, "p2": 3},
+            {"engine": 3, "file": "pd.pasm", "role": "A", "pin_mode": 1, "entry": 190, "p0": 166, "p1": 199, "p2": 1808}], "read": [3]}}

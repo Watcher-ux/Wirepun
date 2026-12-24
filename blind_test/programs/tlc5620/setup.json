@@ -1,0 +1,4 @@
+{"talk": {"clock_hz": 24000000, "wires": {"clk": 0, "data": 1, "load": 2, "ldac": 3},
+          "engines": [{"engine": 0, "file": "tlc5620.pasm", "role": "A"},
+                      {"engine": 1, "file": "tlc5620.pasm", "role": "A", "pin_mode": 1, "entry": 12}]},
+ "listen": {"clock_hz": 60000000, "wires": {"clk": 0, "data": 1, "load": 2, "ldac": 3}, "engines": [{"engine": 0, "file": "tlc5620.pasm", "role": "MON", "entry": 16}], "read": [0]}}

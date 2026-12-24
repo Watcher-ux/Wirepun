@@ -1,0 +1,126 @@
+{
+ "n": 2,
+ "name": "CHORD-2",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 243,
+ "same_signal": 243,
+ "worst_percent": 24.2,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "wrong_check_refused": 100,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "bbe9a6ae4523812794a8d90017",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 199 (1): 1000 ns, Gemini has 808"
+  },
+  {
+   "message": "c793449cdfcc7fff07104c",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 129 (1): 1000 ns, Gemini has 808"
+  },
+  {
+   "message": "881df749ee49e0420be0257fdc4736b6",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 197 (1): 1000 ns, Gemini has 808"
+  },
+  {
+   "message": "cbe73ff809664be07d9241af0b6b",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 59 (1): 1000 ns, Gemini has 808"
+  },
+  {
+   "message": "1843b7a201eac53a",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 145 (1): 983 ns, Gemini has 808"
+  },
+  {
+   "message": "3db302c81de0b52d7fd8",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 149 (1): 1000 ns, Gemini has 808"
+  },
+  {
+   "message": "bff83294951ef5c91908",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 27 (1): 1000 ns, Gemini has 808"
+  },
+  {
+   "message": "7862",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 49 (1): 967 ns, Gemini has 808"
+  },
+  {
+   "message": "c9fc8d0f",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 5 (1): 600 ns, Gemini has 792"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 51 (1): 600 ns, Gemini has 792"
+  },
+  {
+   "message": "a44042eb1245a2167e53a4c42768",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 3 (1): 600 ns, Gemini has 792"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 3 (1): 600 ns, Gemini has 792"
+  }
+ ]
+}

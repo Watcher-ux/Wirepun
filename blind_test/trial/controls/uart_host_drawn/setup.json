@@ -1,0 +1,1 @@
+{"talk": {"wires": {"tx": 0}, "engines": [{"engine": 0, "file": "player.pasm", "role": "A", "p0": 520}]}}

@@ -1,0 +1,61 @@
+{
+ "talk": {
+  "clock_hz": 60000000,
+  "wires": {
+   "cs": 0,
+   "sk": 1,
+   "si": 2,
+   "so": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "eeprom93xx.pasm",
+    "role": "A",
+    "entry": 0,
+    "pin_mode": 1,
+    "p0": 29,
+    "p1": 19,
+    "p2": 9
+   },
+   {
+    "engine": 1,
+    "file": "eeprom93xx.pasm",
+    "role": "A",
+    "entry": 18,
+    "pin_mode": 1,
+    "p0": 29,
+    "p1": 239,
+    "p2": 9
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 60000000,
+  "wires": {
+   "cs": 0,
+   "sk": 1,
+   "si": 2,
+   "so": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "eeprom93xx.pasm",
+    "role": "B",
+    "entry": 22,
+    "pin_mode": 1
+   },
+   {
+    "engine": 1,
+    "file": "eeprom93xx.pasm",
+    "role": "B",
+    "entry": 57,
+    "pin_mode": 1
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

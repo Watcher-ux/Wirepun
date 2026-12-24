@@ -1,0 +1,245 @@
+id	name	switched off by default
+r01	Silvercrest Remote Control	
+r02	Rubicson, TFA 30.3197 or InFactory PT-310 Temperature Sensor	
+r03	Prologue, FreeTec NC-7104, NC-7159-675 temperature sensor	
+r04	Waveman Switch Transmitter	
+r06	ELV EM 1000	yes
+r07	ELV WS 2000	yes
+r08	LaCrosse TX Temperature / Humidity Sensor	
+r10	Acurite 896 Rain Gauge	
+r11	Acurite 609TXC Temperature and Humidity Sensor	
+r12	Oregon Scientific Weather Sensor	
+r13	Mebus 433	yes
+r14	Intertechno 433	yes
+r15	KlikAanKlikUit Wireless Switch	
+r16	AlectoV1 Weather Sensor (Alecto WS3500 WS4500 Ventus W155/W044 Oregon)	
+r17	Cardin S466-TX2	
+r18	Fine Offset Electronics, WH2, WH5, Telldus Temperature/Humidity/Rain Sensor	
+r19	Nexus, FreeTec NC-7345, NX-3980, Solight TE82S, TFA 30.3209 temperature/humidity sensor	
+r20	Ambient Weather F007TH, TFA 30.3208.02, SwitchDocLabs F016TH temperature sensor	
+r21	Calibeur RF-104 Sensor	
+r22	X10 RF	
+r23	DSC Security Contact	
+r24	Brennenstuhl RCS 2044	yes
+r25	Globaltronics GT-WT-02 Sensor	
+r26	Danfoss CFR Thermostat	
+r29	Chuango Security Technology	
+r30	Generic Remote SC226x EV1527	
+r31	TFA-Twin-Plus-30.3049, Conrad KW9010, Ea2 BL999	
+r32	Fine Offset Electronics WH1080/WH3080 Weather Station	
+r33	WT450, WT260H, WT405H	
+r34	LaCrosse WS-2310 / WS-3600 Weather Station	
+r35	Esperanza EWS	
+r36	Efergy e2 classic	
+r37	Inovalley kw9015b, TFA Dostmann 30.3161 (Rain and temperature sensor)	yes
+r38	Generic temperature sensor 1	
+r39	WG-PB12V1 Temperature Sensor	
+r40	Acurite 592TXR Temp/Humidity, 592TX Temp, 5n1 Weather Station, 6045 Lightning, 899 Rain, 3N1, Atlas	
+r41	Acurite 986 Refrigerator / Freezer Thermometer	
+r42	HIDEKI TS04 Temperature, Humidity, Wind and Rain Sensor	
+r43	Watchman Sonic / Apollo Ultrasonic / Beckett Rocket oil tank monitor	
+r44	CurrentCost Current Sensor	
+r45	emonTx OpenEnergyMonitor	
+r46	HT680 Remote control	
+r47	Conrad S3318P, FreeTec NC-5849-913 temperature humidity sensor	
+r48	Akhan 100F14 remote keyless entry	
+r49	Quhwa	
+r50	OSv1 Temperature Sensor	
+r51	Proove / Nexa / KlikAanKlikUit Wireless Switch	
+r52	Bresser Thermo-/Hygro-Sensor 3CH	
+r53	Springfield Temperature and Soil Moisture	
+r54	Oregon Scientific SL109H Remote Thermal Hygro Sensor	
+r55	Acurite 606TX Temperature Sensor	
+r56	TFA pool temperature sensor	
+r57	Kedsum Temperature & Humidity Sensor, Pearl NC-7415	
+r58	Blyss DC5-UK-WH	
+r59	Steelmate TPMS	
+r60	Schrader TPMS	
+r61	LightwaveRF	yes
+r62	Elro DB286A Doorbell	yes
+r63	Efergy Optical	
+r64	Honda Car Key	yes
+r67	Radiohead ASK	
+r68	Kerui PIR / Contact Sensor	
+r69	Fine Offset WH1050 Weather Station	
+r70	Honeywell Door/Window Sensor, 2Gig DW10/DW11, RE208 repeater	
+r71	Maverick ET-732/733 BBQ Sensor	
+r72	RF-tech	yes
+r73	LaCrosse TX141-Bv2, TX141TH-Bv2, TX141-Bv3, TX141W, TX145wsdth, (TFA, ORIA) sensor	
+r74	Acurite 00275rm,00276rm Temp/Humidity with optional probe	
+r75	LaCrosse TX35DTH-IT, TFA Dostmann 30.3155 Temperature/Humidity sensor	
+r76	LaCrosse TX29IT, TFA Dostmann 30.3159.IT Temperature sensor	
+r77	Vaillant calorMatic VRT340f Central Heating Control	
+r78	Fine Offset Electronics, WH25, WH32B, WH24, WH65B, HP1000, Misol WS2320 Temperature/Humidity/Pressure Sensor	
+r79	Fine Offset Electronics, WH0530 Temperature/Rain Sensor	
+r80	IBIS beacon	
+r81	Oil Ultrasonic STANDARD FSK	
+r82	Citroen TPMS	
+r83	Oil Ultrasonic STANDARD ASK	
+r84	Thermopro TP11 Thermometer	
+r85	Solight TE44/TE66, EMOS E0107T, NX-6876-917	
+r86	Wireless Smoke and Heat Detector GS 558	
+r87	Generic wireless motion sensor	
+r88	Toyota TPMS	
+r89	Ford TPMS	
+r90	Renault TPMS	
+r91	inFactory, nor-tec, FreeTec NC-3982-913 temperature humidity sensor	
+r92	FT-004-B Temperature Sensor	
+r93	Ford Car Key	
+r94	Philips outdoor temperature sensor (type AJ3650)	
+r95	Schrader TPMS EG53MA4, PA66GF35	
+r96	Nexa	
+r97	ThermoPro TP08/TP12/TP20 thermometer	
+r98	GE Color Effects	
+r99	X10 Security	
+r100	Interlogix GE UTC Security Devices	
+r101	Dish remote 6.3	yes
+r102	SimpliSafe Home Security System (May require disabling automatic gain for KeyPad decodes)	
+r103	Sensible Living Mini-Plant Moisture Sensor	
+r104	Wireless M-Bus, Mode C&T, 100kbps (-f 868.95M -s 1200k)	
+r105	Wireless M-Bus, Mode S, 32.768kbps (-f 868.3M -s 1000k)	
+r106	Wireless M-Bus, Mode R, 4.8kbps (-f 868.33M)	yes
+r107	Wireless M-Bus, Mode F, 2.4kbps	yes
+r108	Hyundai WS SENZOR Remote Temperature Sensor	
+r109	WT0124 Pool Thermometer	
+r110	PMV-107J (Toyota) TPMS	
+r111	Emos TTX201 Temperature Sensor	
+r112	Ambient Weather TX-8300 Temperature/Humidity Sensor	
+r113	Ambient Weather WH31E Thermo-Hygrometer Sensor, EcoWitt WH40 rain gauge	
+r114	Maverick et73	
+r115	Honeywell ActivLink, Wireless Doorbell	
+r116	Honeywell ActivLink, Wireless Doorbell (FSK)	
+r117	ESA1000 / ESA2000 Energy Monitor	yes
+r118	Biltema rain gauge	yes
+r119	Bresser Weather Center 5-in-1	
+r120	Digitech XC-0324 / AmbientWeather FT005TH temp/hum sensor	
+r121	Opus/Imagintronix XT300 Soil Moisture	
+r122	FS20	yes
+r123	Jansite TPMS Model TY02S	yes
+r124	LaCrosse/ELV/Conrad WS7000/WS2500 weather sensors	
+r125	TS-FT002 Wireless Ultrasonic Tank Liquid Level Meter With Temperature Sensor	
+r126	Companion WTR001 Temperature Sensor	
+r127	Ecowitt Wireless Outdoor Thermometer WH53/WH0280/WH0281A	
+r128	DirecTV RC66RX Remote Control	
+r129	Eurochron temperature and humidity sensor	yes
+r130	IKEA Sparsnas Energy Meter Monitor	
+r131	Microchip HCS200/HCS300 KeeLoq Hopping Encoder based remotes	
+r132	TFA Dostmann 30.3196 T/H outdoor sensor	
+r133	Rubicson 48659 Thermometer	
+r134	AOK Weather Station rebrand Holman Industries iWeather WS5029, Conrad AOK-5056, Optex 990018	
+r135	Philips outdoor temperature sensor (type AJ7010)	
+r136	ESIC EMT7110 power meter	
+r137	Globaltronics QUIGG GT-TMBBQ-05	
+r138	Globaltronics GT-WT-03 Sensor	
+r139	Norgo NGE101	
+r140	Elantra2012 TPMS	
+r141	Auriol HG02832, HG05124A-DCF, Rubicson 48957 temperature/humidity sensor	
+r142	Fine Offset Electronics/ECOWITT WH51, SwitchDoc Labs SM23 Soil Moisture Sensor	
+r143	Holman Industries iWeather WS5029 weather station (older PWM)	
+r144	TBH weather sensor	
+r145	WS2032 weather station	
+r146	Auriol AFW2A1 temperature/humidity sensor	
+r147	TFA Drop Rain Gauge 30.3233.01	
+r148	DSC Security Contact (WS4945)	
+r149	ERT Standard Consumption Message (SCM)	
+r150	Klimalogg	yes
+r151	Visonic powercode	
+r152	Eurochron EFTH-800 temperature and humidity sensor	
+r153	Cotech 36-7959, SwitchDocLabs FT020T wireless weather station with USB	
+r154	Standard Consumption Message Plus (SCMplus)	
+r155	Fine Offset Electronics WH1080/WH3080 Weather Station (FSK)	
+r156	Abarth 124 Spider TPMS	
+r157	Missil ML0757 weather station	
+r158	Sharp SPC775 weather station	
+r159	Insteon	
+r160	ERT Interval Data Message (IDM)	
+r161	ERT Interval Data Message (IDM) for Net Meters	
+r162	ThermoPro-TX2 temperature sensor	yes
+r163	Acurite 590TX Temperature with optional Humidity	
+r164	Security+ 2.0 (Keyfob)	
+r165	TFA Dostmann 30.3221.02 T/H Outdoor Sensor	
+r166	LaCrosse Technology View LTV-WSDTH01 Breeze Pro Wind Sensor	
+r167	Somfy RTS	
+r168	Schrader TPMS SMD3MA4 (Subaru) 3039 (Infiniti, Nissan, Renault)	
+r169	Nice Flor-s remote control for gates	yes
+r170	LaCrosse Technology View LTV-WR1 Multi Sensor	
+r171	LaCrosse Technology View LTV-TH Thermo/Hygro Sensor	
+r172	Bresser Weather Center 6-in-1, 7-in-1 indoor, soil, new 5-in-1, 3-in-1 wind gauge, Froggit WH6000, Ventus C8488A	
+r173	Bresser Weather Center 7-in-1, Air Quality PM2.5 / PM10	
+r174	EcoDHOME Smart Socket and MCEE Solar monitor	
+r175	LaCrosse Technology View LTV-R1, LTV-R3 Rainfall Gauge, LTV-W1/W2 Wind Sensor	
+r176	BlueLine Innovations Power Cost Monitor	
+r177	Burnhard BBQ thermometer	
+r178	Security+ (Keyfob)	
+r179	Cavius smoke, heat and water detector	
+r180	Jansite TPMS Model Solar	
+r181	Amazon Basics Meat Thermometer	
+r182	TFA Marbella Pool Thermometer	
+r183	Auriol AHFL temperature/humidity sensor	
+r184	Auriol AFT 77 B2 temperature sensor	
+r185	Honeywell CM921 Wireless Programmable Room Thermostat	
+r186	Hyundai TPMS (VDO)	
+r187	RojaFlex shutter and remote devices	
+r188	Marlec Solar iBoost+ sensors	
+r189	Somfy io-homecontrol	
+r190	Ambient Weather WH31L (FineOffset WH57) Lightning-Strike sensor	
+r191	Markisol, E-Motion, BOFU, Rollerhouse, BF-30x, BF-415 curtain remote	
+r192	Govee Water Leak Detector H5054, Door Contact Sensor B5023	
+r193	Clipsal CMR113 Cent-a-meter power meter	
+r194	Inkbird ITH-20R temperature humidity sensor	
+r195	RainPoint soil temperature and moisture sensor	
+r196	Atech-WS308 temperature sensor	
+r197	Acurite Grill/Meat Thermometer 01185M	
+r198	EnOcean ERP1	yes
+r199	Linear Megacode Garage/Gate Remotes	
+r200	Auriol 4-LD5661/4-LD5972/4-LD6313 temperature/rain sensors	yes
+r201	Unbranded SolarTPMS for trucks	
+r202	Funkbus / Instafunk (Berker, Gira, Jung)	
+r203	Porsche Boxster/Cayman TPMS	
+r204	Jasco/GE Choice Alert Security Devices	
+r205	Telldus weather station FT0385R sensors	
+r206	LaCrosse TX34-IT rain gauge	
+r207	SmartFire Proflame 2 remote control	
+r208	AVE TPMS	
+r209	SimpliSafe Gen 3 Home Security System	
+r210	Yale HSA (Home Security Alarm), YES-Alarmkit	
+r211	Regency Ceiling Fan Remote (-f 303.75M to 303.96M)	
+r212	Renault 0435R TPMS	
+r213	Fine Offset Electronics WS80 weather station	
+r214	EMOS E6016 weatherstation with DCF77	
+r215	Emax W6, rebrand Altronics x7063/4, Optex 990040/50/51, Orium 13093/13123, Infactory FWS-1200, Newentor Q9, Otio 810025, Protmex PT3390A, Jula Marquant 014331/32, Weather Station or temperature/humidity sensor	
+r216	ANT and ANT+ devices	yes
+r217	EMOS E6016 rain gauge	
+r218	Microchip HCS200/HCS300 KeeLoq Hopping Encoder based remotes (FSK)	
+r219	Fine Offset Electronics WH45 air quality sensor	
+r220	Maverick XR-30 BBQ Sensor	
+r221	Fine Offset Electronics WN34 temperature sensor	
+r222	Rubicson Pool Thermometer 48942	
+r223	Badger ORION water meter, 100kbps (-f 916.45M -s 1200k)	
+r224	GEO minim+ energy monitor	
+r225	TyreGuard 400 TPMS	
+r226	Kia TPMS (-s 1000k)	
+r227	SRSmith Pool Light Remote Control SRS-2C-TX (-f 915M)	
+r228	Neptune R900 flow meters	
+r229	WEC-2103 temperature/humidity sensor	
+r230	Vauno EN8822C	
+r231	Govee Water Leak Detector H5054	
+r232	TFA Dostmann 14.1504.V2 Radio-controlled grill and meat thermometer	
+r233	CED7000 Shot Timer	yes
+r234	Watchman Sonic Advanced / Plus, Tekelek	
+r235	Oil Ultrasonic SMART FSK	
+r236	Gasmate BA1008 meat thermometer	
+r237	Flowis flow meters	
+r238	Wireless M-Bus, Mode T, 32.768kbps (-f 868.3M -s 1000k)	
+r239	Revolt NC-5642 Energy Meter	
+r240	LaCrosse TX31U-IT, The Weather Channel WS-1910TWC-IT	
+r241	EezTire E618, Carchet TPMS	
+r242	Baldr / RainPoint rain gauge.	yes
+r243	Celsia CZC1 Thermostat	
+r244	Fine Offset Electronics WS90 weather station	
+r245	ThermoPro TX-2C Thermometer and Humidity sensor	yes
+r246	TFA 30.3151 Weather Station	
+r247	Bresser water leakage	
+r248	Nissan TPMS	yes
+r249	Bresser lightning	
+r250	Schou 72543 Day Rain Gauge	

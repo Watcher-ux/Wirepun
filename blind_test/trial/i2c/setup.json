@@ -1,0 +1,2 @@
+{"talk":   {"wires": {"scl": 0, "sda": 1}, "engines": [{"engine": 0, "file": "i2c_write.pasm", "role": "A", "p0": 45}]},
+ "listen": {"wires": {"scl": 4, "sda": 5}, "engines": [{"engine": 1, "file": "i2c_write.pasm", "role": "B", "p0": 8}], "read": [1]}}

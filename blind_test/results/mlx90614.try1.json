@@ -1,0 +1,16 @@
+{
+ "id": "mlx90614",
+ "frozen": true,
+ "card": "7a8d37f6fc4f6d7850086d52ea892f8d2b2f602d53353f33e89b4344067bfd5b",
+ "program": "8f7b94d3063d0b42b95b87b72fef0de7497459c3b71ed7aea6e4ff3ef4b5c00e",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 330,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 9.9
+}

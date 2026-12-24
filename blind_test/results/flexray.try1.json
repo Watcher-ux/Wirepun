@@ -1,0 +1,16 @@
+{
+ "id": "flexray",
+ "frozen": true,
+ "card": "2190036bc921442f857006fc833475adadbdcfaca7f72b64b37c2a69cf94cee5",
+ "program": "e5f8c7ac003b32d185cc41212c4e48222e70853058ba8bcf7a9986e450170926",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 22,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 3.5
+}

@@ -1,0 +1,55 @@
+{
+"1": {"name": "RATCHET-1", "folder": "01_ratchet",
+  "talk": {"wires": {"LINE": 0}, "engines": [{"engine": 0, "file": "ratchet.pasm", "entry": "talk", "role": "A", "p0": 11, "p1": 23, "p2": 59}]},
+  "listen": {"wires": {"LINE": 0}, "engines": [{"engine": 0, "file": "ratchet.pasm", "entry": "idle", "role": "B", "p0": 78, "p1": 40, "p2": 104, "wdt": 300}]}},
+"2": {"name": "CHORD-2", "folder": "02_chord",
+  "talk": {"wires": {"DATA": 0, "ACK": 1}, "engines": [
+    {"engine": 0, "file": "chord.pasm", "entry": "tx", "role": "A", "p0": 18, "p1": 17, "p2": 15, "wdt": 6000},
+    {"engine": 1, "file": "chord.pasm", "entry": "fin", "role": "A", "p0": 12, "p1": 17, "p2": 1, "wdt": 6000, "pin_mode": 1}]},
+  "listen": {"wires": {"DATA": 0, "ACK": 1}, "engines": [{"engine": 0, "file": "chord.pasm", "entry": "len", "role": "B", "p0": 20, "p1": 11, "p2": 23}]}},
+"3": {"name": "TOGGLE-GATE", "folder": "03_toggle",
+  "talk": {"wires": {"SIG": 0, "GATE": 1}, "engines": [
+    {"engine": 0, "file": "toggle.pasm", "entry": "data", "role": "A", "p0": 29, "p1": 17, "p2": 11},
+    {"engine": 1, "file": "toggle.pasm", "entry": "gate", "role": "A", "p0": 29, "p1": 17, "p2": 23, "pin_mode": 1}]},
+  "listen": {"wires": {"SIG": 0, "GATE": 1}, "engines": [{"engine": 0, "file": "toggle.pasm", "entry": "rest0", "role": "B", "p0": 30, "p1": 56, "p2": 160, "wdt": 200}]}},
+"4": {"name": "PINGPONG-1", "folder": "04_pingpong",
+  "talk": {"wires": {"BUS": 0}, "engines": [
+    {"engine": 0, "file": "pingpong.pasm", "entry": "tx", "role": "A", "p0": 23, "p1": 17, "p2": 11},
+    {"engine": 1, "file": "pingpong.pasm", "entry": "fin", "role": "A", "p0": 329, "p1": 17, "p2": 47, "pin_mode": 1}]},
+  "listen": {"wires": {"BUS": 0}, "engines": [{"engine": 0, "file": "pingpong.pasm", "entry": "len", "role": "B", "p0": 23, "p1": 26, "p2": 14}]}},
+"5": {"name": "TRIAD-3", "folder": "05_triad",
+  "talk": {"wires": {"D": 0, "P0": 1, "P1": 2}, "engines": [
+    {"engine": 0, "file": "triad.pasm", "entry": "data", "role": "A", "p0": 29, "p1": 17, "p2": 11},
+    {"engine": 1, "file": "triad.pasm", "entry": "ph", "role": "A", "p0": 29, "p1": 17, "p2": 23, "pin_mode": 1}]},
+  "listen": {"wires": {"D": 0, "P0": 1, "P1": 2}, "engines": [{"engine": 0, "file": "triad.pasm", "entry": "rest0", "role": "B", "p0": 30, "p1": 22, "p2": 160, "wdt": 200}]}},
+"6": {"name": "SCISSOR-2", "folder": "06_scissor",
+  "talk": {"wires": {"REQ": 0, "DAT": 1}, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 29, "p1": 17, "p2": 11},
+    {"engine": 1, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 29, "p1": 17, "p2": 19, "pin_mode": 1}]},
+  "listen": {"wires": {"REQ": 0, "DAT": 1}, "engines": [{"engine": 0, "file": "listen.pasm", "entry": "idle", "role": "B", "p0": 29, "p1": 26, "p2": 160, "wdt": 200}]}},
+"7": {"name": "ECHO-CRC-1", "folder": "07_echo",
+  "talk": {"wires": {"WIRE": 0}, "engines": [
+    {"engine": 0, "file": "echo.pasm", "entry": "feed", "role": "A", "p0": 23, "p1": 11, "p2": 20},
+    {"engine": 1, "file": "echo.pasm", "entry": "send", "role": "A", "p0": 23, "p1": 11, "p2": 5, "pin_mode": 1}]},
+  "listen": {"wires": {"WIRE": 0}, "engines": [{"engine": 0, "file": "echo.pasm", "entry": "len", "role": "B", "p0": 17, "p1": 6, "p2": 12}]}},
+"8": {"name": "QUAD-WEAVE-4", "folder": "08_quad",
+  "talk": {"wires": {"L0": 0, "L1": 1, "L2": 4, "L3": 5}, "engines": [
+    {"engine": 0, "file": "quad.pasm", "entry": "l0", "role": "A", "p0": 29, "p1": 17, "p2": 11},
+    {"engine": 2, "file": "quad.pasm", "entry": "l1", "role": "A", "p0": 29, "p1": 17, "p2": 11},
+    {"engine": 1, "file": "quad.pasm", "entry": "l2", "role": "A", "p0": 29, "p1": 17, "p2": 11},
+    {"engine": 3, "file": "quad.pasm", "entry": "l3", "role": "A", "p0": 29, "p1": 17, "p2": 11}]},
+  "listen": {"wires": {"L0": 0, "L1": 1, "L2": 4, "L3": 5}, "engines": [
+    {"engine": 0, "file": "quad.pasm", "entry": "wait", "role": "MON", "p0": 29, "p1": 7, "p2": 5},
+    {"engine": 1, "file": "quad.pasm", "entry": "wait", "role": "MON", "p0": 29, "p1": 7, "p2": 5}]}},
+"9": {"name": "TALLY-BUS-3", "folder": "09_tally",
+  "talk": {"wires": {"PULSE": 0, "DIR": 1, "ACK": 2}, "engines": [
+    {"engine": 0, "file": "tally.pasm", "entry": "feed", "role": "A", "p0": 17, "p1": 11, "p2": 5},
+    {"engine": 1, "file": "tally.pasm", "entry": "drv", "role": "A", "p0": 17, "p1": 11, "p2": 5, "wdt": 6000, "pin_mode": 1}]},
+  "listen": {"wires": {"PULSE": 0, "DIR": 1, "ACK": 2}, "engines": [{"engine": 0, "file": "tally.pasm", "entry": "idle", "role": "B", "p0": 40, "p1": 17, "p2": 36, "wdt": 6000}]}},
+"10": {"name": "CHRONO-KNOT-4", "folder": "10_chrono",
+  "talk": {"wires": {"TX": 0, "CLK": 1, "CHAL": 2, "RX": 4}, "engines": [
+    {"engine": 0, "file": "chrono.pasm", "entry": "data", "role": "A", "p0": 23, "p1": 11, "p2": 5},
+    {"engine": 1, "file": "chrono.pasm", "entry": "clock", "role": "A", "p0": 23, "p1": 11, "p2": 5, "pin_mode": 1},
+    {"engine": 3, "file": "chrono.pasm", "entry": "par", "role": "A", "p0": 23, "p1": 11, "p2": 47}]},
+  "listen": {"wires": {"TX": 0, "CLK": 1, "CHAL": 2, "RX": 3}, "engines": [{"engine": 0, "file": "chrono.pasm", "entry": "idle", "role": "B", "p0": 23, "p1": 52, "p2": 18, "wdt": 300}]}}
+}

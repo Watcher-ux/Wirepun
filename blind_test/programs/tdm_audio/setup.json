@@ -1,0 +1,4 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"clock": 0, "frame": 1, "data": 2},
+            "engines": [{"engine": 0, "file": "tdm.pasm", "role": "A"}, {"engine": 1, "file": "tdm.pasm", "role": "B", "pin_mode": 1}]},
+ "listen": {"clock_hz": 60000000, "wires": {"clock": 0, "frame": 1, "data": 2},
+            "engines": [{"engine": 0, "file": "tdm.pasm", "role": "MON", "entry": 24}, {"engine": 1, "file": "tdm.pasm", "role": "MON", "pin_mode": 1, "entry": 23}], "read": [0, 1]}}

@@ -1,0 +1,18 @@
+{
+ "protocol": "P03",
+ "way": "listen",
+ "runs": 600,
+ "read": 600,
+ "answers": 600,
+ "order": 600,
+ "size": 600,
+ "same_signal": 600,
+ "worst_ns": 0.0,
+ "clocks_both_pushing": 0,
+ "jitter_0": "300 of 300 read, 300 same signal",
+ "jitter_40": "300 of 300 read, 300 same signal",
+ "wrong_check_refused": 100,
+ "wrong_check_answered_right": 100,
+ "verdict": "PASS",
+ "misses": []
+}

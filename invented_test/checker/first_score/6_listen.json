@@ -1,0 +1,126 @@
+{
+ "n": 6,
+ "name": "SCISSOR-2",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 201,
+ "same_signal": 201,
+ "worst_percent": 25.9,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "wrong_check_refused": 100,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 21 (1): 417 ns, Gemini has 495"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 49 (1): 417 ns, Gemini has 495"
+  },
+  {
+   "message": "a44042eb1245a2167e53a4c42768",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 61 (1): 400 ns, Gemini has 495"
+  },
+  {
+   "message": "652ed911",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 21 (1): 417 ns, Gemini has 495"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 29 (1): 417 ns, Gemini has 495"
+  },
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 37 (1): 400 ns, Gemini has 495"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 17 (1): 400 ns, Gemini has 495"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 45 (1): 417 ns, Gemini has 495"
+  },
+  {
+   "message": "ca42b1",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 17 (1): 400 ns, Gemini has 495"
+  },
+  {
+   "message": "83f5",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 13 (1): 417 ns, Gemini has 495"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 53 (1): 400 ns, Gemini has 495"
+  },
+  {
+   "message": "a7564e2dc369d72c37ae49719bd46c3d",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 69 (1): 400 ns, Gemini has 495"
+  }
+ ]
+}

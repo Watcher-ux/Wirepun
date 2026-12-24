@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "mrf24j40.pasm", "role": "A", "p0": 3, "p1": 30, "p2": 400},
+                        {"engine": 1, "file": "mrf24j40.pasm", "role": "MON", "pin_mode": 1, "entry": 20}]},
+ "listen": {"clock_hz": 60000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "mrf24j40.pasm", "role": "MON", "entry": 12},
+                        {"engine": 1, "file": "mrf24j40.pasm", "role": "B", "pin_mode": 1, "entry": 28}], "read": [0]}}

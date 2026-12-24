@@ -1,0 +1,16 @@
+{
+ "id": "midi",
+ "frozen": true,
+ "card": "1b4ea1bff3d26c3e4171613e3dda41c0bf6770cf207d377b4cd225098aefb35f",
+ "program": "b4c1f322e8a9f9f826a70d1aa8c1c5ab0c4fb5b6b0c1bac49ee376fae28b4243",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 12,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 2.8
+}

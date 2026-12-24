@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 2250000, "wires": {"ir": 0}, "engines": [{"engine": 0, "file": "rc6.pasm", "role": "A", "inv": 1, "p0": 999, "p1": 990, "p2": 1999}]},
+ "listen": {"clock_hz": 2250000, "wires": {"ir": 8}, "engines": [{"engine": 0, "file": "rc6.pasm", "role": "B", "inv": 1, "pin_mode": 2, "p0": 3000, "p1": 1000, "p2": 2000, "wdt": 3000}], "read": [0]}}

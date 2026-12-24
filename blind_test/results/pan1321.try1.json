@@ -1,0 +1,16 @@
+{
+ "id": "pan1321",
+ "frozen": true,
+ "card": "b054c6ac5690359f7bd4d77b482704e9afc0b9d03c6b22f9d1ae7563b20e841b",
+ "program": "3720234b6bdd0f74d760d86452e4518d0411189bdfbccaf2d1474a6a20ecfef6",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 50,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 7.2
+}

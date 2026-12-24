@@ -1,0 +1,16 @@
+{
+ "id": "dmx512",
+ "frozen": true,
+ "card": "9e6d933142a20291d769e34174e125183d822fef5738ec71684062b1aecd9bbd",
+ "program": "b4d8c5c9fc33e220514ea2b375dd0ba709e793db950e57d113e57bd958fe1bf0",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 17,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 10.3
+}

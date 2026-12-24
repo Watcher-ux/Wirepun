@@ -1,0 +1,89 @@
+{
+ "n": 4,
+ "name": "PINGPONG-1",
+ "way": "talk",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 292,
+ "same_signal": 292,
+ "worst_percent": 29.2,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 37 (1): 317 ns, Gemini has 400"
+  },
+  {
+   "message": "1afb390c1faf79c6c3637a5a7ff01d3b",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 101 (1): 317 ns, Gemini has 400"
+  },
+  {
+   "message": "8c1668f531a9cff294a0f299",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 55 (1): 333 ns, Gemini has 400"
+  },
+  {
+   "message": "c793449cdfcc7fff07104c",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 51 (1): 283 ns, Gemini has 400"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 37 (1): 483 ns, Gemini has 400"
+  },
+  {
+   "message": "1afb390c1faf79c6c3637a5a7ff01d3b",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 101 (1): 483 ns, Gemini has 400"
+  },
+  {
+   "message": "8c1668f531a9cff294a0f299",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 55 (1): 467 ns, Gemini has 400"
+  },
+  {
+   "message": "c793449cdfcc7fff07104c",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 51 (1): 517 ns, Gemini has 400"
+  }
+ ]
+}

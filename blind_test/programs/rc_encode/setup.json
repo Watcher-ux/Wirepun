@@ -1,0 +1,6 @@
+{"talk": {"clock_hz": 4000000, "wires": {"data": 0}, "helper_wires": [1, 2, 3],
+          "engines": [{"engine": 0, "file": "rc_memory.pasm", "role": "A", "entry": 2, "p1": 349},
+                      {"engine": 1, "file": "rc_memory.pasm", "role": "A", "entry": 1, "p1": 699, "pin_mode": 1},
+                      {"engine": 2, "file": "rc_memory.pasm", "role": "A", "entry": 0, "p1": 1049},
+                      {"engine": 3, "file": "rc_wave.pasm", "role": "A", "base": 100, "pin_mode": 1}]},
+ "listen": {"clock_hz": 1000000, "wires": {"data": 4}, "engines": [{"engine": 1, "file": "rc_receive.pasm", "role": "B"}], "read": [1]}}

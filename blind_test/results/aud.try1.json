@@ -1,0 +1,18 @@
+{
+ "id": "aud",
+ "frozen": true,
+ "card": "a5a068e0126df6f427a14f4f316cfd0c98d61f4e4310a5f7fca08de4b9d15004",
+ "program": "abc6d4a8f0db09055151dab6f10ea8ef51c2e10a826006388ea1c4109a4a5970",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 370,
+ "listen": "20/20",
+ "verdict": "PARTIAL",
+ "why": [
+  "more bits passed between host and chip than the message has, so the host did part of the signal's work"
+ ],
+ "same_program_both_ways": true,
+ "seconds": 15.1
+}

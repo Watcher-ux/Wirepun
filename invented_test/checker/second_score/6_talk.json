@@ -1,0 +1,125 @@
+{
+ "n": 6,
+ "name": "SCISSOR-2",
+ "way": "talk",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 261,
+ "same_signal": 261,
+ "worst_percent": 20.0,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 6 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 6 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 6 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 6 (0): 600 ns, Gemini has 500"
+  },
+  {
+   "message": "ca42b1",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 14 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "83f5",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 6 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 38 (0): 600 ns, Gemini has 500"
+  },
+  {
+   "message": "f11969c85bd2b52f6732fd780ad1960a",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 50 (0): 600 ns, Gemini has 500"
+  },
+  {
+   "message": "a230beae6e9e0a38374ef350",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 26 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "b73a4a6a86",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 22 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "46f54f21ab93f9132654",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 26 (0): 583 ns, Gemini has 500"
+  },
+  {
+   "message": "e7690591f61c",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 18 (0): 583 ns, Gemini has 500"
+  }
+ ]
+}

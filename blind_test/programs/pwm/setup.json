@@ -1,0 +1,63 @@
+{
+ "talk": {
+  "clock_hz": 30000000,
+  "wires": {
+   "data": 0
+  },
+  "helper_wires": [
+   1,
+   2
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "pwm.pasm",
+    "role": "A",
+    "p0": 119
+   },
+   {
+    "engine": 1,
+    "file": "pwm.pasm",
+    "role": "A",
+    "pin_mode": 1,
+    "entry": 28,
+    "p0": 80,
+    "p1": 30638
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 20000000,
+  "wires": {
+   "data": 0
+  },
+  "helper_wires": [
+   1
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "pwm.pasm",
+    "role": "B",
+    "entry": 33,
+    "p0": 73,
+    "p1": 73,
+    "p2": 1000
+   },
+   {
+    "engine": 1,
+    "file": "pwm.pasm",
+    "role": "B",
+    "pin_mode": 1,
+    "entry": 31,
+    "p0": 73,
+    "p1": 73,
+    "p2": 1000
+   }
+  ],
+  "read": [
+   0,
+   1
+  ]
+ }
+}

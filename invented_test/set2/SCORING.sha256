@@ -1,0 +1,8 @@
+# pass rule, scorer and DeepSeek's code, locked 2026-12-24T09:24:28Z, before the first run
+761195e9b75d4294c32e2268990b8c6cab21f49f6bc5ee104261a37e58ac812d  SCORING.md
+07e4128349b805c9c8c83e45d30ab0189c4f49768b010d02669b53925183c216  checker/score2.py
+7a5081542c8abcef2a6b07e58ce87f20a050ac7e244302be63513f909dab649a  checker/deepseek_checker.py
+a64a92b9e102f44db2c4d21438e51b43cdebe5ecefbf68700896074c03f8c2b8  checker/as_sent/part1.py
+cd0e030dd37814d2fc0551b119c8989fd3353910e1044b487fe651c405b02e6e  checker/as_sent/part2.py
+fb04d28d180724b14d26351f8267deddb235f524b27bfdf8055a8bee2d9a6334  checker/as_sent/part3.py
+9617061553c328d07c85baff23fd178f56ea897ba0ef5aa8dc7e52fad41146f6  LOCK.sha256

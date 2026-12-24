@@ -1,0 +1,65 @@
+{
+ "talk": {
+  "clock_hz": 48000000,
+  "wires": {
+   "cs": 0,
+   "clk": 1,
+   "mosi": 2,
+   "miso": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "sdcard_spi.pasm",
+    "role": "A",
+    "entry": 0,
+    "pin_mode": 1,
+    "p0": 5,
+    "p1": 200
+   },
+   {
+    "engine": 1,
+    "file": "sdcard_spi.pasm",
+    "role": "MON",
+    "entry": 160,
+    "pin_mode": 1
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 60000000,
+  "wires": {
+   "cs": 0,
+   "clk": 1,
+   "mosi": 2,
+   "miso": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "sdcard_spi.pasm",
+    "role": "MON",
+    "entry": 168,
+    "pin_mode": 1
+   },
+   {
+    "engine": 1,
+    "file": "sdcard_spi.pasm",
+    "role": "B",
+    "entry": 228,
+    "pin_mode": 1,
+    "wdt": 90
+   },
+   {
+    "engine": 2,
+    "file": "sdcard_spi.pasm",
+    "role": "B",
+    "entry": 243,
+    "pin_mode": 1
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

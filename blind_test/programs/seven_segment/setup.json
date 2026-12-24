@@ -1,0 +1,8 @@
+{"talk":   {"clock_hz": 20000, "wires": {"a": 0, "b": 1, "e": 2, "g": 3, "c": 4, "d": 5, "f": 6},
+            "engines": [{"engine": 0, "file": "seven_segment.pasm", "role": "A", "entry": 0, "p0": 9999, "p1": 1960},
+                        {"engine": 1, "file": "seven_segment.pasm", "role": "A", "entry": 63, "p0": 9999, "p1": 1960},
+                        {"engine": 2, "file": "seven_segment.pasm", "role": "A", "entry": 51, "p0": 9999, "p1": 1960, "p2": 23},
+                        {"engine": 3, "file": "seven_segment.pasm", "role": "A", "entry": 114, "p0": 9999, "p1": 1960, "p2": 23}]},
+ "listen": {"clock_hz": 20000, "wires": {"a": 0, "b": 1, "e": 2, "g": 3, "c": 4, "d": 5, "f": 6},
+            "engines": [{"engine": 0, "file": "seven_segment.pasm", "role": "B", "entry": 126, "p0": 5000, "p1": 19, "inv": 7},
+                        {"engine": 1, "file": "seven_segment.pasm", "role": "B", "entry": 180, "p0": 5000, "p1": 19, "inv": 7}], "read": [0, 1]}}

@@ -1,0 +1,16 @@
+{
+ "id": "tca6408a",
+ "frozen": true,
+ "card": "2da23ab19f2ebe80329a2a43aab6421e8ce65c74ba8d93f5c54e0a4391a5af8e",
+ "program": "3a63d658f62c67fb79594da79b08b0dfa6aa14d5dc8f4b100d99c246770739b1",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 330,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 10.3
+}

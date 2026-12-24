@@ -1,0 +1,16 @@
+{
+ "n": 10,
+ "name": "CHRONO-KNOT-4",
+ "way": "talk",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 300,
+ "same_signal": 300,
+ "worst_percent": 4.2,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "verdict": "PASS",
+ "misses": []
+}

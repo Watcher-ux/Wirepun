@@ -1,0 +1,9 @@
+{"talk": {"clock_hz": 60000000, "wires": {"clk": 12, "d0": 0, "d1": 1, "d2": 2, "d3": 3, "d4": 4, "d5": 5, "d6": 6, "d7": 7}, "helper_wires": [13],
+  "engines": [{"engine": 0, "file": "parallel.pasm", "role": "A", "entry": 0, "p0": 14, "p1": 8, "p2": 80},
+             {"engine": 1, "file": "parallel.pasm", "role": "A", "entry": 0, "p0": 14, "p1": 8, "p2": 80},
+             {"engine": 2, "file": "parallel.pasm", "role": "A", "entry": 14, "pin_mode": 3, "p0": 14, "p1": 8}]},
+ "listen": {"clock_hz": 60000000, "wires": {"clk": 0, "d0": 1, "d1": 4, "d2": 5, "d3": 6, "d4": 7, "d5": 8, "d6": 9, "d7": 10}, "helper_wires": [2, 3],
+  "engines": [{"engine": 0, "file": "parallel.pasm", "role": "MON", "entry": 45, "p0": 22},
+             {"engine": 1, "file": "parallel.pasm", "role": "MON", "entry": 120, "p0": 17, "p1": 14, "p2": 122, "inv": 1},
+             {"engine": 2, "file": "parallel.pasm", "role": "A", "entry": 56},
+             {"engine": 3, "file": "parallel.pasm", "role": "MON", "entry": 160, "pin_mode": 2, "p0": 17, "p1": 14, "p2": 122, "inv": 1}], "read": [0, 1, 3]}}

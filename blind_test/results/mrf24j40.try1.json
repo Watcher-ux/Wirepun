@@ -1,0 +1,16 @@
+{
+ "id": "mrf24j40",
+ "frozen": true,
+ "card": "f065c5dbf99d24c3d63d649a1cfb5e6ba37e1a0976c4d4b8b657dabc5c1e0bbb",
+ "program": "53c83cb35d7d958f1bed75e4275e002862d0f17705b6f7286980959bb23b5efd",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 45,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 4.0
+}

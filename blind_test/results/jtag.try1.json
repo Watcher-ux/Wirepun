@@ -1,0 +1,16 @@
+{
+ "id": "jtag",
+ "frozen": true,
+ "card": "447c65a63de241f47098e5caef439caa2c59ce49f2888fc868c01774c3c038c0",
+ "program": "44b9977647db883a9c3c56528eecad22bb73dc5c7c9ac9d98b7a6ce9d055a97f",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 76,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 4.7
+}

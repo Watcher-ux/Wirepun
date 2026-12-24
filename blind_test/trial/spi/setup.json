@@ -1,0 +1,2 @@
+{"talk":   {"wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3}, "engines": [{"engine": 0, "file": "spi_mode0.pasm", "role": "A", "p0": 29}]},
+ "listen": {"wires": {"cs": 4, "clk": 5, "mosi": 6, "miso": 7}, "engines": [{"engine": 1, "file": "spi_mode0.pasm", "role": "B", "p0": 9}], "read": [1]}}

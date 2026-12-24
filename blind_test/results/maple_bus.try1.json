@@ -1,0 +1,16 @@
+{
+ "id": "maple_bus",
+ "frozen": true,
+ "card": "457d515b8cec818a22e5a0e7bd98a24955e0a4363a10e7edf023b640c662cadc",
+ "program": "be7e390c5f3cc178b7cfb1b801bc68e9db9c03215d897c4c41c244429cd6c007",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 36,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 4.2
+}

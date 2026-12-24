@@ -1,0 +1,15 @@
+{
+ "protocol": "P01",
+ "way": "talk",
+ "runs": 100,
+ "read": 100,
+ "answers": 100,
+ "order": 100,
+ "size": 100,
+ "same_signal": 100,
+ "worst_ns": 0.0,
+ "clocks_both_pushing": 0,
+ "jitter_0": "100 of 100 read, 100 same signal",
+ "verdict": "PASS",
+ "misses": []
+}

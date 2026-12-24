@@ -1,0 +1,2 @@
+{"talk": {"clock_hz": 54000000, "wires": {"mdc": 0, "mdio": 1}, "helper_wires": [2], "engines": [{"engine": 0, "file": "mdio.pasm", "role": "A"}]},
+ "listen": {"clock_hz": 60000000, "wires": {"mdc": 0, "mdio": 1}, "engines": [{"engine": 0, "file": "mdio.pasm", "role": "B", "entry": 39}], "read": [0]}}

@@ -1,0 +1,16 @@
+{
+ "id": "swd",
+ "frozen": true,
+ "card": "c6166adb7a7b946a0b01921dffe98832b5d81b170a8d96f440661036d3108f62",
+ "program": "690fff9232d3234843b8368be6988b9ee959a6c0e56a6a616442b08d81658d65",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 62,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 5.3
+}

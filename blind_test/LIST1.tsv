@@ -1,0 +1,112 @@
+id	name	group	runs on	wires	state	reason
+ac97	Audio Codec '97	signal		5	slow only	clock fixed at 12.288 MHz, 41 ns a level; the chip needs 50 ns
+ade77xx	Analog Devices ADE77xx	message	spi	4	in	
+adf435x	Analog Devices ADF4350/1	message	spi	4	in	
+adns5020	Avago ADNS-5020	message	spi	4	in	
+am230x	Aosong AM230x/DHTxx/RHTxx	signal		1	in	
+amulet_ascii	Amulet LCD ASCII	message	uart	1	in	
+arm_etmv3	ARM Embedded Trace Macroblock v3	message	uart	1	in	
+arm_itm	ARM Instrumentation Trace Macroblock	message	uart	1	in	
+arm_tpiu	ARM Trace Port Interface Unit	message	uart	1	in	
+atsha204a	Microchip ATSHA204A	message	i2c	2	in	
+aud	Advanced User Debugger	signal		6	in	
+avr_isp	AVR In-System Programming	message	spi	4	in	
+avr_pdi	Atmel Program and Debug Interface	signal		2	in	
+can	Controller Area Network	signal		1	in	
+cc1101	Texas Instruments CC1101	message	spi	4	in	
+cec	HDMI-CEC	signal		1	in	
+cfp	100 Gigabit C form-factor pluggable	message	mdio	2	in	
+counter	Edge counter	-			out	measures or filters a signal, is not a protocol
+dali	Digital Addressable Lighting Interface	signal		1	in	
+dcf77	DCF77 time protocol	signal		1	in	
+dmx512	Digital MultipleX 512	signal		1	in	
+ds1307	Dallas DS1307	message	i2c	2	in	
+ds2408	Maxim DS2408	message	onewire_network	1	in	
+ds243x	Maxim DS2432/3	message	onewire_network	1	in	
+ds28ea00	Maxim DS28EA00 1-Wire digital thermometer	message	onewire_network	1	in	
+dsi	Digital Serial Interface	signal		1	in	
+edid	Extended Display Identification Data	message	i2c	2	in	
+eeprom24xx	24xx I²C EEPROM	message	i2c	2	in	
+eeprom93xx	93xx Microwire EEPROM	message	microwire	4	in	
+em4100	RFID EM4100	signal		1	in	
+em4305	RFID EM4205/EM4305	signal		1	in	
+enc28j60	Microchip ENC28J60	message	spi	4	in	
+flexray	FlexRay	signal		1	in	
+gpib	General Purpose Interface Bus	-			out	16 wires, the chip reaches 12 at most
+graycode	Gray code and rotary encoder	simple		2	in	
+guess_bitrate	Guess bitrate/baudrate	-			out	measures or filters a signal, is not a protocol
+hdcp	HDCP over HDMI	message	i2c	2	in	
+i2c	Inter-Integrated Circuit	-			out	the repo already runs it, so it can't be blind
+i2cdemux	I²C demultiplexer	-	i2c		out	measures or filters a signal, is not a protocol
+i2cfilter	I²C filter	-	i2c		out	measures or filters a signal, is not a protocol
+i2s	Integrated Interchip Sound	signal		3	in	
+iec	Commodore bus	signal		3	in	
+ieee488	IEEE-488 GPIB/HPIB/IEC	-			out	the same bus as gpib (16 wires); its serial form is listed as iec
+ir_nec	IR NEC	signal		1	in	
+ir_rc5	IR RC-5	signal		1	in	
+ir_rc6	IR RC-6	signal		1	in	
+jitter	Timing jitter calculation	-			out	measures or filters a signal, is not a protocol
+jtag	Joint Test Action Group (IEEE 1149.1)	signal		4	in	
+jtag_ejtag	Joint Test Action Group / EJTAG (MIPS)	message	jtag	4	in	
+jtag_stm32	Joint Test Action Group / ST STM32	message	jtag	4	in	
+lin	Local Interconnect Network	message	uart	1	in	
+lm75	National LM75	message	i2c	2	in	
+lpc	Low Pin Count	signal		6	slow only	clock fixed at 33 MHz, 15 ns a level; the chip needs 50 ns
+maple_bus	SEGA Maple bus	signal		2	in	
+max7219	Maxim MAX7219/MAX7221	message	spi	4	in	
+mcs48	Intel MCS-48	-			out	14 wires, the chip reaches 12 at most
+mdio	Management Data Input/Output	signal		2	in	
+microwire	Microwire	signal		4	in	
+midi	Musical Instrument Digital Interface	message	uart	1	in	
+miller	Miller encoding	signal		1	in	
+mlx90614	Melexis MLX90614	message	i2c	2	in	
+modbus	Modbus RTU over RS232/RS485	message	uart	1	in	
+morse	Morse code	signal		1	in	
+mrf24j40	Microchip MRF24J40	message	spi	4	in	
+mxc6225xu	MEMSIC MXC6225XU	message	i2c	2	in	
+nes_gamepad	Nintendo Entertainment System gamepad	message	spi	4	in	
+nrf24l01	Nordic Semiconductor nRF24L01(+)	message	spi	4	in	
+nunchuk	Nintendo Wii Nunchuk	message	i2c	2	in	
+onewire_link	1-Wire serial communication bus (link layer)	signal		1	in	
+onewire_network	1-Wire serial communication bus (network layer)	message	onewire_link	1	in	
+ook	On-off keying	signal		1	in	
+ook_oregon	Oregon Scientific	message	ook	1	in	
+ook_vis	On-off keying visualisation	-	ook		out	measures or filters a signal, is not a protocol
+pan1321	Panasonic PAN1321	message	uart	1	in	
+parallel	Parallel sync bus	simple		9	in	
+pca9571	NXP PCA9571	message	i2c	2	in	
+ps2	PS/2	-			out	the repo already runs it, so it can't be blind
+pwm	Pulse-width modulation	simple		1	in	
+qi	Qi charger protocol	signal		1	in	
+rc_encode	Remote control encoder	signal		1	in	
+rfm12	HopeRF RFM12	message	spi	4	in	
+rgb_led_spi	RGB LED string decoder (SPI)	message	spi	4	in	
+rgb_led_ws281x	RGB LED string decoder (WS281x)	signal		1	in	
+rtc8564	Epson RTC-8564 JE/NB	message	i2c	2	in	
+sda2506	Siemens SDA 2506-5	signal		3	in	
+sdcard_sd	Secure Digital card (SD mode)	signal		6	in	
+sdcard_spi	Secure Digital card (SPI mode)	message	spi	4	in	
+seven_segment	7-segment display	simple		7	in	
+signature	Signature analysis	-			out	measures or filters a signal, is not a protocol
+spdif	Sony/Philips Digital Interface Format	signal		1	in	
+spi	Serial Peripheral Interface	-			out	the repo already runs it, so it can't be blind
+spiflash	SPI flash/EEPROM chips	message	spi	4	in	
+ssi32	Synchronous Serial Interface (32bit)	message	spi	4	in	
+st7735	Sitronix ST7735	signal		4	in	
+stepper_motor	Stepper motor position / speed	simple		2	in	
+swd	Serial Wire Debug	signal		2	in	
+swim	STM8 SWIM bus	signal		1	in	
+t55xx	RFID T55xx	signal		1	in	
+tca6408a	Texas Instruments TCA6408A	message	i2c	2	in	
+tdm_audio	Time division multiplex audio	signal		3	in	
+timing	Timing calculation with frequency and averaging	-			out	measures or filters a signal, is not a protocol
+tlc5620	Texas Instruments TLC5620	signal		4	in	
+uart	Universal Asynchronous Receiver/Transmitter	-			out	the repo already runs it, so it can't be blind
+usb_packet	Universal Serial Bus (LS/FS) packet	-	usb_signalling		out	the repo already runs it, so it can't be blind
+usb_power_delivery	USB Power Delivery	signal		1	in	
+usb_request	Universal Serial Bus (LS/FS) transaction/request	message	usb_packet	2	in	
+usb_signalling	Universal Serial Bus (LS/FS) signalling	-			out	the repo already runs it, so it can't be blind
+wiegand	Wiegand interface	signal		2	in	
+x2444m	Xicor X2444M/P	message	spi	4	in	
+xfp	10 Gigabit Small Form Factor Pluggable Module (XFP)	message	i2c	2	in	
+z80	Zilog Z80 CPU	-			out	28 bus wires (8 data, 16 address, 4 control), the chip reaches 12 at most

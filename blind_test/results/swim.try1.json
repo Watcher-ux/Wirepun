@@ -1,0 +1,16 @@
+{
+ "id": "swim",
+ "frozen": true,
+ "card": "373bc7c9654eb9cfb39dcf60b01352a414c98b51e8d1e7eb82ac26a1feb5cb30",
+ "program": "317c09092606611f8d150697662e4c064c04abcf68aa3ef4667cf7ca146ad65c",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 31,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": false,
+ "seconds": 8.5
+}

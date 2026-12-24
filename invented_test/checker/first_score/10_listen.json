@@ -1,0 +1,126 @@
+{
+ "n": 10,
+ "name": "CHRONO-KNOT-4",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 24,
+ "size": 45,
+ "same_signal": 6,
+ "worst_percent": 99.5,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "wrong_check_refused": 100,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 7 levels, Gemini has 1; differs at level 0"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 11 levels, Gemini has 6; differs at level 0"
+  },
+  {
+   "message": "a44042eb1245a2167e53a4c42768",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 13 levels, Gemini has 6; differs at level 0"
+  },
+  {
+   "message": "652ed911",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 7 levels, Gemini has 2; differs at level 0"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 5 levels, Gemini has 3; differs at level 0"
+  },
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 9 levels, Gemini has 3; differs at level 0"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "RX level 0 (0): 400 ns, Gemini has 7600"
+  },
+  {
+   "message": "a0878aa247089424b96761",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 9 levels, Gemini has 6; differs at level 0"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 17 levels, Gemini has 2; differs at level 0"
+  },
+  {
+   "message": "ca42b1",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": true,
+   "why": "RX: 7 levels, Gemini has 0; differs at level 0"
+  },
+  {
+   "message": "83f5",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": true,
+   "why": "RX: 3 levels, Gemini has 0; differs at level 0"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "RX: 9 levels, Gemini has 4; differs at level 0"
+  }
+ ]
+}

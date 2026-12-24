@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"swim": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "swim_host.pasm", "role": "A", "p0": 14, "p1": 134, "p2": 127},
+                        {"engine": 1, "file": "swim_host.pasm", "role": "B", "pin_mode": 1, "entry": 19, "p0": 14, "p1": 122, "p2": 104}]},
+ "listen": {"clock_hz": 60000000, "wires": {"swim": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "swim_target.pasm", "role": "A", "p0": 14, "p1": 134, "p2": 127},
+                        {"engine": 1, "file": "swim_target.pasm", "role": "B", "pin_mode": 1, "entry": 19, "p0": 14, "p1": 122, "p2": 104}], "read": [1]}}

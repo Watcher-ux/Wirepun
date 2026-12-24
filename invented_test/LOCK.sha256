@@ -1,0 +1,24 @@
+# locked 2026-12-24T07:54:37Z, all ten, before the checker was opened. Chip: lab-b 345da4c, Verilog 08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c
+e4071d5462dc6b00d40974b46cf01c978f616636418dd828d41229589217cc9a  ./NOTES.md
+a0e98eaf019cb028bfa7e3d5390a5c0bdc109e6431933538c1f4c56579d7cb4e  ./README.md
+496189a148138e297f2914890c2115422abda1474919073970aa96ba7a70034d  ./SPECS_4.md
+0fa2b4057c06ef53f791a36514e84fb3b23e091165a4cc8ffbe9d8dd09e37c8a  ./SPECS_6.md
+61e2b276fe5a2d8c4b1c28a8803a1b28e739551ba0df897cfc4f53d10db279db  ./practice/RESULTS.txt
+9d6f503f4477bfdbd0692175c218f447ff155754299a32e3e997a6fce5d232ba  ./practice/bench.py
+d2c013651960ce2a15fbf2cc630cb8651a24f684bf8b2dae2e6efe402e97c20c  ./practice/build.sh
+34adb70ea7d99a9cc496ae2cd3ee72de7cc826f89bb37b194b2c6d1f80701e23  ./practice/chip.py
+082b95fb553269e67d6383a38ea891e7e6f7f3fee6daa1358726f026dde71b1b  ./practice/sim.cc
+a787dde6d6f00b082c6f2e8ad31cc488f49e3b5e064bb2fb01caafe22419f096  ./practice/spec.py
+476132a744a1cc16d7c2ceb6d23da4f3f2ca22bcdcc6eb6e4b7426130e5ebebe  ./programs/01_ratchet/ratchet.pasm
+cd90b2148d51534585fbeb19e386bb01b0c6835604c64cf6271297e00ef57a35  ./programs/02_chord/chord.pasm
+eacf52baf26a02ece8f756d04d00f701079156ddb82b9c9f7b26f49bf4baa047  ./programs/03_toggle/toggle.pasm
+db07ff0fc14629eb9f669fcadbf0e9f408817fc87d1ec7d57e54029e543870fc  ./programs/04_pingpong/pingpong.pasm
+25f3f43c0cb906c277bb3f132e3145dd559d64d2af02dc251a4e68a09be29965  ./programs/05_triad/triad.pasm
+94150a51fbf586df7e90af3925235526d3de27716d52f61758d689d74ae8a819  ./programs/06_scissor/listen.pasm
+3aa3fa7c03b0efd05e096f7bfaf3e443da2dfd332ead3ca13f83464c51f8bfd9  ./programs/06_scissor/talk.pasm
+b1f8391c2af53f50464dc22544edf67c8a8a3f7387c1293156ad4f7bbaa511ae  ./programs/07_echo/echo.pasm
+6ffc3a35ccb60f858c747552279152afd09c2fc04ec4c9bc703dbe8aa6c7e4eb  ./programs/08_quad/quad.pasm
+03d6a289be63ce2d7adc6f56505b88d4cd27b0768535dc799e1396a59da62da7  ./programs/09_tally/tally.pasm
+7ccfec9a36d1cf9c848023fcc9d3454c9cd7f4ac3b14687a624e34a2849e09dc  ./programs/10_chrono/chrono.pasm
+51cd413a5a14eedda3d4f2db8815cf7b68293a92f0392be1e03e3f568fd2d83b  ./programs/host.py
+20b18b735d210b26e307d4ca70f215f89fbd2192e14216803c5e1fbb68cdf1c7  ./programs/setup.json

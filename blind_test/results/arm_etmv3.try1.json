@@ -1,0 +1,16 @@
+{
+ "id": "arm_etmv3",
+ "frozen": true,
+ "card": "1bfe788bfbe63fdeccfc8e6c0fe3a915e24ac17270fab3b5c5803f531b7fd45d",
+ "program": "27d1a42a3411f74579ff4f846e948b5c1294de7cb2ac779c8da22e41b7fc9db3",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 12,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 4.9
+}

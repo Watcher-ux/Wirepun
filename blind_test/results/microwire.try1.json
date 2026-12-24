@@ -1,0 +1,16 @@
+{
+ "id": "microwire",
+ "frozen": true,
+ "card": "81c7950be21090e5e7ad8c56838885e11a4629606cf5993603c0f4851a114cf2",
+ "program": "0637570bf3eafda688c6e34169e3c1ceef2b215f2e74abb5ecf9b6a4351d8ca7",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 27,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 5.3
+}

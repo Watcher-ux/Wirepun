@@ -1,0 +1,10 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"audata3": 0, "audata2": 1, "audata1": 2, "audata0": 3, "audck": 4, "naudsync": 5}, "helper_wires": [6],
+            "engines": [{"engine": 0, "file": "aud.pasm", "role": "A", "entry": 0},
+                        {"engine": 1, "file": "aud.pasm", "role": "A", "entry": 103},
+                        {"engine": 2, "file": "aud.pasm", "role": "A", "entry": 50},
+                        {"engine": 3, "file": "aud.pasm", "role": "A", "entry": 100, "p0": 9}]},
+ "listen": {"clock_hz": 60000000, "wires": {"audata3": 0, "audata2": 1, "audata1": 2, "audata0": 3, "audck": 4, "naudsync": 5},
+            "engines": [{"engine": 0, "file": "aud.pasm", "role": "MON", "entry": 155, "pin_mode": 1, "p0": 5, "p1": 5, "p2": 4},
+                        {"engine": 1, "file": "aud.pasm", "role": "MON", "entry": 145, "pin_mode": 1, "p0": 5, "p1": 5, "p2": 4},
+                        {"engine": 2, "file": "aud.pasm", "role": "MON", "entry": 165, "pin_mode": 1, "p0": 5, "p1": 5, "p2": 4},
+                        {"engine": 3, "file": "aud.pasm", "role": "MON", "entry": 175, "pin_mode": 1, "p0": 5, "p1": 5, "p2": 4}], "read": [0, 1, 2, 3]}}

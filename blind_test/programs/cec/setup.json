@@ -1,0 +1,4 @@
+{"talk": {"clock_hz": 1000000, "wires": {"cec": 0}, "helper_wires": [1, 2],
+          "engines": [{"engine": 0, "file": "cec_talk.pasm", "role": "A"},
+                      {"engine": 1, "file": "cec_talk.pasm", "role": "A", "entry": 22, "pin_mode": 1}]},
+ "listen": {"clock_hz": 1000000, "wires": {"cec": 0}, "engines": [{"engine": 0, "file": "cec_listen.pasm", "role": "B"}], "read": [0]}}

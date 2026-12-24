@@ -1,0 +1,7 @@
+{"talk":   {"clock_hz": 48000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "spi.pasm", "role": "A", "p0": 5, "p2": 5},
+                        {"engine": 1, "file": "spi.pasm", "role": "A", "pin_mode": 1, "entry": 35, "p1": 60},
+                        {"engine": 2, "file": "spi.pasm", "role": "MON", "pin_mode": 1, "entry": 50}]},
+ "listen": {"clock_hz": 60000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "spi.pasm", "role": "MON", "entry": 42},
+                        {"engine": 1, "file": "spi.pasm", "role": "B", "pin_mode": 1, "entry": 58, "wdt": 60}], "read": [0]}}

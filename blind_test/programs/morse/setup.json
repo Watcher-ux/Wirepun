@@ -1,0 +1,6 @@
+{"talk": {"clock_hz": 50000, "wires": {"data": 0}, "helper_wires": [1],
+          "engines": [{"engine": 0, "file": "morse_send.pasm", "role": "A"},
+                      {"engine": 1, "file": "morse_send.pasm", "role": "A", "pin_mode": 1, "entry": 187}]},
+ "listen": {"clock_hz": 50000, "wires": {"data": 0}, "helper_wires": [1, 2, 3],
+            "engines": [{"engine": 0, "file": "morse_receive.pasm", "role": "B"},
+                        {"engine": 1, "file": "morse_receive.pasm", "role": "A", "pin_mode": 1, "entry": 187}], "read": [0]}}

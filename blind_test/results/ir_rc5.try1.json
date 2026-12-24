@@ -1,0 +1,16 @@
+{
+ "id": "ir_rc5",
+ "frozen": true,
+ "card": "4213ee8f0b6bff464d89eeedc87fb349974ba6e5ba2f9d44f598d656a7a22065",
+ "program": "2c09a6b5ff49aa73dfe716ced447f637ca4fa7e1cf9a7e85ec3ffa8c3c575377",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 18,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 5.7
+}

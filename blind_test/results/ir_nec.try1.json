@@ -1,0 +1,16 @@
+{
+ "id": "ir_nec",
+ "frozen": true,
+ "card": "4805ace65a7b991a6368d025eb8f01d9ba76524ac0316d8eeba505fdfc63302d",
+ "program": "7ec3c713d3aaeecdfa4dc9f68db9fb2b1c3255607b74e4f9e3651d0bc7e622ef",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 91,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 31.4
+}

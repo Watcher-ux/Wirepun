@@ -1,0 +1,36 @@
+{
+ "n": 6,
+ "name": "SCISSOR-2",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 298,
+ "same_signal": 298,
+ "worst_percent": 18.8,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "wrong_check_refused": 100,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "b73a4a6a86",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 25 (1): 600 ns, Gemini has 505"
+  },
+  {
+   "message": "b73a4a6a86",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "REQ level 25 (1): 417 ns, Gemini has 495"
+  }
+ ]
+}

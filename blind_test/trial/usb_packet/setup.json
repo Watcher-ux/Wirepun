@@ -1,0 +1,2 @@
+{"talk":   {"wires": {"dp": 1, "dm": 0}, "engines": [{"engine": 0, "file": "usb_ls.pasm", "role": "A", "p0": 39, "inv": 2, "line_code": 51}]},
+ "listen": {"wires": {"dp": 5, "dm": 4}, "engines": [{"engine": 1, "file": "usb_ls.pasm", "role": "B", "p0": 39, "inv": 2, "line_code": 51}], "read": [1]}}

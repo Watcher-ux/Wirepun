@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 1000000, "wires": {"data": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "ook.pasm", "role": "A", "p0": 499, "p1": 463, "p2": 1499},
+                        {"engine": 1, "file": "ook.pasm", "role": "A", "pin_mode": 1, "entry": 86, "p0": 16, "p1": 10}]},
+ "listen": {"clock_hz": 1000000, "wires": {"data": 0}, "helper_wires": [1, 3],
+            "engines": [{"engine": 0, "file": "ook.pasm", "role": "B", "entry": 91, "p0": 499, "p1": 2499},
+                        {"engine": 1, "file": "ook.pasm", "role": "A", "pin_mode": 1, "entry": 90}], "read": [0]}}

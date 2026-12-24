@@ -1,0 +1,16 @@
+{
+ "id": "onewire_link",
+ "frozen": true,
+ "card": "5e36bddc46d38bdbc52b7ae984896c2b3a54e847d9a1f241b1592de01a55f93d",
+ "program": "95f335540d365a5ea9b9d999630189f2c56064bb7939d70d8c197f836cb6af11",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 48,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 18.2
+}

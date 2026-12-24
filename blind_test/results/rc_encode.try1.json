@@ -1,0 +1,16 @@
+{
+ "id": "rc_encode",
+ "frozen": true,
+ "card": "320cca42af38a9191e45a3c16b1e53c07334677b837062eea804ff153163d1e9",
+ "program": "d3f405e6e5e74e848e552d960daa3e3c8d612fd564b1172046efcbfa5805be5f",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 149,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": false,
+ "seconds": 32.0
+}

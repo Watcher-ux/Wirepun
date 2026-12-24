@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"can_rx": 0}, "helper_wires": [1, 2, 3],
+            "engines": [{"engine": 0, "file": "can.pasm", "role": "A", "entry": 0, "p0": 25},
+                        {"engine": 1, "file": "can.pasm", "role": "A", "entry": 11, "pin_mode": 1, "p0": 92, "p1": 17, "p2": 119}]},
+ "listen": {"clock_hz": 60000000, "wires": {"can_rx": 0}, "helper_wires": [1, 2, 3],
+            "engines": [{"engine": 0, "file": "can.pasm", "role": "B", "entry": 39, "line_code": 1, "p1": 23, "p2": 80},
+                        {"engine": 1, "file": "can.pasm", "role": "B", "entry": 58, "pin_mode": 1, "p0": 34, "p1": 119, "wdt": 400}], "read": [1]}}

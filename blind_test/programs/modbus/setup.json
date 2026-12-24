@@ -1,0 +1,7 @@
+{"talk":   {"clock_hz": 1920000, "wires": {"tx": 0, "rx": 1}, "helper_wires": [2],
+            "engines": [{"engine": 0, "file": "modbus.pasm", "role": "A", "p0": 99, "p2": 400},
+                        {"engine": 1, "file": "modbus.pasm", "role": "A", "pin_mode": 1, "entry": 6, "p0": 99},
+                        {"engine": 2, "file": "modbus.pasm", "role": "B", "pin_mode": 1, "lane_offset": 1, "entry": 16, "p0": 99}]},
+ "listen": {"clock_hz": 1920000, "wires": {"tx": 0, "rx": 1},
+            "engines": [{"engine": 0, "file": "modbus.pasm", "role": "B", "entry": 16, "p0": 99},
+                        {"engine": 1, "file": "modbus.pasm", "role": "A", "pin_mode": 1, "entry": 21, "p0": 99, "p1": 5599}], "read": [0]}}

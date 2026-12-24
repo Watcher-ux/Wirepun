@@ -1,0 +1,16 @@
+{
+ "id": "mdio",
+ "frozen": true,
+ "card": "0527bb9b96d08037a7ff95a392a59650c7dd203778eb83d0dc338d5ca89b6bb2",
+ "program": "935f7d1719e6b267a63e2fbc6ffc76f2314b0a57e7686b32f229e55379e95a9f",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 62,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 4.9
+}

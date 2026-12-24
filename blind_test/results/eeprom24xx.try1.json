@@ -1,0 +1,16 @@
+{
+ "id": "eeprom24xx",
+ "frozen": true,
+ "card": "fd92800ca193657a79f7c30a70a9c3d309f0382ef8812fed87690d7363b0fa36",
+ "program": "5de5dcda4051c0aebc972a4d75a6329a148103685b958b535f4d0aa9e21c484d",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 330,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 11.1
+}

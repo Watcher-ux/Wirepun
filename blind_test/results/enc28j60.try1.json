@@ -1,0 +1,16 @@
+{
+ "id": "enc28j60",
+ "frozen": true,
+ "card": "ea3740ec62fa8279eea9fcc51862366a8fad9e50aa6f49faf8bf51eaa328b3b1",
+ "program": "d12aa14e7affadc943e340934175768e1430dcb85f99d2f1b96f58888f79a6a4",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 138,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 6.9
+}

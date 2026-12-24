@@ -1,0 +1,125 @@
+{
+ "n": 9,
+ "name": "TALLY-BUS-3",
+ "way": "talk",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 0,
+ "same_signal": 0,
+ "worst_percent": 19.4,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 13 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 5 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "a44042eb1245a2167e53a4c42768",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 7 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "652ed911",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 21 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 29 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 21 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 17 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "a0878aa247089424b96761",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 3 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 21 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "ca42b1",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 17 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "83f5",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 13 (1): 717 ns, Gemini has 600"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "ACK level 51 (1): 717 ns, Gemini has 600"
+  }
+ ]
+}

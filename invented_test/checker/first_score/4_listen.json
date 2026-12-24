@@ -1,0 +1,126 @@
+{
+ "n": 4,
+ "name": "PINGPONG-1",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 246,
+ "same_signal": 246,
+ "worst_percent": 32.7,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "wrong_check_refused": 100,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 25 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 13 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 11 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "a0878aa247089424b96761",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 85 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 37 (1): 483 ns, Gemini has 404"
+  },
+  {
+   "message": "83f5",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 9 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 57 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "5db4852fc73d25808f4a532aa853c1",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 61 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "a230beae6e9e0a38374ef350",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 75 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "46f54f21ab93f9132654",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 13 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "c709d86bcc",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 37 (1): 467 ns, Gemini has 404"
+  },
+  {
+   "message": "31fe01a3f506",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "BUS level 29 (1): 467 ns, Gemini has 404"
+  }
+ ]
+}

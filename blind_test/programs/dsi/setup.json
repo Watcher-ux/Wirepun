@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 1000000, "wires": {"dsi": 0}, "engines": [{"engine": 0, "file": "dsi.pasm", "role": "A", "p0": 832, "p1": 823, "p2": 832}]},
+ "listen": {"clock_hz": 1000000, "wires": {"dsi": 8}, "engines": [{"engine": 0, "file": "dsi.pasm", "role": "B", "pin_mode": 2, "p0": 2500, "p1": 4, "p2": 4, "wdt": 2500}], "read": [0]}}

@@ -1,0 +1,16 @@
+{
+ "n": 8,
+ "name": "QUAD-WEAVE-4",
+ "way": "talk",
+ "runs": 100,
+ "read": 100,
+ "answers": 100,
+ "order": 100,
+ "size": 100,
+ "same_signal": 100,
+ "worst_percent": 0,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "verdict": "PASS",
+ "misses": []
+}

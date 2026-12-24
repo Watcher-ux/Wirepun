@@ -1,0 +1,87 @@
+{
+ "talk": {
+  "clock_hz": 3000000,
+  "wires": {
+   "reset": 0,
+   "sck": 1,
+   "mosi": 2,
+   "miso": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "avr_isp.pasm",
+    "role": "A",
+    "entry": 0,
+    "p0": 11,
+    "p1": 61500,
+    "p2": 2
+   },
+   {
+    "engine": 1,
+    "file": "avr_isp.pasm",
+    "role": "A",
+    "pin_mode": 1,
+    "entry": 9,
+    "p1": 28800
+   },
+   {
+    "engine": 2,
+    "file": "avr_isp.pasm",
+    "role": "MON",
+    "pin_mode": 1,
+    "entry": 12
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 4000000,
+  "wires": {
+   "reset": 8,
+   "sck": 1,
+   "mosi": 2,
+   "miso": 3
+  },
+  "helper_wires": [
+   0
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "avr_isp.pasm",
+    "role": "MON",
+    "entry": 15
+   },
+   {
+    "engine": 1,
+    "file": "avr_isp.pasm",
+    "role": "B",
+    "pin_mode": 1,
+    "entry": 45,
+    "inv": 1,
+    "wdt": 800
+   },
+   {
+    "engine": 2,
+    "file": "avr_isp.pasm",
+    "role": "B",
+    "pin_mode": 1,
+    "entry": 48,
+    "inv": 1,
+    "wdt": 800
+   },
+   {
+    "engine": 3,
+    "file": "avr_isp.pasm",
+    "role": "B",
+    "pin_mode": 1,
+    "entry": 20,
+    "inv": 1,
+    "wdt": 800
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

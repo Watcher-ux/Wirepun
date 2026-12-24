@@ -1,0 +1,125 @@
+{
+ "n": 7,
+ "name": "ECHO-CRC-1",
+ "way": "talk",
+ "runs": 300,
+ "read": 299,
+ "answers": 300,
+ "order": 280,
+ "size": 278,
+ "same_signal": 278,
+ "worst_percent": 50.0,
+ "runs_with_spikes": 150,
+ "most_clocks_both_pushing": 272,
+ "verdict": "FAIL",
+ "misses": [
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 1.01,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE never went to 0 (Gemini: at 30400 ns)"
+  },
+  {
+   "message": "b4b832906cac44ca8844e8c24da74d",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 185 levels, Gemini has 183; differs at level 182"
+  },
+  {
+   "message": "e968b6716f6bcd89d43cafe8a5",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "WIRE level 71 (1): 933 ns, Gemini has 800"
+  },
+  {
+   "message": "33509d4f3a3f29ca5001d626580dad",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 189 levels, Gemini has 187; differs at level 186"
+  },
+  {
+   "message": "90d50bba6c3a6e2231422318202a72ab",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 203 levels, Gemini has 201; differs at level 199"
+  },
+  {
+   "message": "af",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 27 levels, Gemini has 25; differs at level 24"
+  },
+  {
+   "message": "4eac5645",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "WIRE level 35 (1): 933 ns, Gemini has 800"
+  },
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 121 levels, Gemini has 109; differs at level 32"
+  },
+  {
+   "message": "f11969c85bd2b52f6732fd780ad1960a",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 203 levels, Gemini has 201; differs at level 92"
+  },
+  {
+   "message": "a230beae6e9e0a38374ef350",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 161 levels, Gemini has 157; differs at level 54"
+  },
+  {
+   "message": "e968b6716f6bcd89d43cafe8a5",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 167 levels, Gemini has 161; differs at level 68"
+  },
+  {
+   "message": "4366dcd872415505082d979a",
+   "scale": 0.99,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 157 levels, Gemini has 153; differs at level 82"
+  }
+ ]
+}

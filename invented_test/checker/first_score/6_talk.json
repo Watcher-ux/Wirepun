@@ -1,0 +1,125 @@
+{
+ "n": 6,
+ "name": "SCISSOR-2",
+ "way": "talk",
+ "runs": 300,
+ "read": 63,
+ "answers": 300,
+ "order": 21,
+ "size": 0,
+ "same_signal": 0,
+ "worst_percent": 90.9,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 44,
+ "verdict": "FAIL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "error count {0: 1, 1: 0}"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 49500 ns)"
+  },
+  {
+   "message": "a44042eb1245a2167e53a4c42768",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 41000 ns)"
+  },
+  {
+   "message": "652ed911",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 20500 ns)"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 17500 ns)"
+  },
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 7500 ns)"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT: 19 levels, Gemini has 13; differs at level 4"
+  },
+  {
+   "message": "a0878aa247089424b96761",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 55500 ns)"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 14000 ns)"
+  },
+  {
+   "message": "ca42b1",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT: 17 levels, Gemini has 15; differs at level 12"
+  },
+  {
+   "message": "83f5",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT: 13 levels, Gemini has 11; differs at level 2"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 1.0,
+   "read": false,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "DAT never went to 1 (Gemini: at 11500 ns)"
+  }
+ ]
+}

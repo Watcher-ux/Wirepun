@@ -1,4 +1,4 @@
-# protoemu instruction set (v0.3)
+# Wirepun instruction set (v0.3)
 
 The RTL (`src/protoemu_engine.v`) is the definition. `test/isa_ref.py` is a second model of the timing owner written from this file alone; `test/test.py` compares the two on random programs, cycle by cycle.
 

@@ -4,7 +4,7 @@ This file is used to generate your project datasheet.
 
 ## How it works
 
-protoemu speaks wire protocols from small programs. A program is made of 48-bit
+Wirepun speaks wire protocols from small programs. A program is made of 48-bit
 rows, and each row says what up to four wires do for one step of the protocol and
 which party, A or B, drives each wire. Every engine has a role register. The owner
 of a wire drives it; everyone else checks it or captures the data. So one program

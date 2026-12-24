@@ -1,6 +1,6 @@
 # Architecture
 
-How protoemu is built, and why. [ISA.md](../ISA.md) has the exact rules; this page has the reasons.
+How Wirepun is built, and why. [ISA.md](../ISA.md) has the exact rules; this page has the reasons.
 
 ## A row is one step of a protocol
 

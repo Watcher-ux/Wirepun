@@ -1,0 +1,7 @@
+{"talk":   {"clock_hz": 48000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "enc28j60.pasm", "role": "A", "p0": 2, "p1": 50, "p2": 3},
+                        {"engine": 1, "file": "enc28j60.pasm", "role": "A", "pin_mode": 1, "entry": 33, "p1": 50},
+                        {"engine": 2, "file": "enc28j60.pasm", "role": "MON", "pin_mode": 1, "entry": 44}]},
+ "listen": {"clock_hz": 60000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "enc28j60.pasm", "role": "MON", "entry": 36},
+                        {"engine": 1, "file": "enc28j60.pasm", "role": "B", "pin_mode": 1, "entry": 52, "wdt": 30}], "read": [0]}}

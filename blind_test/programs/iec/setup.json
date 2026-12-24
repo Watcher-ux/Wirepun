@@ -1,0 +1,4 @@
+{"talk": {"clock_hz": 2000000, "wires": {"data": 0, "clk": 1, "atn": 2}, "helper_wires": [3],
+          "engines": [{"engine": 0, "file": "iec.pasm", "role": "A"},
+                      {"engine": 1, "file": "iec.pasm", "role": "A", "pin_mode": 1, "entry": 13}]},
+ "listen": {"clock_hz": 2000000, "wires": {"data": 0, "clk": 1, "atn": 2}, "engines": [{"engine": 0, "file": "iec.pasm", "role": "B", "entry": 48}], "read": [0]}}

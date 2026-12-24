@@ -1,0 +1,16 @@
+{
+ "id": "atsha204a",
+ "frozen": true,
+ "card": "3104686e4421cdf4666edffee78c0d81f8809ef0276f76de7ff5061086f46697",
+ "program": "66282a86ad4c23218c2283b7a46321c48decd3dd63fb8292be65926634bfd6e2",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 248,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 51.3
+}

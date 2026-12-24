@@ -1,0 +1,4 @@
+{"talk":   {"clock_hz": 20000000, "wires": {"ncs": 0, "sclk": 1, "sdio": 2}, "helper_wires": [3],
+            "engines": [{"engine": 0, "file": "adns5020.pasm", "role": "A", "p0": 19, "p1": 82, "p2": 500}]},
+ "listen": {"clock_hz": 40000000, "wires": {"ncs": 0, "sclk": 1, "sdio": 2},
+            "engines": [{"engine": 0, "file": "adns5020.pasm", "role": "B", "entry": 18}], "read": [0]}}

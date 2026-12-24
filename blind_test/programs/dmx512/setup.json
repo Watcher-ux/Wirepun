@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"dmx": 0}, "engines": [{"engine": 0, "file": "dmx512.pasm", "role": "A", "p0": 239, "p1": 7199, "p2": 479}]},
+ "listen": {"clock_hz": 60000000, "wires": {"dmx": 4}, "engines": [{"engine": 1, "file": "dmx512.pasm", "role": "B", "p0": 239, "p1": 9600, "p2": 5520}], "read": [1]}}

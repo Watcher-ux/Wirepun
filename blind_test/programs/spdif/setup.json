@@ -1,0 +1,5 @@
+{"talk":   {"clock_hz": 55296000, "wires": {"data": 0}, "helper_wires": [1, 2], "engines": [
+             {"engine": 0, "file": "spdif.pasm", "role": "A", "line_code": 1, "p0": 8, "p1": 17, "p2": 26},
+             {"engine": 1, "file": "spdif.pasm", "role": "B", "pin_mode": 1, "entry": 57, "p0": 8, "p1": 4}]},
+ "listen": {"clock_hz": 60000000, "wires": {"data": 8}, "engines": [
+             {"engine": 0, "file": "spdif.pasm", "role": "B", "pin_mode": 2, "entry": 60, "line_code": 1, "p0": 28, "p1": 44, "p2": 12}], "read": [0]}}

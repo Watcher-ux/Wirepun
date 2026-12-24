@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 10000, "wires": {"data": 0}, "engines": [{"engine": 0, "file": "dcf77.pasm", "role": "A", "p0": 999, "p1": 7990, "p2": 18990}]},
+ "listen": {"clock_hz": 10000, "wires": {"data": 0}, "engines": [{"engine": 0, "file": "dcf77.pasm", "role": "B", "entry": 17, "p0": 3000, "p1": 7990, "p2": 30000, "wdt": 13000}], "read": [0]}}

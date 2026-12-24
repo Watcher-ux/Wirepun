@@ -1,0 +1,16 @@
+{
+ "id": "ook_oregon",
+ "frozen": true,
+ "card": "cf02d0be00de9bfe9e8db753a975fbe68712c1dd897906107a0d2ec0372e0c7c",
+ "program": "7c766c1758b00ea90fa226591ad3e20d5b0e738dd2142dc527fcd763055b3f7a",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 67,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 11.0
+}

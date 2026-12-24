@@ -1,0 +1,2 @@
+{"talk": {"clock_hz": 1000000, "wires": {"d0": 0, "d1": 1}, "helper_wires": [2], "engines": [{"engine": 0, "file": "wiegand.pasm", "role": "A"}]},
+ "listen": {"clock_hz": 1000000, "wires": {"d0": 0, "d1": 1}, "engines": [{"engine": 0, "file": "wiegand.pasm", "role": "B", "entry": 11}], "read": [0]}}

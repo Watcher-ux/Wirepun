@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 11520000, "wires": {"rx": 0, "tx": 1},
+            "engines": [{"engine": 0, "file": "uart.pasm", "role": "A", "entry": 11, "p0": 99, "p2": 400},
+                        {"engine": 1, "file": "uart.pasm", "role": "B", "pin_mode": 1, "lane_offset": 1, "p0": 99}]},
+ "listen": {"clock_hz": 11520000, "wires": {"rx": 0, "tx": 1},
+            "engines": [{"engine": 0, "file": "uart.pasm", "role": "B", "p0": 99},
+                        {"engine": 1, "file": "ack.pasm", "role": "B", "pin_mode": 1, "base": 32, "p0": 99, "p1": 1699, "p2": 2400}], "read": [0]}}

@@ -1,0 +1,16 @@
+{
+ "id": "pwm",
+ "frozen": true,
+ "card": "04c0145a1344a3bc2894ae04ac8e00bfdfc2c56c5fb8a49c728e7b6cfffeeeba",
+ "program": "39521defb971d504b9528e1afc798206347c82a4972c7bf2c6b7ed4585ddeb5a",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 97,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 18.3
+}

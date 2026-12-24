@@ -1,0 +1,73 @@
+{
+"1": {"name": "Glyph", "folder": "p01_glyph",
+  "talk": {"wires": {"CLK": 0, "DAT": 1}, "done": 1, "engines": [
+    {"engine": 0, "file": "glyph.pasm", "entry": "data", "role": "A", "p0": 8, "p1": 11, "p2": 5},
+    {"engine": 1, "file": "glyph.pasm", "entry": "clock", "role": "A", "p0": 8, "p1": 11, "p2": 5, "pin_mode": 1}]},
+  "listen": {"wires": {"CLK": 0, "DAT": 1}, "read": 0, "engines": [{"engine": 0, "file": "glyph.pasm", "entry": "idle", "role": "B", "p0": 8, "p1": 11, "p2": 5}]}},
+"2": {"name": "Rendezvous", "folder": "p02_rendezvous",
+  "talk": {"wires": {"R": 0}, "done": 1, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 26, "p1": 11, "p2": 8},
+    {"engine": 1, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 59, "p1": 11, "p2": 8, "pin_mode": 1}]},
+  "listen": {"wires": {"R": 0}, "read": 0, "engines": [
+    {"engine": 0, "file": "listen.pasm", "entry": "b2", "role": "B", "p0": 34, "p1": 11, "p2": 94, "inv": 1},
+    {"engine": 1, "file": "listen.pasm", "entry": "off", "role": "B", "p0": 34, "p1": 11, "p2": 94, "pin_mode": 1}]}},
+"7": {"name": "Run-Length", "folder": "p07_runlength",
+  "talk": {"wires": {"R": 0}, "done": 1, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 14, "p1": 11, "p2": 8},
+    {"engine": 1, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 35, "p1": 11, "p2": 8, "pin_mode": 1}]},
+  "listen": {"wires": {"R": 0}, "read": 0, "engines": [
+    {"engine": 0, "file": "listen.pasm", "entry": "b2", "role": "B", "p0": 34, "p1": 11, "p2": 60, "inv": 1},
+    {"engine": 1, "file": "listen.pasm", "entry": "off", "role": "B", "p0": 34, "p1": 11, "p2": 60, "pin_mode": 1}]}},
+"5": {"name": "Chirp", "folder": "p05_chirp",
+  "talk": {"wires": {"R": 0}, "engines": [{"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 14, "p1": 11, "p2": 5}]},
+  "listen": {"wires": {"R": 0}, "read": 0, "engines": [
+    {"engine": 0, "file": "listen.pasm", "entry": "b1", "role": "B", "p0": 34, "p1": 62, "p2": 5, "inv": 1},
+    {"engine": 1, "file": "listen.pasm", "entry": "off", "role": "B", "p0": 34, "p1": 62, "p2": 120, "pin_mode": 1}]}},
+"9": {"name": "Phase-Slip", "folder": "p09_phaseslip",
+  "talk": {"wires": {"A": 0, "B": 1, "CHK": 2}, "done": 0, "engines": [
+    {"engine": 0, "file": "slip.pasm", "entry": "tx", "role": "A", "p0": 23, "p1": 11, "p2": 5, "inv": 1},
+    {"engine": 1, "file": "slip.pasm", "entry": "ahead", "role": "A", "p0": 23, "p1": 11, "p2": 17, "pin_mode": 1}]},
+  "listen": {"wires": {"A": 0, "B": 1, "CHK": 2}, "read": 0, "engines": [{"engine": 0, "file": "slip.pasm", "entry": "idle", "role": "B", "p0": 23, "p1": 11, "p2": 5, "inv": 1}]}},
+"4": {"name": "Twin-Rail", "folder": "p04_twinrail",
+  "talk": {"wires": {"A": 0, "B": 1}, "done": 0, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "st", "role": "A", "p0": 8, "p1": 11, "p2": 5},
+    {"engine": 1, "file": "talk.pasm", "entry": "feed", "role": "A", "p0": 23, "p1": 11, "p2": 17, "pin_mode": 1}]},
+  "listen": {"wires": {"A": 0, "B": 1}, "read": 0, "engines": [
+    {"engine": 0, "file": "listen.pasm", "entry": "c1", "role": "MON", "p0": 8, "p1": 12, "p2": 5, "line_code": 3},
+    {"engine": 1, "file": "listen.pasm", "entry": "ea", "role": "B", "p0": 8, "p1": 12, "p2": 5, "pin_mode": 1},
+    {"engine": 2, "file": "listen.pasm", "entry": "eb", "role": "B", "p0": 8, "p1": 12, "p2": 5},
+    {"engine": 3, "file": "listen.pasm", "entry": "fr", "role": "B", "p0": 30, "p1": 12, "p2": 52, "pin_mode": 1}]}},
+"3": {"name": "Echo", "folder": "p03_echo",
+  "talk": {"wires": {"REQ": 0, "DAT": 1, "ACK": 2}, "done": 3, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 8, "p1": 11, "p2": 5, "wdt": 60},
+    {"engine": 1, "file": "talk.pasm", "entry": "pulse", "role": "A", "p0": 6, "p1": 11, "p2": 5, "pin_mode": 1},
+    {"engine": 2, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 35, "p1": 11, "p2": 2},
+    {"engine": 3, "file": "talk.pasm", "entry": "judge", "role": "A", "p0": 8, "p1": 11, "p2": 54, "pin_mode": 1}]},
+  "listen": {"wires": {"REQ": 0, "DAT": 1, "ACK": 2}, "read": 1, "bridge": 1, "engines": [
+    {"engine": 0, "file": "listen.pasm", "entry": "keep", "role": "B", "p0": 32, "p1": 11, "p2": 5},
+    {"engine": 1, "file": "listen.pasm", "entry": "main", "role": "B", "p0": 32, "p1": 11, "p2": 5, "pin_mode": 1},
+    {"engine": 2, "file": "listen.pasm", "entry": "count", "role": "B", "p0": 32, "p1": 23, "p2": 35}]}},
+"6": {"name": "Ladder", "folder": "p06_ladder",
+  "talk": {"wires": {"D1": 0, "STR": 1, "ACK": [2, 6], "D0": 4}, "done": 2, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "hi", "role": "A", "p0": 8, "p1": 11, "p2": 5, "wdt": 30},
+    {"engine": 1, "file": "talk.pasm", "entry": "lo", "role": "A", "p0": 8, "p1": 11, "p2": 5, "wdt": 30},
+    {"engine": 2, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 3, "p1": 35, "p2": 5},
+    {"engine": 3, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 3, "p1": 35, "p2": 5}]},
+  "listen": {"wires": {"D0": 0, "D1": 1, "STR": 2, "ACK": 3}, "read": 0, "engines": [{"engine": 0, "file": "listen.pasm", "entry": "idle", "role": "B", "p0": 35, "p1": 11, "p2": 68}]}},
+"8": {"name": "Handshake-Byte", "folder": "p08_handshake",
+  "talk": {"wires": {"REQ": 0, "DAT": 1, "CHK": 2, "ACK": 3}, "done": 3, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 8, "p1": 11, "p2": 5, "wdt": 36},
+    {"engine": 1, "file": "talk.pasm", "entry": "ahead", "role": "A", "p0": 8, "p1": 11, "p2": 5, "pin_mode": 1},
+    {"engine": 2, "file": "talk.pasm", "entry": "chk", "role": "A", "p0": 35, "p1": 11, "p2": 6},
+    {"engine": 3, "file": "talk.pasm", "entry": "judge", "role": "A", "p0": 35, "p1": 11, "p2": 54, "pin_mode": 1}]},
+  "listen": {"wires": {"REQ": 0, "DAT": 1, "CHK": 2, "ACK": 3}, "read": 0, "engines": [{"engine": 0, "file": "listen.pasm", "entry": "idle", "role": "B", "p0": 35, "p1": 11, "p2": 5}]}},
+"10": {"name": "Token-Pass", "folder": "p10_token",
+  "talk": {"wires": {"REQ": 0, "DAT": 1, "TOK": 2}, "done": 3, "engines": [
+    {"engine": 0, "file": "talk.pasm", "entry": "tx", "role": "A", "p0": 8, "p1": 11, "p2": 5, "wdt": 60},
+    {"engine": 1, "file": "talk.pasm", "entry": "pulse", "role": "A", "p0": 6, "p1": 11, "p2": 5, "pin_mode": 1},
+    {"engine": 2, "file": "talk.pasm", "entry": "fin", "role": "A", "p0": 35, "p1": 11, "p2": 2},
+    {"engine": 3, "file": "talk.pasm", "entry": "judge", "role": "A", "p0": 8, "p1": 11, "p2": 54, "pin_mode": 1}]},
+  "listen": {"wires": {"REQ": 0, "DAT": 1, "TOK": 2}, "read": 0, "engines": [
+    {"engine": 0, "file": "listen.pasm", "entry": "main", "role": "B", "p0": 35, "p1": 11, "p2": 5},
+    {"engine": 2, "file": "listen.pasm", "entry": "count", "role": "B", "p0": 32, "p1": 23, "p2": 35}]}}
+}

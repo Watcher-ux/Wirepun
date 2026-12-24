@@ -1,0 +1,5 @@
+{"talk": {"clock_hz": 1000000, "wires": {"qi": 0}, "helper_wires": [1, 2],
+          "engines": [{"engine": 0, "file": "qi.pasm", "role": "A"},
+                      {"engine": 1, "file": "qi.pasm", "role": "B", "pin_mode": 1, "entry": 40, "p0": 200, "p1": 137}]},
+ "listen": {"clock_hz": 1000000, "wires": {"qi": 8},
+            "engines": [{"engine": 0, "file": "qi.pasm", "role": "B", "pin_mode": 2, "entry": 44, "line_code": 1, "p0": 750, "p1": 160, "p2": 722, "wdt": 1500}], "read": [0]}}

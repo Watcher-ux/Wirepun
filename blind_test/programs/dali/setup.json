@@ -1,0 +1,2 @@
+{"talk": {"clock_hz": 1000000, "wires": {"dali": 0}, "helper_wires": [1], "engines": [{"engine": 0, "file": "dali.pasm", "role": "A"}]},
+ "listen": {"clock_hz": 1000000, "wires": {"dali": 0}, "helper_wires": [1], "engines": [{"engine": 0, "file": "dali.pasm", "role": "B", "entry": 24, "p2": 6780, "wdt": 1200}], "read": [0]}}

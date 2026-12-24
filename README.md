@@ -4,9 +4,30 @@
 
 **A chip that speaks wire protocols from small programs, and can use the same program to talk, to listen, or to check.**
 
-protoemu is my entry for the Jane Street Protocol Emulator ASIC competition: 8x4 Tiny Tapeout tiles, IHP 130 nm CMOS5L, 60 MHz. It has four small engines. Each one runs a program of wide rows, and each row says what every wire does for one step of the protocol. UART, SPI, I2C, PS/2 and the low-speed USB line layer are all programs, loaded over SPI after the chip is made.
+protoemu is my entry for the Jane Street Protocol Emulator ASIC competition: 8x4 Tiny Tapeout tiles, IHP 130 nm CMOS5L, 60 MHz. It has four small engines. Each one runs a program of wide rows, and each row says what every wire does for one step of the protocol. UART, SPI, I2C, PS/2 and the low-speed USB line layer are all programs, loaded over SPI after the chip is made, and a tool can even [put two different messages on one wire at the same moment](#two-messages-on-one-wire-at-the-same-moment).
 
-Here is the whole UART:
+## The architecture changes
+
+The build before this one had a single program memory for all four engines. Every row had to wait for its engine's turn at that memory, so short rows were mostly waiting. I made three changes:
+
+* **Hybrid memory.** Two SRAMs, each shared by two engines, instead of one shared by all four. Half as many engines take turns, so the wait per row fell from 5 clocks to 3, and the shortest rows became about 29% faster.
+* **Prefetch.** While a row runs, its engine already reads every row that can come next. That leaves 1 clock of waiting per row, for rows of 5 clocks or more.
+* **Loop buffer.** Each engine keeps the last 4 rows it read. It saves little, because the prefetch already covers normal running: it only shortens the jump to a program's error row. It costs about 72,000 µm² of logic.
+
+All three keep one rule: a row's length never depends on the data or on what the other engines do. (Only the jump to the error row can be shorter or longer, depending on what ran before.) Bit timing is counted in rows, so an ordinary cache, which is sometimes fast and sometimes slow, would put jitter on the wire.
+
+| Build | A row set to P clocks lasts | Tiles used | Slow corner |
+|---|---|---|---|
+| One memory (`fallback-main`) | P + 5 | 39.8% | 64.0 MHz |
+| Hybrid memory (commit 971188c) | P + 3 | 46.0% | 66.8 MHz |
+| With prefetch (`backup-prefetch-only`) | P + 1 | 51.9% | 67.3 MHz |
+| With the loop buffer: this chip | P + 1 | 64.9% | 75.8 MHz |
+
+The slow-corner speed also moves from one layout run to the next, so not all of that gain comes from the design.
+
+## What the programs can do
+
+**One program talks, listens and checks.** Here is the whole UART:
 
 ```
 idle:  line=1@A ld.A ldc c0,8                                  ; A: idle high, wait for a byte
@@ -16,6 +37,14 @@ stop:  line=1@A t=P0 obs=half st.A frame jmp idle              ; stop bit; liste
 ```
 
 `@A` means "party A drives this wire here". An engine told it is **A** drives the line, so these four rows are a transmitter. An engine told it is **B** lets go of the line, checks the constants and captures the data, so the same four rows are a receiver. An engine told it is **MON** never drives and checks everything, so they are also a bus checker. One register picks the role.
+
+On the chip's own RTL, one engine talks, a second listens and a third sniffs, all running the same stored program. For every byte value the listener stores exactly what was sent (UART, SPI in both directions, I2C write with ACKs). These proofs cover one full transaction at short bit times.
+
+**It can name an unknown signal.** The chip runs up to four listener programs against the signal at once and scores them. If two explain the traffic equally well, the driver says "ambiguous" instead of picking. The chip half is proved: while its protocol is on the wire, the right listener never logs an error. The guesses are ordinary programs, so the list can grow after the chip is made.
+
+**It can edit traffic in flight.** One engine listens, a match-and-replace rule edits the byte, and the next engine sends it on. UART works in both directions at once. The full UART path is proved for every byte and every rule.
+
+None of these three is new on its own. [Prior work](#prior-work) says what they build on.
 
 ## Two messages on one wire at the same moment
 
@@ -44,14 +73,30 @@ python3 fit/fit.py uart_full:line i2c_write:sda --rate 115200 --hold 2
 
 It has limits. One chip has to send both messages. It costs speed, so it is not extra bandwidth. A proof covers one round of a few bytes, and it has only run in simulation so far. The closest earlier work I found is CANflict (2022), which sends a UART, SPI or I2C waveform that is also a valid CAN frame. I have not found an earlier tool that does this for ordinary wired protocols. [fit/README.md](fit/README.md) has the full table, the limits and the earlier work.
 
-## What else the programs make possible
+## Flexibility
 
-* **It can name an unknown signal.** The chip runs up to four listener programs against the signal at once and scores them. If two explain the traffic equally well, the driver says "ambiguous" instead of picking. The chip half is proved: while its protocol is on the wire, the right listener never logs an error. The guesses are ordinary programs, so the list can grow after the chip is made.
-* **It can rewrite traffic in flight.** Two engines make an interposer: one listens, a match-and-replace rule edits the byte, the next one sends it on. UART works in both directions at once. The full UART path is proved for every byte and every rule.
-* **It learned a protocol it wasn't designed for.** PS/2 first ran in both directions from the assembler alone, with no hardware change. Parity rows were added afterwards so the chip could check the parity bit itself.
-* **Its two ends agree.** On the chip's own RTL, one engine talks, a second listens and a third sniffs, all running the same stored program, and for every byte value the listener stores exactly what was sent (UART, SPI in both directions, I2C write with ACKs). The proofs are bounded to one full transaction at short bit times. Janus, another entry, proves this kind of agreement without a time limit (see [Prior work](#prior-work)).
+I froze the chip and then gave it protocols it was never designed for. Only programs and settings changed. To keep it fair I took every protocol on [sigrok](https://sigrok.org)'s list that fits the chip, drew the order at random, and locked the rules and the judge by hash before the first judged try. Then I asked two other AIs to invent protocols, so that nobody could have planned for them. Those programs were locked before the checking code was opened.
 
-[Prior work](#prior-work) says what this builds on and which parts others have done too.
+| Test | Pass | Partial | Fail |
+|---|---|---|---|
+| Real wire signals: CAN, 1-Wire, SWD, JTAG, infrared and others | 41 of 46 | 5 | 0 |
+| Message formats on top of another wire, many sharing one program | 46 of 47 | 1 | 0 |
+| Ten protocols invented by Gemini | 4 of 10 | 6 | 0 |
+| Ten protocols invented by DeepSeek | 9 of 10 | 1 | 0 |
+
+The first two rows are the 93 of sigrok's 111 protocols that fit the chip. Each row shows the first score. DeepSeek's specs were clearer than Gemini's and the timing rules differed, so those two scores can't be compared.
+
+What to know beside the scores:
+
+* It is all simulation.
+* The same AI wrote the programs, the test messages and most of the judging. To guard against that, sigrok read the 93, Gemini and DeepSeek wrote the rules and the correct signals of theirs, and the hash locks are there to check.
+* Each of the 93 was tried once, with one ordinary kind of message, 20 each way. That is not its whole standard. A few use a reader of my own or an adapted one, where sigrok misread a correct signal.
+* Two of the six partials in the 93, LPC and AC'97, are too fast for the chip and ran slowed down. Three need extra bits from the host. The SD card over SPI got 18 of 20 when sending.
+* The judge for the 93 was changed once, before the first judged try, because it recorded a false edge at start-up. Without that one protocol would have failed.
+* When the chip has to answer, as in JTAG, the host had sometimes loaded the answer early. A live JTAG check got 0 of 20.
+* Some of the specs were unclear. Gemini corrected four of its own. Three points of DeepSeek's were clarified on my side, and it hasn't confirmed them. All of that was before any program was written.
+
+The rules, programs, results and remaining limits are in [`blind_test/`](blind_test/README.md) and [`invented_test/`](invented_test/RERUN.md), with the commands to rerun any test.
 
 ## Quick start
 
@@ -98,20 +143,10 @@ Engines are independent: a UART and an SPI link can run at the same time on diff
 
 ## How it works
 
-```mermaid
-flowchart LR
-  HOST["Host SPI<br/>ui_in 0-2, uo_out 0"] --> REG["Registers, program loader,<br/>byte FIFOs (16 deep)"]
-  REG --> M0["SRAM 0<br/>256 rows x 48"]
-  REG --> M1["SRAM 1<br/>256 rows x 48"]
-  M0 --> E0["Engine 0"] & E1["Engine 1"]
-  M1 --> E2["Engine 2"] & E3["Engine 3"]
-  E0 & E1 & E2 & E3 <--> PADS["Pin modes and lane offset<br/>8 uio pads, 4 sniff inputs, loopback bus"]
-  E0 -. "bridge + edit rule" .-> E1 -.-> E2 -.-> E3 -.-> E0
-  PROBE["Edge probe"] --- PADS
-```
+![Block diagram: the host talks SPI to the registers, program loader and byte FIFOs; two SRAMs feed two engines each; a bridge ring links the four engines; the engines use the pins, and an edge probe times one pin](docs/how_it_works.svg)
 
 * **Engines.** Each has a row register, a timer, two shift registers (one per party), two loop counters, an error latch and two FIFOs. It drives, checks or captures up to four lanes per row.
-* **Program memory.** Two IHP 256x48 SRAMs, each shared by two engines in fixed turns. While a row runs, the engine reads the rows that can come next, and a row waits until all of them have arrived. So a row lasts its period plus one clock (from a period of 5), whichever way a branch goes and whatever the other engines do.
+* **Program memory.** Two IHP 256x48 SRAMs, each read by its two engines in fixed turns. A row ends only when every row that can follow it has arrived, so its length is the same whichever way a branch goes.
 * **Listeners follow the talker's clock.** With `obs=track` a listener re-centres on every data edge, so a clock mismatch doesn't add up over a long stream.
 * **Pads never fight.** Engines that share a pad combine as a wired-AND. That is proved for any program and any host traffic.
 
@@ -145,7 +180,7 @@ The test, proof, layout and precheck results are from the GitHub runs of commit 
 * **The interposer** adds one frame of delay and has one edit rule. SPI works from controller to target only, and I2C is not supported.
 * **Host link.** The host port is SPI at up to clock / 8 (7.5 Mbit/s), and FIFOs hold 16 bytes, so long streams depend on how fast the host reads.
 * **One input register, not two.** An outside signal passes one register before an engine uses it, where two is the usual practice. At 60 MHz a pin that changes just as it is sampled still has spare time in the clock to settle (I estimate at least 3.4 ns). A second register would delay every sample by a clock.
-* **Not run on hardware yet.** The board driver was tested against the RTL, not on a real board.
+* **Not run on a real board yet.** Short of that, I checked the hardware side every way I could: the pin tests also pass on the gate-level netlist after layout, timing holds at 60 MHz in the slow corner, the Tiny Tapeout precheck passes, and the rules on shared wires, resets and pin sharing are proved. The board driver was tested against the RTL only.
 * **Layout warnings that remain:** max-slew and max-capacitance warnings. The SRAM power hookup follows Tiny Tapeout's CMOS5L example, which has not been proven in silicon.
 
 ## What's in the repo
@@ -162,24 +197,29 @@ The test, proof, layout and precheck results are from the GitHub runs of commit 
 | `test/` | cocotb tests, pure-Verilog self-check, reference model of the instruction set |
 | `formal/` | proofs, the per-program checker, deliberately broken programs |
 | `crosscheck/` | two more checks to rerun: a second model of the engine in Python, and every USB packet through the proof harness |
+| `blind_test/` | the 93 outside protocols: rules, hash locks, programs, results and the judge |
+| `invented_test/` | the twenty invented protocols: specs, hash locks, programs, scores and checkers |
 | `docs/` | datasheet page, architecture, verification, driver guide |
 | `synth/` | quick area estimate with yosys |
 | `librelane_plugin_*.py`, `odb_stripes.py`, `trim_sram_lef.py` | power hookup for the SRAM macros, loaded by the layout flow from here |
 
 ## Prior work
 
-* One description for both ends of a protocol is not new. Siegmund and Müller (2002) generated both controllers from one spec, and the ProtoLang work (Cornell, 2026) drives and monitors from one program. At least three other entries in this competition, Janus, RelWire and JS-ASIC, also run one program in every role and pick the role at run time.
-* Proving both ends of one stored program against each other is not new either. [Janus](https://github.com/duydat291007/Janus) has induction proofs of it for nine protocols, with no time limit, and its UART proof is older than mine. Mine are bounded to one transaction; they run on the four-engine core with its program memories. JS-ASIC has a bounded UART proof as well. Before that, receivers were proved against transmitter models (ZipCPU's UART; Brown and Pike, 2006).
-* Fixed on-chip protocol detectors exist (TI US 12,132,810, Nuvoton US 12,282,446), and other entries here name signals too. I have not found one whose guesses are loadable programs, or that comes with a proof like the one here.
+* One description for both ends of a protocol is not new. Siegmund and Müller (2002) generated both controllers from one spec, and the ProtoLang work (Cornell, 2026) drives and monitors from one program. Running one program in every role, and picking the role at run time, has been done by others too.
+* Proving both ends of one stored program against each other is not new either. Others have done it with no time limit, and earlier than I did. Mine are bounded to one transaction, and run on the four-engine core with its program memories. Before that, receivers were proved against transmitter models (ZipCPU's UART; Brown and Pike, 2006).
+* Fixed on-chip protocol detectors exist (TI US 12,132,810, Nuvoton US 12,282,446), and other entries in this competition name signals too, some of them with loadable programs.
 * One waveform that two protocols both accept is not new. [CANflict](https://doi.org/10.1145/3548606.3560618) (CCS 2022) makes a microcontroller's UART, SPI or I2C block send valid CAN frames, and [Fillory of PHY](https://www.usenix.org/conference/woot16/workshop-program/presentation/bratus) (WOOT 2016) does it for digital radio. CAN+ (2009) and Bosch's US 9,461,937 put extra data into the part of a CAN bit that receivers don't look at. What I have not found elsewhere is a tool that takes two ordinary programs, fits two independent messages on one wire, and refuses with a reason when it can't.
-* Interposers that edit traffic exist as tools (NCC Group's TPM Genie). Checking each program before it runs is standard for PLCs (CERN's PLCverif).
+* Testing a frozen chip on protocols invented for the purpose is not new. Other entries here did it before me, and by their own count some have run more of sigrok's list.
+* Interposers that edit traffic exist as tools (NCC Group's TPM Genie), and other entries here edit live traffic too. Checking each program before it runs is standard for PLCs (CERN's PLCverif).
 
 ## How AI was used
 
-The three core ideas are mine: programs that run both ways, several listeners at once to identify a signal, and the interposer. I also came up with the memory layout, two memories with two engines each, and later with adding cache optimisation techniques: the prefetch and the loop buffer. I set the plan and the constraints, and I decided which variants to build, keep or drop. I worked with Claude (Anthropic) as the implementer. From my design notes and strategy log it drafted the RTL, the assembler, the programs, the testbenches, the proofs and this documentation, and it suggested further ideas that I accepted or rejected. Two messages on one wire is one that I accepted.
+I worked with Claude (Anthropic) as the implementer. I set the plan and the constraints, proposed the architecture changes above, and decided which variants to build, keep or drop. The memory layout and the cache techniques came from topics in my Introduction to Scalable Systems course. The programs that run both ways, the several listeners at once and the interposer were in my design notes before the building started. Asking other AIs to invent protocols for the chip was my idea too.
+
+From my design notes and strategy log, Claude drafted the RTL, the assembler, the programs, the testbenches, the proofs and this documentation. It also suggested ideas, and I chose which ones we went with. The biggest one I chose is putting two messages on one wire. Gemini and DeepSeek wrote the specs and the reference signals of the invented protocols.
 
 Because an AI wrote most of the code, the checks don't take its word for it. The proofs run on the chip's RTL. The testbenches use separate reference devices and decoders. The reference model was written from `ISA.md` alone. Deliberately broken programs have to fail. This caught real mistakes: the proofs found two FIFO bugs in the first USB version, and a wrong I2C timing limit that came from a broken search script was rejected by the formal run.
 
 ## Credits and licence
 
-Apache 2.0, see [LICENSE](LICENSE). Built from the Tiny Tapeout IHP template. The SRAM power steps come from Ken Pettit's [PRISM](https://github.com/kdp1965/ihp-um-janestreet-prism) entry (Apache 2.0), the SRAM black box from Tiny Tapeout's CMOS5L SRAM example (Apache 2.0), `src/pdn_cfg.tcl` from LibreLane (Apache 2.0), and the SRAM simulation model from the IHP Open PDK (Apache 2.0).
+Apache 2.0, see [LICENSE](LICENSE). Built from the Tiny Tapeout IHP template. The SRAM power steps come from Ken Pettit (Apache 2.0, with the source at the top of each file), the SRAM black box from Tiny Tapeout's CMOS5L SRAM example (Apache 2.0), `src/pdn_cfg.tcl` from LibreLane (Apache 2.0), and the SRAM simulation model from the IHP Open PDK (Apache 2.0). The protocol tests run [sigrok](https://sigrok.org) and [rtl_433](https://github.com/merbanan/rtl_433) as separate programs, and none of their code is in this repo. The symbol table for on-off keyed radio in `blind_test/` is the one RadioHead uses.

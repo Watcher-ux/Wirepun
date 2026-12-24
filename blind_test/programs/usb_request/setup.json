@@ -1,0 +1,9 @@
+{"talk": {"clock_hz": 60000000, "wires": {"dp": 1, "dm": 0}, "helper_wires": [2], "engines": [
+   {"engine": 0, "file": "usb_host.pasm", "role": "A", "entry": 0, "pin_mode": 1, "p0": 39, "inv": 2, "p1": 24, "p2": 400, "line_code": 51},
+    {"engine": 1, "file": "usb_host.pasm", "role": "A", "entry": 70, "pin_mode": 1, "p0": 39, "inv": 2, "p1": 24, "line_code": 51},
+    {"engine": 2, "file": "usb_host.pasm", "role": "A", "entry": 212, "pin_mode": 1, "p0": 39, "inv": 2}]}, 
+ "listen": {"clock_hz": 60000000, "wires": {"dp": 1, "dm": 0}, "helper_wires": [2, 3], "engines": [
+   {"engine": 0, "file": "usb_device.pasm", "role": "B", "entry": 0, "pin_mode": 1, "p0": 39, "inv": 2, "p1": 7, "p2": 29, "line_code": 51},
+    {"engine": 1, "file": "usb_device.pasm", "role": "B", "entry": 77, "pin_mode": 1, "p0": 39, "inv": 2, "p1": 19, "p2": 13},
+    {"engine": 2, "file": "usb_device.pasm", "role": "B", "entry": 104, "pin_mode": 1, "p0": 39, "inv": 2},
+    {"engine": 3, "file": "usb_device.pasm", "role": "B", "entry": 110, "pin_mode": 1, "p0": 39, "inv": 2}], "read": [0]}}

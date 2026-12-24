@@ -1,0 +1,16 @@
+{
+ "id": "dsi",
+ "frozen": true,
+ "card": "c48c5fbb891c8e010a4745741e2c844c68594f685dec3859fb6761d55754db17",
+ "program": "b3fe890fc6dc6278caf38660f3f7962336c83d4696b9c6c88c2190666f95efb9",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 10,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 8.1
+}

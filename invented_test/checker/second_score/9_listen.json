@@ -1,0 +1,17 @@
+{
+ "n": 9,
+ "name": "TALLY-BUS-3",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 300,
+ "size": 300,
+ "same_signal": 300,
+ "worst_percent": 7.4,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "wrong_check_refused": 100,
+ "verdict": "PASS",
+ "misses": []
+}

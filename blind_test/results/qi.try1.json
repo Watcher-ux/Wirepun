@@ -1,0 +1,16 @@
+{
+ "id": "qi",
+ "frozen": true,
+ "card": "3027bde31ab2383939ac686b56d37dc6603880e8f6e0cb6aea004204234c04ec",
+ "program": "66b64af6cba0d1cab598e792f47e6e4d1408e2cbf1d181ea9cccb8d58e5e2d92",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 68,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 8.1
+}

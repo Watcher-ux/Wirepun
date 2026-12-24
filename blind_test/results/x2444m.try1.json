@@ -1,0 +1,16 @@
+{
+ "id": "x2444m",
+ "frozen": true,
+ "card": "abf12b8549cff133564263e2c9fd01170b61244f4ae8b382aa9c95c4dd2d5eec",
+ "program": "9ee60951f7864e2df761e3dc59593ad15fe64296d52da8179c3835f285300fef",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 41,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 5.9
+}

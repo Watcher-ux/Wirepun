@@ -1,0 +1,40 @@
+{
+ "talk": {
+  "clock_hz": 54000000,
+  "wires": {
+   "mdc": 0,
+   "mdio": 1
+  },
+  "helper_wires": [
+   2
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "cfp.pasm",
+    "role": "A",
+    "entry": 0,
+    "pin_mode": 1
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 60000000,
+  "wires": {
+   "mdc": 0,
+   "mdio": 1
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "cfp.pasm",
+    "role": "B",
+    "entry": 44,
+    "pin_mode": 1
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

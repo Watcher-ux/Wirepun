@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 960" font-family="sans-serif">
+<title>How protoemu is built</title>
+<desc>The host talks SPI to the registers, the program loader and the byte FIFOs. Programs go into two SRAMs of 256 rows of 48 bits. SRAM 0 serves engines 0 and 1, SRAM 1 serves engines 2 and 3. Bytes go between the FIFOs and the engines. A bridge with an edit rule passes bytes from each engine to the next, in a ring. The engines drive and read the pins, and an edge probe times one pin.</desc>
+<defs>
+<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#444"/></marker>
+<marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2410c"/></marker>
+</defs>
+<rect width="760" height="960" fill="#fff"/>
+<rect x="14" y="140" width="732" height="806" rx="14" fill="#fafafa" stroke="#bbb" stroke-width="2"/>
+<g stroke="#444" stroke-width="2.5" fill="none">
+<path d="M380 88 V172" marker-start="url(#k)" marker-end="url(#k)"/>
+<path d="M185 282 V358" marker-end="url(#k)"/>
+<path d="M575 282 V358" marker-end="url(#k)"/>
+<path d="M380 282 V528" marker-start="url(#k)" marker-end="url(#k)"/>
+<path d="M116 452 V570" marker-end="url(#k)"/>
+<path d="M292 452 V570" marker-end="url(#k)"/>
+<path d="M468 452 V570" marker-end="url(#k)"/>
+<path d="M644 452 V570" marker-end="url(#k)"/>
+<path d="M270 762 V828" marker-start="url(#k)" marker-end="url(#k)"/>
+<path d="M500 880 H538" marker-end="url(#k)"/>
+</g>
+<rect x="28" y="530" width="704" height="230" rx="12" fill="none" stroke="#999" stroke-width="2"/>
+<g stroke-width="2">
+<rect x="40" y="16" width="680" height="70" rx="10" fill="#f3f4f6" stroke="#6b7280"/>
+<rect x="40" y="174" width="680" height="106" rx="10" fill="#f3f4f6" stroke="#6b7280"/>
+<rect x="40" y="360" width="290" height="92" rx="10" fill="#eff6ff" stroke="#1d4ed8"/>
+<rect x="430" y="360" width="290" height="92" rx="10" fill="#eff6ff" stroke="#1d4ed8"/>
+<g fill="#fff7ed" stroke="#c2410c">
+<rect x="46" y="572" width="140" height="92" rx="10"/>
+<rect x="222" y="572" width="140" height="92" rx="10"/>
+<rect x="398" y="572" width="140" height="92" rx="10"/>
+<rect x="574" y="572" width="140" height="92" rx="10"/>
+</g>
+<rect x="40" y="830" width="460" height="100" rx="10" fill="#f3f4f6" stroke="#6b7280"/>
+<rect x="540" y="830" width="180" height="100" rx="10" fill="#f3f4f6" stroke="#6b7280"/>
+</g>
+<g stroke="#c2410c" stroke-width="2.5" stroke-dasharray="6 4" fill="none">
+<path d="M187 618 H220" marker-end="url(#o)"/>
+<path d="M363 618 H396" marker-end="url(#o)"/>
+<path d="M539 618 H572" marker-end="url(#o)"/>
+<path d="M644 665 V700 H116 V667" marker-end="url(#o)"/>
+</g>
+<g text-anchor="middle" fill="#111" font-size="26" font-weight="bold">
+<text x="380" y="60">Host, over SPI</text>
+<text x="380" y="216">Registers and program loader</text>
+<text x="185" y="398">SRAM 0</text>
+<text x="575" y="398">SRAM 1</text>
+<text x="116" y="610" font-size="24">Engine 0</text>
+<text x="292" y="610" font-size="24">Engine 1</text>
+<text x="468" y="610" font-size="24">Engine 2</text>
+<text x="644" y="610" font-size="24">Engine 3</text>
+<text x="270" y="868">Pins</text>
+<text x="630" y="868" font-size="24">Edge probe</text>
+</g>
+<g text-anchor="middle" fill="#444" font-size="22">
+<text x="380" y="252">byte FIFOs, 16 deep, in and out of each engine</text>
+<text x="185" y="432">256 rows of 48 bits</text>
+<text x="575" y="432">256 rows of 48 bits</text>
+<text x="116" y="644" font-size="21">one program</text>
+<text x="292" y="644" font-size="21">one program</text>
+<text x="468" y="644" font-size="21">one program</text>
+<text x="644" y="644" font-size="21">one program</text>
+<text x="270" y="902">8 two-way, 4 inputs, inner loopback</text>
+<text x="630" y="902">times one pin</text>
+</g>
+<text x="380" y="738" text-anchor="middle" fill="#c2410c" font-size="22">bridge: passes bytes on, and can edit them</text>
+<g fill="#444" font-size="22">
+<text x="198" y="327">programs</text>
+<text x="588" y="327">programs</text>
+<text x="392" y="327">bytes</text>
+<text x="732" y="164" text-anchor="end">the chip</text>
+</g>
+</svg>

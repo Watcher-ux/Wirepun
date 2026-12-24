@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"din": 0}, "engines": [{"engine": 0, "file": "ws281x.pasm", "role": "A", "p0": 23, "p1": 23, "p2": 24}]},
+ "listen": {"clock_hz": 60000000, "wires": {"din": 0}, "engines": [{"engine": 0, "file": "ws281x.pasm", "role": "B", "p0": 23, "p1": 66, "p2": 24}], "read": [0]}}

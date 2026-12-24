@@ -1,0 +1,5 @@
+{"talk":   {"clock_hz": 48000000, "wires": {"le": 0, "clk": 1, "data": 2},
+            "engines": [{"engine": 0, "file": "spi.pasm", "role": "A", "p0": 5, "p2": 5},
+                        {"engine": 1, "file": "spi.pasm", "role": "A", "pin_mode": 1, "entry": 38, "p1": 48, "p2": 11}]},
+ "listen": {"clock_hz": 60000000, "wires": {"le": 0, "clk": 1, "data": 2},
+            "engines": [{"engine": 0, "file": "spi.pasm", "role": "MON", "entry": 42}], "read": [0]}}

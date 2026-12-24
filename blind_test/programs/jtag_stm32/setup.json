@@ -1,0 +1,41 @@
+{
+ "talk": {
+  "clock_hz": 60000000,
+  "wires": {
+   "tck": 0,
+   "tms": 1,
+   "tdi": 2,
+   "tdo": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "jtag_stm32.pasm",
+    "role": "A",
+    "entry": 0,
+    "pin_mode": 1
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 60000000,
+  "wires": {
+   "tck": 0,
+   "tms": 1,
+   "tdi": 2,
+   "tdo": 3
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "jtag_stm32.pasm",
+    "role": "B",
+    "entry": 55,
+    "pin_mode": 1
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

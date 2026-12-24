@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 40000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "x2444m.pasm", "role": "A", "entry": 0, "p0": 19, "p1": 39, "p2": 5},
+                        {"engine": 1, "file": "x2444m.pasm", "role": "A", "pin_mode": 1, "entry": 11, "p1": 159}]},
+ "listen": {"clock_hz": 40000000, "wires": {"cs": 0, "clk": 1, "mosi": 2, "miso": 3},
+            "engines": [{"engine": 0, "file": "x2444m.pasm", "role": "MON", "entry": 15},
+                        {"engine": 1, "file": "x2444m.pasm", "role": "B", "pin_mode": 1, "entry": 23, "p0": 7}], "read": [0]}}

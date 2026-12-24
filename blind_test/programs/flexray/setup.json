@@ -1,0 +1,50 @@
+{
+ "talk": {
+  "clock_hz": 60000000,
+  "wires": {
+   "channel": 0
+  },
+  "helper_wires": [
+   1
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "flexray.pasm",
+    "role": "A",
+    "p0": 5,
+    "p1": 600,
+    "p2": 53
+   },
+   {
+    "engine": 1,
+    "file": "flexray.pasm",
+    "role": "A",
+    "pin_mode": 1,
+    "entry": 11,
+    "p0": 5,
+    "p1": 600,
+    "p2": 53
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 60000000,
+  "wires": {
+   "channel": 0
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "flexray.pasm",
+    "role": "B",
+    "entry": 14,
+    "p0": 5,
+    "p1": 5
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

@@ -1,0 +1,2 @@
+{"talk": {"clock_hz": 40000000, "wires": {"reset": 0, "data": 1}, "engines": [{"engine": 0, "file": "pdi.pasm", "role": "A", "entry": 3}, {"engine": 1, "file": "pdi.pasm", "role": "A", "pin_mode": 1, "entry": 0}, {"engine": 2, "file": "pdi.pasm", "role": "B", "entry": 73}]},
+ "listen": {"clock_hz": 40000000, "wires": {"reset": 0, "data": 1}, "engines": [{"engine": 0, "file": "pdi.pasm", "role": "B", "entry": 12}], "read": [0]}}

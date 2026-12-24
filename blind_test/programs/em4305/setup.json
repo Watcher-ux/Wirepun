@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 3000000, "wires": {"data": 0}, "helper_wires": [1],
+            "engines": [{"engine": 0, "file": "em4305.pasm", "role": "A"},
+                        {"engine": 1, "file": "em4305.pasm", "role": "A", "pin_mode": 1, "entry": 32, "p0": 11}]},
+ "listen": {"clock_hz": 6000000, "wires": {"data": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "em4305.pasm", "role": "B", "entry": 35, "p0": 44},
+                        {"engine": 1, "file": "em4305.pasm", "role": "MON", "pin_mode": 1, "entry": 47, "p0": 10}], "read": [1]}}

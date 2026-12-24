@@ -1,0 +1,125 @@
+{
+ "n": 10,
+ "name": "CHRONO-KNOT-4",
+ "way": "talk",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 36,
+ "size": 0,
+ "same_signal": 0,
+ "worst_percent": 85.7,
+ "runs_with_spikes": 0,
+ "most_clocks_both_pushing": 0,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c9fc8d0f",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "TX level 0 (0): 800 ns, Gemini has 1600"
+  },
+  {
+   "message": "560100692a769c9b687644",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 63 levels, Gemini has 51; differs at level 0"
+  },
+  {
+   "message": "a44042eb1245a2167e53a4c42768",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 79 levels, Gemini has 65; differs at level 0"
+  },
+  {
+   "message": "652ed911",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 27 levels, Gemini has 25; differs at level 0"
+  },
+  {
+   "message": "a9f5d9295e88",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "TX level 0 (0): 800 ns, Gemini has 1600"
+  },
+  {
+   "message": "fb6ed7ba4d00d787",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 37 levels, Gemini has 35; differs at level 0"
+  },
+  {
+   "message": "a7f2fc",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "TX level 0 (0): 800 ns, Gemini has 1600"
+  },
+  {
+   "message": "a0878aa247089424b96761",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 55 levels, Gemini has 51; differs at level 0"
+  },
+  {
+   "message": "a13a245ff5046024f687",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 49 levels, Gemini has 41; differs at level 0"
+  },
+  {
+   "message": "ca42b1",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 23 levels, Gemini has 21; differs at level 0"
+  },
+  {
+   "message": "83f5",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": true,
+   "size": false,
+   "why": "TX level 0 (0): 800 ns, Gemini has 1600"
+  },
+  {
+   "message": "db81cfa4c16e3bee97f4dcec",
+   "scale": 1.0,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "TX: 53 levels, Gemini has 49; differs at level 0"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "id": "spdif",
+ "frozen": true,
+ "card": "751a9ab34bb55fcbdb49889c2f309c5f5c2534941e47e7976aa95b1ab8acb7c4",
+ "program": "717d69576005ff343d708b05e04f2b99bd0335df2da69bd9b6c991f918213faf",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 78,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 5.8
+}

@@ -1,0 +1,27 @@
+{
+ "n": 7,
+ "name": "ECHO-CRC-1",
+ "way": "listen",
+ "runs": 300,
+ "read": 300,
+ "answers": 300,
+ "order": 299,
+ "size": 299,
+ "same_signal": 299,
+ "worst_percent": 50.5,
+ "runs_with_spikes": 100,
+ "most_clocks_both_pushing": 119,
+ "wrong_check_refused": 100,
+ "verdict": "PARTIAL",
+ "misses": [
+  {
+   "message": "c793449cdfcc7fff07104c",
+   "scale": 1.01,
+   "read": true,
+   "answers": true,
+   "order": false,
+   "size": false,
+   "why": "WIRE: 161 levels, Gemini has 159; differs at level 112"
+  }
+ ]
+}

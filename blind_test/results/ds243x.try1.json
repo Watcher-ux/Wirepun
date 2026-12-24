@@ -1,0 +1,16 @@
+{
+ "id": "ds243x",
+ "frozen": true,
+ "card": "73059e28b72de997f2d2a1df3f79198917174adecb913137c45cee769a4ffbf4",
+ "program": "b12560f3fa7cb5e214330574d2b03a47377f826fdb1a8f59675e97aa57eac1ba",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 116,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 21.4
+}

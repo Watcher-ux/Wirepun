@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"data": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "miller_tx.pasm", "role": "A", "p0": 149, "p1": 123, "p2": 132},
+                        {"engine": 1, "file": "miller_tx.pasm", "role": "B", "pin_mode": 1, "entry": 25, "p0": 149, "p1": 400, "p2": 196}]},
+ "listen": {"clock_hz": 60000000, "wires": {"data": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "miller_rx.pasm", "role": "B", "p0": 11, "p1": 585, "p2": 283},
+                        {"engine": 1, "file": "miller_rx.pasm", "role": "MON", "pin_mode": 1, "entry": 32, "wdt": 1800}], "read": [1]}}

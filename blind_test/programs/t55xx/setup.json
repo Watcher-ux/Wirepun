@@ -1,0 +1,4 @@
+{"talk":   {"clock_hz": 3000000, "wires": {"data": 0}, "helper_wires": [1],
+            "engines": [{"engine": 0, "file": "t55xx.pasm", "role": "A", "p0": 569, "p1": 767, "p2": 239},
+                        {"engine": 1, "file": "t55xx.pasm", "role": "A", "pin_mode": 1, "entry": 13, "p0": 11}]},
+ "listen": {"clock_hz": 6000000, "wires": {"data": 0}, "engines": [{"engine": 0, "file": "t55xx.pasm", "role": "B", "entry": 22, "p0": 56}], "read": [0]}}

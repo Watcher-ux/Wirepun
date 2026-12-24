@@ -1,0 +1,154 @@
+{
+ "protocol": "P10",
+ "way": "listen",
+ "runs": 600,
+ "read": 600,
+ "answers": 600,
+ "order": 600,
+ "size": 600,
+ "same_signal": 600,
+ "worst_ns": 0.0,
+ "clocks_both_pushing": 0,
+ "jitter_0": "300 of 300 read, 300 same signal",
+ "jitter_40": "300 of 300 read, 300 same signal",
+ "wrong_check_refused": 100,
+ "wrong_check_answered_right": 0,
+ "verdict": "FAIL",
+ "misses": [
+  {
+   "message": "00",
+   "scale": 1.0,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 0,
+   "flipped": 1,
+   "why": "a wrong answer: TOK edge 107 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "ff",
+   "scale": 0.99,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 1,
+   "flipped": 2,
+   "why": "a wrong answer: TOK edge 107 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "55",
+   "scale": 1.01,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 2,
+   "flipped": 1,
+   "why": "a wrong answer: TOK edge 113 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "aa",
+   "scale": 1.0,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 3,
+   "flipped": 32,
+   "why": "a wrong answer: TOK edge 115 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "00000000000000000000000000000000",
+   "scale": 0.99,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 4,
+   "flipped": 8,
+   "why": "a wrong answer: TOK edge 589 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "ffffffffffffffffffffffffffffffff",
+   "scale": 1.01,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 5,
+   "flipped": 1,
+   "why": "a wrong answer: TOK edge 587 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "55555555555555555555555555555555",
+   "scale": 1.0,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 6,
+   "flipped": 64,
+   "why": "a wrong answer: TOK edge 717 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "scale": 0.99,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 7,
+   "flipped": 4,
+   "why": "a wrong answer: TOK edge 715 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "0101010101010101",
+   "scale": 1.01,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 8,
+   "flipped": 32,
+   "why": "a wrong answer: TOK edge 349 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "8080808080808080",
+   "scale": 1.0,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 9,
+   "flipped": 4,
+   "why": "a wrong answer: TOK edge 351 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "0102030405060708090a0b0c0d0e0f10",
+   "scale": 0.99,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 10,
+   "flipped": 8,
+   "why": "a wrong answer: TOK edge 633 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "100f0e0d0c0b0a090807060504030201",
+   "scale": 1.01,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 11,
+   "flipped": 2,
+   "why": "a wrong answer: TOK edge 631 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "0ff00ff00ff00ff00ff00ff00ff00ff0",
+   "scale": 1.0,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 12,
+   "flipped": 4,
+   "why": "a wrong answer: TOK edge 607 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "123456789abcdef0",
+   "scale": 0.99,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 13,
+   "flipped": 32,
+   "why": "a wrong answer: TOK edge 365 (to 1): 600 ns after its cause, DeepSeek has 400"
+  },
+  {
+   "message": "f0debc9a78563412",
+   "scale": 1.01,
+   "reaction": 0,
+   "jitter": 0,
+   "seed": 14,
+   "flipped": 1,
+   "why": "a wrong answer: TOK edge 365 (to 1): 600 ns after its cause, DeepSeek has 400"
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+{"talk":   {"clock_hz": 24000000, "wires": {"owr": 0}, "helper_wires": [1],
+            "engines": [{"engine": 0, "file": "onewire.pasm", "role": "A", "p0": 143, "p1": 1343, "p2": 191}]},
+ "listen": {"clock_hz": 24000000, "wires": {"owr": 0},
+            "engines": [{"engine": 0, "file": "onewire.pasm", "role": "B", "entry": 26, "p0": 1439, "p1": 11280, "p2": 2879}], "read": [0]}}

@@ -1,0 +1,18 @@
+{
+ "id": "lpc",
+ "frozen": true,
+ "card": "849c75f75f7f843f4dc666077049b4dea8e4a6b0540fb8fdb8b2e252b65314b9",
+ "program": "7e4fc56b240ee60f291c7baf3933414470a84ecb39eaea94f7d8e34400d2cd67",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "own reader",
+ "talk": "20/20",
+ "rows": 104,
+ "listen": "20/20",
+ "verdict": "PARTIAL",
+ "why": [
+  "slowed down: clock fixed at 33 MHz, 15 ns a level; the chip needs 50 ns"
+ ],
+ "same_program_both_ways": false,
+ "seconds": 5.0
+}

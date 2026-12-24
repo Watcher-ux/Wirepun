@@ -1,0 +1,6 @@
+{"talk": {"clock_hz": 40000000, "wires": {"scl": 0, "sda": 1}, "helper_wires": [2, 3], "engines": [
+  {"engine": 0, "file": "i2c.pasm", "role": "A", "entry": 0, "p0": 24, "p1": 199, "p2": 399, "pin_mode": 1},
+  {"engine": 1, "file": "i2c.pasm", "role": "A", "entry": 3, "p0": 24, "p1": 199, "p2": 399, "pin_mode": 1},
+  {"engine": 2, "file": "i2c.pasm", "role": "A", "entry": 2, "p0": 24, "p1": 199, "p2": 399, "pin_mode": 1}]},
+ "listen": {"clock_hz": 40000000, "wires": {"scl": 0, "sda": 1}, "engines": [
+  {"engine": 0, "file": "i2c.pasm", "role": "B", "entry": 1, "p0": 24, "pin_mode": 1}], "read": [0]}}

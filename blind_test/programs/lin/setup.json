@@ -1,0 +1,6 @@
+{"talk":   {"clock_hz": 1920000, "wires": {"rx": 0},
+            "engines": [{"engine": 0, "file": "lin.pasm", "role": "A", "entry": 0, "p0": 99, "p1": 199},
+                        {"engine": 1, "file": "lin.pasm", "role": "MON", "pin_mode": 1, "entry": 10, "p0": 99, "p2": 42, "wdt": 100}]},
+ "listen": {"clock_hz": 1920000, "wires": {"rx": 0}, "helper_wires": [1],
+            "engines": [{"engine": 0, "file": "lin.pasm", "role": "MON", "entry": 10, "p0": 99, "p2": 42, "wdt": 100},
+                        {"engine": 1, "file": "lin.pasm", "role": "B", "pin_mode": 1, "entry": 12, "p0": 99, "p2": 42, "wdt": 100}], "read": [0]}}

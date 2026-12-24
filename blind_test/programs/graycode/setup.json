@@ -1,0 +1,6 @@
+{"talk": {"clock_hz": 1000000, "wires": {"d0": 0, "d1": 1}, "helper_wires": [2, 3],
+          "engines": [{"engine": 0, "file": "graycode.pasm", "role": "A", "line_code": 3},
+                      {"engine": 1, "file": "graycode.pasm", "role": "A", "pin_mode": 1, "entry": 80, "p0": 499}]},
+ "listen": {"clock_hz": 24000000, "wires": {"d0": 0, "d1": 1}, "helper_wires": [2, 3],
+            "engines": [{"engine": 0, "file": "graycode.pasm", "role": "B", "entry": 82, "p0": 450, "p1": 480, "line_code": 3},
+                        {"engine": 1, "file": "graycode.pasm", "role": "B", "pin_mode": 1, "entry": 150}], "read": [1]}}

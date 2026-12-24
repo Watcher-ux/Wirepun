@@ -1,0 +1,16 @@
+{
+ "protocol": "P06",
+ "way": "talk",
+ "runs": 1800,
+ "read": 1800,
+ "answers": 1800,
+ "order": 1800,
+ "size": 1800,
+ "same_signal": 1800,
+ "worst_ns": 16.7,
+ "clocks_both_pushing": 0,
+ "jitter_0": "900 of 900 read, 900 same signal",
+ "jitter_40": "900 of 900 read, 900 same signal",
+ "verdict": "PASS",
+ "misses": []
+}

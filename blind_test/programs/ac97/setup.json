@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 48000000, "wires": {"clk": 0, "sync": 1, "out": 2, "in": 3}, "engines": [{"engine": 0, "file": "ac97.pasm", "role": "A"}]},
+ "listen": {"clock_hz": 48000000, "wires": {"clk": 0, "sync": 1, "out": 2, "in": 3}, "engines": [{"engine": 0, "file": "ac97.pasm", "role": "B", "entry": 21}], "read": [0]}}

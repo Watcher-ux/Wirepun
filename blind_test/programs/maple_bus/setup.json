@@ -1,0 +1,4 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"sdcka": 0, "sdckb": 1}, "helper_wires": [2],
+            "engines": [{"engine": 0, "file": "maple.pasm", "role": "A", "p0": 9, "p1": 13, "p2": 7},
+                        {"engine": 1, "file": "maple.pasm", "role": "A", "pin_mode": 1, "entry": 15, "p0": 9, "p1": 13, "p2": 1}]},
+ "listen": {"clock_hz": 60000000, "wires": {"sdcka": 0, "sdckb": 1}, "engines": [{"engine": 0, "file": "maple.pasm", "role": "B", "entry": 27, "p0": 28}], "read": [0]}}

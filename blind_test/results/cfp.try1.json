@@ -1,0 +1,16 @@
+{
+ "id": "cfp",
+ "frozen": true,
+ "card": "6088a905b4ac75a112b3f3ec083607b485a6ebd61ed6d9de57e7ed13dc355adb",
+ "program": "50dcf233d5be1546a948affc8234693b516ef4612a0db0b7c09dd3494c69dc27",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 61,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 5.6
+}

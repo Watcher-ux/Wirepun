@@ -1,0 +1,1 @@
+{"listen": {"wires": {"tx": 4}, "engines": [{"engine": 1, "file": "sampler.pasm", "role": "B"}], "read": [1]}}

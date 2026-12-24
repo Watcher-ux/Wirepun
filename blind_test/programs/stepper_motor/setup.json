@@ -1,0 +1,7 @@
+{"talk":   {"clock_hz": 12000000, "wires": {"step": 0, "dir": 1}, "helper_wires": [2, 3],
+            "engines": [{"engine": 0, "file": "stepper.pasm", "role": "A", "p0": 59, "p1": 23015, "p2": 3449},
+                        {"engine": 1, "file": "stepper.pasm", "role": "A", "pin_mode": 1, "entry": 49, "p0": 377, "p1": 3479},
+                        {"engine": 2, "file": "stepper.pasm", "role": "A", "entry": 52, "p0": 5}]},
+ "listen": {"clock_hz": 4000000, "wires": {"step": 0, "dir": 1}, "helper_wires": [2, 3],
+            "engines": [{"engine": 0, "file": "stepper.pasm", "role": "B", "entry": 108},
+                        {"engine": 1, "file": "stepper.pasm", "role": "B", "pin_mode": 1, "entry": 102, "p0": 48000, "p1": 200, "line_code": 4}], "read": [0]}}

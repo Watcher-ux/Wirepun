@@ -1,0 +1,16 @@
+{
+ "id": "adns5020",
+ "frozen": true,
+ "card": "8368c35e0912d73fc531aabd114abb641ba122b7e6c635510da2576fec4640bf",
+ "program": "6452d6f397fff60e18d227212d0ca661e59dadc4365ab1277c3ccc23e6c44d1f",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 32,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 4.0
+}

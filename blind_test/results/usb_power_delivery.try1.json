@@ -1,0 +1,16 @@
+{
+ "id": "usb_power_delivery",
+ "frozen": true,
+ "card": "dad5c308791d6ac622cb839b7f56cc40cb767d1b4126c2d58221e28359a834fb",
+ "program": "9bdff74f71801069c4e15b830f09aa841f0d43424593b617dd02725893142722",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 400,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 23.3
+}

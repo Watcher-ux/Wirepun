@@ -1,0 +1,16 @@
+{
+ "id": "rfm12",
+ "frozen": true,
+ "card": "0ab129d26cb6d9f77a513a1f098f89f824975b54d9ea7b61d4743b93cffd9e74",
+ "program": "f7f916fb2eeab23198da2c6a9dcf472ddda8d0ae5ae0ef2a644c2b5989310b16",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 152,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 7.0
+}

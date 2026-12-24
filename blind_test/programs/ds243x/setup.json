@@ -1,0 +1,63 @@
+{
+ "talk": {
+  "clock_hz": 24000000,
+  "wires": {
+   "owr": 0
+  },
+  "helper_wires": [
+   1
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "ds243x.pasm",
+    "role": "A",
+    "p0": 143,
+    "p1": 1343,
+    "p2": 191
+   },
+   {
+    "engine": 1,
+    "file": "ds243x.pasm",
+    "role": "A",
+    "p0": 143,
+    "p1": 1343,
+    "p2": 191,
+    "entry": 11,
+    "pin_mode": 1
+   },
+   {
+    "engine": 2,
+    "file": "ds243x.pasm",
+    "role": "MON",
+    "entry": 16,
+    "pin_mode": 1,
+    "p0": 623,
+    "p1": 11280,
+    "p2": 2879,
+    "line_code": 32
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 24000000,
+  "wires": {
+   "owr": 0
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "ds243x.pasm",
+    "role": "B",
+    "entry": 16,
+    "p0": 1439,
+    "p1": 11280,
+    "p2": 2879,
+    "line_code": 32
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

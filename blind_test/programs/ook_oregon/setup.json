@@ -1,0 +1,5 @@
+{"talk":   {"clock_hz": 1024000, "wires": {"data": 0}, "helper_wires": [1, 2],
+            "engines": [{"engine": 0, "file": "ook_oregon.pasm", "role": "A", "p0": 499, "p1": 487, "p2": 3000},
+                        {"engine": 1, "file": "ook_oregon.pasm", "role": "A", "pin_mode": 1, "entry": 22, "p0": 16}]},
+ "listen": {"clock_hz": 1024000, "wires": {"data": 0},
+            "engines": [{"engine": 0, "file": "ook_oregon.pasm", "role": "B", "entry": 24, "p0": 300, "p1": 380, "p2": 307}], "read": [0]}}

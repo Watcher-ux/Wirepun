@@ -1,0 +1,40 @@
+{
+ "talk": {
+  "clock_hz": 4000000,
+  "wires": {
+   "sda": 0
+  },
+  "helper_wires": [
+   1
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "am230x.pasm",
+    "role": "A",
+    "p0": 193,
+    "p1": 105,
+    "p2": 175
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 4000000,
+  "wires": {
+   "sda": 0
+  },
+  "engines": [
+   {
+    "engine": 0,
+    "file": "am230x.pasm",
+    "role": "B",
+    "entry": 19,
+    "p0": 392,
+    "p1": 5310
+   }
+  ],
+  "read": [
+   0
+  ]
+ }
+}

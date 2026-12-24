@@ -1,0 +1,5 @@
+# pass rule locked 2026-12-24T08:02:11Z, before any program was run against the checker
+1a2ebf458b39427ce9c0dd9e2cdeb690ffd8aafe439f6b4204b6164638a5b7a5  SCORING.md
+7e2c22ce35f097f5889e8b1b7778cf4f14870285980762b5386124273bc76cbb  checker/score.py
+94cb66cca07f0e378fa6b0b3b460c97188f5a307c1612e167d62c06ce7c1efc7  checker/sealed_checker.py
+0872a7440d284fdb1e1728d5400c2dd5bcb615233bc8ce924dbdce68a04f0b14  LOCK.sha256

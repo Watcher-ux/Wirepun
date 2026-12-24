@@ -1,0 +1,2 @@
+{"talk": {"clock_hz": 60000000, "wires": {"tck": 0, "tms": 1, "tdi": 2, "tdo": 3}, "engines": [{"engine": 0, "file": "jtag_ejtag.pasm", "role": "A"}]},
+ "listen": {"clock_hz": 60000000, "wires": {"tck": 0, "tms": 1, "tdi": 2, "tdo": 3}, "engines": [{"engine": 0, "file": "jtag_ejtag.pasm", "role": "B", "entry": 48}], "read": [0]}}

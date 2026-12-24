@@ -1,0 +1,2 @@
+{"talk":   {"clock_hz": 60000000, "wires": {"tx": 0}, "engines": [{"engine": 0, "file": "uart.pasm", "role": "A", "p0": 499}]},
+ "listen": {"clock_hz": 60000000, "wires": {"tx": 4}, "engines": [{"engine": 1, "file": "uart.pasm", "role": "B", "p0": 499}], "read": [1]}}

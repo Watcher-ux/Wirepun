@@ -1,0 +1,89 @@
+{
+ "talk": {
+  "clock_hz": 24000000,
+  "wires": {
+   "owr": 0
+  },
+  "helper_wires": [
+   1
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "onewire_network.pasm",
+    "role": "A",
+    "entry": 0,
+    "pin_mode": 1,
+    "p0": 143,
+    "p1": 1343,
+    "p2": 191
+   },
+   {
+    "engine": 1,
+    "file": "onewire_network.pasm",
+    "role": "A",
+    "entry": 11,
+    "pin_mode": 1,
+    "p0": 143,
+    "p1": 1343,
+    "p2": 191
+   },
+   {
+    "engine": 2,
+    "file": "onewire_network.pasm",
+    "role": "A",
+    "entry": 15,
+    "pin_mode": 1,
+    "p0": 143,
+    "p1": 1343,
+    "p2": 191
+   },
+   {
+    "engine": 3,
+    "file": "onewire_network.pasm",
+    "role": "MON",
+    "entry": 38,
+    "pin_mode": 1,
+    "p0": 623,
+    "p1": 11280,
+    "p2": 2879
+   }
+  ]
+ },
+ "listen": {
+  "clock_hz": 24000000,
+  "wires": {
+   "owr": 0
+  },
+  "helper_wires": [
+   1,
+   2
+  ],
+  "engines": [
+   {
+    "engine": 0,
+    "file": "onewire_network.pasm",
+    "role": "B",
+    "entry": 47,
+    "pin_mode": 1,
+    "p0": 1439,
+    "p1": 11280,
+    "p2": 2879
+   },
+   {
+    "engine": 1,
+    "file": "onewire_network.pasm",
+    "role": "B",
+    "entry": 97,
+    "pin_mode": 1,
+    "p0": 1439,
+    "p1": 11280,
+    "p2": 2879
+   }
+  ],
+  "read": [
+   0,
+   1
+  ]
+ }
+}

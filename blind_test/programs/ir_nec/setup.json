@@ -1,0 +1,5 @@
+{"talk":   {"clock_hz": 3020000, "wires": {"ir": 0}, "helper_wires": [1],
+            "engines": [{"engine": 0, "file": "nec.pasm", "role": "A", "p0": 78, "p1": 3302, "p2": 3396},
+                        {"engine": 1, "file": "nec.pasm", "role": "A", "pin_mode": 1, "entry": 45, "p0": 25, "p1": 52, "p2": 21}]},
+ "listen": {"clock_hz": 1000000, "wires": {"ir": 0},
+            "engines": [{"engine": 0, "file": "nec.pasm", "role": "B", "entry": 60, "p0": 1740, "p1": 8000, "p2": 5100}], "read": [0]}}

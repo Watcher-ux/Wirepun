@@ -1,0 +1,16 @@
+{
+ "id": "spiflash",
+ "frozen": true,
+ "card": "1d5f45868170eaaeb0b78216974d0ed48bdd112a1f8edc71c66bc9c86cef5383",
+ "program": "cca99e62b1b2d91e470f668ce1cc58b9de441e83c261279448651507809998ce",
+ "chip": "08f2156bad61c3766c8aab92f95905f634b224aee8e483cd393875535193464c",
+ "rounds": 20,
+ "reader": "sigrok",
+ "talk": "20/20",
+ "rows": 162,
+ "listen": "20/20",
+ "verdict": "PASS",
+ "why": [],
+ "same_program_both_ways": true,
+ "seconds": 7.5
+}

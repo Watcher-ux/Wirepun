@@ -1,0 +1,3 @@
+{"talk": {"wires": {"lad0": 0, "lad1": 1, "lad2": 2, "lad3": 3, "lclk": 4, "lframe": 5},
+          "engines": [{"engine": 0, "file": "lpc_host_lad.pasm", "role": "A"}, {"engine": 1, "file": "lpc_host_clk.pasm", "role": "A", "base": 100}]},
+ "listen": {"wires": {"lad0": 0, "lad1": 1, "lad2": 2, "lad3": 3, "lclk": 4, "lframe": 5}, "engines": [{"engine": 0, "file": "lpc_device.pasm", "role": "B"}], "read": [0]}}

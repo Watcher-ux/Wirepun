@@ -89,7 +89,7 @@ The first two rows are the 93 of sigrok's 111 protocols that fit the chip. Each 
 What to know beside the scores:
 
 * It is all simulation.
-* The same AI wrote the programs, the test messages and most of the judging. **To guard against that, sigrok read the 93, Gemini and DeepSeek wrote the rules and the correct signals of theirs, and the hash locks are there to check.**
+* The same AI wrote the programs, the test messages and most of the judging. ***To guard against that, sigrok read the 93, Gemini and DeepSeek wrote the rules and the correct signals of theirs, and the hash locks are there to check.***
 * Each of the 93 was tried once, with one ordinary kind of message, 20 each way. That is not its whole standard. A few use a reader of my own or an adapted one, where sigrok misread a correct signal.
 * Two of the six partials in the 93, LPC and AC'97, are too fast for the chip and ran slowed down. Three need extra bits from the host. The SD card over SPI got 18 of 20 when sending.
 * The judge for the 93 was changed once, before the first judged try, because it recorded a false edge at start-up. Without that one protocol would have failed.

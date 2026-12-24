@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "protoemu: protocol engines that talk, listen or check from one program"
+  title:        "protoemu: protocol engines that can put two messages on one wire"
   author:       "Ansh Choubey"
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Four programmable protocol engines that talk, listen or check from one program, on two IHP 256x48 SRAMs"
+  description:  "Four programmable protocol engines on two IHP 256x48 SRAMs, able to put two different messages on one wire at the same moment"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000 # Clock frequency in Hz (matches CLOCK_PERIOD 16.667 ns in src/config.json)
 

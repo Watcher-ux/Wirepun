@@ -124,10 +124,10 @@ flowchart LR
 | Tests through the pins (cocotb), on the RTL | 34 of 34 pass |
 | The same tests on the gate-level netlist after layout | 34 of 34 pass |
 | Formal proofs (SymbiYosys, 15 properties, 37 tasks) | 18 pass, and 19 that must fail do fail (they show the checks aren't empty) |
-| Each of the 22 example programs checked on the RTL, for every byte value | 22 of 22 pass. The check that both ends agree: 20 programs by a solver (SymbiYosys), `usb_ls` and `usb_token` by running all 16.7 million packets through a small simulator written for this |
+| Each of the 22 example programs checked on the RTL, for every byte value | 22 of 22 pass. The check that both ends agree: 20 programs by a solver (SymbiYosys), `usb_ls` and `usb_token` by running all 16.7 million packets through a [small simulator](crosscheck/README.md#every-usb-packet) written for this |
 | Two messages on one wire, 33 pairs of programs | 20 proved on the RTL for every byte value, all 33 read correctly by sigrok |
 | Four deliberately broken programs | each fails at the check it should |
-| Random programs against a second model of the engine, written from `ISA.md` (run by hand, the model is not in this repo) | 15,000 of 15,000 match on every clock, and so do the 22 examples |
+| Random programs against a [second model](crosscheck/README.md#a-second-model-of-the-engine) of the engine in Python, written from `ISA.md` (run by hand) | 15,000 of 15,000 match on every clock, and so do the 22 examples |
 | Layout, 8x4 tiles | 64.9% used, no setup or hold violations at 60 MHz, slow corner good for 75.8 MHz |
 | Tiny Tapeout precheck | pass |
 
@@ -161,6 +161,7 @@ The test, proof, layout and precheck results are from the GitHub runs of commit 
 | `driver/` | MicroPython driver for the demo board, on-board assembler, identify helper, two demos |
 | `test/` | cocotb tests, pure-Verilog self-check, reference model of the instruction set |
 | `formal/` | proofs, the per-program checker, deliberately broken programs |
+| `crosscheck/` | two more checks to rerun: a second model of the engine in Python, and every USB packet through the proof harness |
 | `docs/` | datasheet page, architecture, verification, driver guide |
 | `synth/` | quick area estimate with yosys |
 | `librelane_plugin_*.py`, `odb_stripes.py`, `trim_sram_lef.py` | power hookup for the SRAM macros, loaded by the layout flow from here |

@@ -41,10 +41,10 @@ PINS is `test/test.py`, PINS2 is `test/test_fit.py`, SELF is `make selfcheck`, P
 
 ## Results
 
-GitHub, commit 04d437d, Dec 23, 2026. Only documents changed after it.
+GitHub, commit 345da4c, Dec 24, 2026. Only documents changed after it.
 
 * `test`: self-check passes on both setups, 34 of 34 pin tests pass.
-* `gds`: layout done, 64.9% used, LVS clean, routing DRC clean, no antenna violations, no setup or hold violations at 60 MHz, slow corner good for 75.8 MHz; precheck passes; 34 of 34 pin tests pass on the gate-level netlist.
+* `gds`: layout done, 64.9% used, LVS clean, routing DRC clean, no antenna violations, no setup or hold violations at 60 MHz, slow corner good for 76.2 MHz; precheck passes; 34 of 34 pin tests pass on the gate-level netlist.
 * `formal`: 37 tasks. 18 must pass and do. 19 must fail and do: they show that a transfer really finishes inside the check, that a tie between two guesses is possible, or that a wrong talker speed is caught.
 
 Warnings that remain in the layout: max-slew and max-capacitance violations. The power-grid warnings before the SRAM hookup step are expected, because the flow checks the grid before that step connects the macros.

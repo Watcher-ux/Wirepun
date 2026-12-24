@@ -21,9 +21,9 @@ All three keep one rule: a row's length never depends on the data or on what the
 | One memory (`fallback-main`) | P + 5 | 39.8% | 64.0 MHz |
 | Hybrid memory (commit 971188c) | P + 3 | 46.0% | 66.8 MHz |
 | With prefetch (`backup-prefetch-only`) | P + 1 | 51.9% | 67.3 MHz |
-| With the loop buffer: this chip | P + 1 | 64.9% | 75.8 MHz |
+| With the loop buffer: this chip | P + 1 | 64.9% | 76.2 MHz |
 
-The slow-corner speed also moves from one layout run to the next, so not all of that gain comes from the design.
+The slow-corner speed also moves from one layout run to the next (this same chip got 75.8 MHz the run before), so not all of that gain comes from the design.
 
 ## What the programs can do
 
@@ -94,6 +94,7 @@ What to know beside the scores:
 * Two of the six partials in the 93, LPC and AC'97, are too fast for the chip and ran slowed down. Three need extra bits from the host. The SD card over SPI got 18 of 20 when sending.
 * The judge for the 93 was changed once, before the first judged try, because it recorded a false edge at start-up. Without that one protocol would have failed.
 * When the chip has to answer, as in JTAG, the host had sometimes loaded the answer early. A live JTAG check got 0 of 20.
+* I asked ChatGPT for ten protocols too. Its specs were faulty and cut off, so I dropped them before any program was written. The code that compares the chip with Gemini's and DeepSeek's signals was written on my side.
 * Some of the specs were unclear. Gemini corrected four of its own. Three points of DeepSeek's were clarified on my side, and it hasn't confirmed them. All of that was before any program was written.
 
 The rules, programs, results and remaining limits are in [`blind_test/`](blind_test/README.md) and [`invented_test/`](invented_test/RERUN.md), with the commands to rerun any test.
@@ -163,12 +164,12 @@ Engines are independent: a UART and an SPI link can run at the same time on diff
 | Two messages on one wire, 33 pairs of programs | 20 proved on the RTL for every byte value, all 33 read correctly by sigrok |
 | Four deliberately broken programs | each fails at the check it should |
 | Random programs against a [second model](crosscheck/README.md#a-second-model-of-the-engine) of the engine in Python, written from `ISA.md` (run by hand) | 15,000 of 15,000 match on every clock, and so do the 22 examples |
-| Layout, 8x4 tiles | 64.9% used, no setup or hold violations at 60 MHz, slow corner good for 75.8 MHz |
+| Layout, 8x4 tiles | 64.9% used, no setup or hold violations at 60 MHz, slow corner good for 76.2 MHz |
 | Tiny Tapeout precheck | pass |
 
 The second model found two bugs in the CRC logic after the tests and the formal proofs had passed. Both are fixed, with a test for each ([docs/verification.md](docs/verification.md#bugs-the-checks-found)).
 
-The test, proof, layout and precheck results are from the GitHub runs of commit 04d437d (Dec 23, 2026), which has the same chip, tests and proofs. The badges at the top show the latest runs. The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
+The test, proof, layout and precheck results are from the GitHub runs of commit 345da4c (Dec 24, 2026), the frozen chip. The badges at the top show the latest runs. The per-program checks take hours, so they were run by hand and are not in the GitHub workflows. `make selfcheck` runs on the final core, and again on a simpler one-memory setup of the same engine. [docs/verification.md](docs/verification.md) lists every feature with the test or proof that covers it.
 
 ## Known limits
 

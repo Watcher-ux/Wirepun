@@ -170,7 +170,7 @@ Writing a program after fabrication is just writing rows.
 
 ## 8. Speed and size
 
-* **Placed and routed** (gds workflow, 8x4 tiles, commit 04d437d): 64.9% utilization, no setup or hold violations at 60 MHz; the slow corner (1.08 V, 125 °C) would allow 75.8 MHz.
+* **Placed and routed** (gds workflow, 8x4 tiles, commit 345da4c): 64.9% utilization, no setup or hold violations at 60 MHz; the slow corner (1.08 V, 125 °C) would allow 76.2 MHz.
 * **Program memory:** two IHP `RM_IHPSG13_1P_256x48` macros, 70,850 µm² each.
 * **Top speeds at 60 MHz**, computed from row counts with P = 4, not measured: UART about 12 Mbaud (one row a bit), SPI SCK about 5.5 MHz, I2C SCL about 3.4 MHz.
 * **Program sizes:** UART 4 rows, SPI mode 0 full duplex 8 rows, I2C write 21 rows. The 22 example programs together are 339 rows; one memory holds 256.
